@@ -10,7 +10,7 @@ Version d'entraînement — **données 100 % fictives** (groupe inventé « Mais
 ## Avancement
 - [x] P0 — Cadrage
 - [x] P1 — Données fictives + ingestion
-- [ ] P2 — Qualité des données
+- [x] P2 — Qualité des données
 - [ ] P3 — Contraintes, hypothèses, coûts
 - [ ] P4 — Optimisation
 - [ ] P5 — API + dashboard
@@ -28,9 +28,10 @@ pip install -r requirements.txt
 ```bash
 python -m demo_data_generator.messy   # (re)génère les fichiers client fictifs dans data/raw et data/templates
 python -m backend.ingestion.run       # produit data/consolidated/consolidated.xlsx
+python -m backend.quality.run         # ajoute les onglets QA_synthese / QA_anomalies + qa_report.json
 pytest                                # vérifie que tout fonctionne
 ```
-Pour une visite guidée : ouvrir `notebooks/01_ingestion.ipynb` dans VS Code.
+Pour une visite guidée : ouvrir `notebooks/01_ingestion.ipynb` puis `notebooks/02_qualite.ipynb` dans VS Code.
 
 ## Organisation
 | Dossier | Contenu |
@@ -38,6 +39,7 @@ Pour une visite guidée : ouvrir `notebooks/01_ingestion.ipynb` dans VS Code.
 | `config/` | Tout ce qui change d'un client à l'autre : `mapping.yaml` (quel fichier → quelle table), `assumptions.yaml`, `aliases.yaml`, vocabulaire et référentiel pays |
 | `backend/model/schemas.py` | Le contrat de données : les tables de l'Excel consolidé |
 | `backend/ingestion/` | Lecture, normalisation, fusion des sources, traçabilité |
+| `backend/quality/` | Contrôles qualité (seuils et sévérités dans `config/quality.yaml`) |
 | `demo_data_generator/` | Génération des données fictives (« vérité » puis version « salie ») |
 | `data/raw`, `data/templates` | Ce que le client envoie |
 | `data/consolidated` | L'Excel consolidé |

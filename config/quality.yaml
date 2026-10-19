@@ -1,0 +1,35 @@
+# Paramètres des contrôles qualité (P2)
+# =====================================================================
+# Sévérités :
+#   bloquant : l'optimisation ne peut pas tourner tant que ce point n'est pas traité
+#   alerte   : l'optimisation peut tourner, mais le résultat risque d'être faussé → à revoir
+#   info     : correction automatique ou constat, pour mémoire
+
+# Champs manquants : sévérité par table.champ (défaut : bloquant pour les champs « required » du schéma)
+missing_field_severity:
+  baseline_allocation.bottles: alerte      # n'affecte que le calcul des transferts
+  sites.closure_cost_eur: alerte
+  lines.fixed_cost_eur: alerte
+
+# Seuils
+thresholds:
+  baseline_vs_demand_rel: 0.02     # écart production / demande par produit au-delà duquel on alerte
+  outlier_z: 3.0                   # écart-type (sur log) au-delà duquel une valeur est atypique
+  liters_per_bottle: [0.05, 3.0]
+  capacity_overload: 1.0           # production baseline / capacité du site
+
+# Anomalies d'ingestion reprises dans le rapport qualité, avec leur sévérité
+ingestion_issue_severity:
+  fichier_absent: bloquant
+  onglet_absent: bloquant
+  site_non_resolu: alerte
+  pays_non_resolu: alerte
+  produit_non_resolu: alerte
+  valeur_non_reconnue: alerte
+  unite_inconnue: alerte
+  contenance_par_defaut: alerte
+  produit_absent_referentiel: ignore   # déjà couvert par le contrôle R01
+  valeur_negative_inversee: info
+  doublon_exact_supprime: info
+  ligne_total_supprimee: info
+  capacite_calculee: info

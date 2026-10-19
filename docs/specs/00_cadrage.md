@@ -90,7 +90,11 @@ On reçoit en général un **template à moitié rempli** et des **fichiers clie
 | Valeurs | Coût négatif ou nul, valeur hors bornes (z-score par catégorie), doublons |
 | Couverture | % de valeurs `imputed` / `assumption` par table |
 
-**Sortie** : un score par table, une liste d'anomalies (sévérité *bloquant / alerte / info*), et un onglet `QA` dans l'Excel.
+| Sources | Contradictions template ↔ client (`_conflicts`), anomalies d'ingestion (`_issues`) |
+
+**Sortie** : un score par table (part des lignes sans anomalie bloquante ni alerte), la part des valeurs venant du client / du template / d'hypothèses, une liste d'anomalies (sévérité *bloquant / alerte / info*) avec l'action suggérée. Onglets `QA_synthese` et `QA_anomalies` dans l'Excel + `qa_report.json` pour le dashboard. Seuils et sévérités dans `config/quality.yaml`.
+
+**Garde-fou** : sur des données propres, aucun contrôle ne doit bloquer (testé).
 **Règle** : aucune optimisation n'est possible tant qu'il reste une anomalie *bloquante*.
 
 ---

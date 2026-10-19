@@ -1,0 +1,139 @@
+# Mapping des sources → tables de l'Excel consolidé
+# =====================================================================
+# C'est LE fichier à adapter pour chaque nouveau client : on y déclare quel fichier alimente
+# quelle table, et comment chaque colonne brute devient un champ cible. Le code ne change pas.
+#
+# Champs d'une colonne :
+#   from          colonne source (nom exact dans le fichier)
+#   resolve       site | product | market | vocab:<quality|category|liquid_type|flow_type>
+#   site_type     bottling | distillery | dc  (avec resolve: site)
+#   parse         float | liters | str | int | bool
+#   scale_by_sheet  multiplie par le facteur de `sheet_scale` de l'onglet (k€ → €)
+#   abs           valeur absolue (coûts saisis en négatif) — consigné dans _issues
+#   unit_from + convert: volume_to_bottles | rate   conversion d'unité selon une colonne d'unité
+#   compute: capacity   capacité annuelle, ou cadence × heures si l'annuelle manque
+#   line_label    construit line_id = <site_id>_L<n> à partir d'un libellé (« Ligne 2 »)
+#   const         valeur constante
+#
+# Priorité entre sources (champ par champ) : la première source non vide gagne.
+# Toute contradiction entre sources est consignée dans l'onglet _conflicts, jamais tranchée en silence.
+
+priority:
+  default: [client_raw, template, assumption]
+  markets: [template, client_raw, assumption]     # l'affectation marché → DC vient de l'équipe logistique
+
+paths:
+  raw: data/raw
+  template: data/templates/Template_collecte_partiel.xlsx
+  output: data/consolidated/consolidated.xlsx
+
+sources:
+  # ------------------------------------------------------------------ template
+  - {id: tpl_sites, source_type: template, table: sites, file: "{template}", sheet: sites, columns: identity}
+  - {id: tpl_products, source_type: template, table: products, file: "{template}", sheet: products, columns: identity}
+  - {id: tpl_markets, source_type: template, table: markets, file: "{template}", sheet: markets, columns: identity}
+  - {id: tpl_parameters, source_type: template, table: parameters, file: "{template}", sheet: parameters, columns: identity}
+  - {id: tpl_capex, source_type: template, table: capex_catalog, file: "{template}", sheet: capex_catalog, columns: identity}
+  - {id: tpl_copackers, source_type: template, table: copackers, file: "{template}", sheet: copackers, columns: identity}
+  - {id: tpl_lines, source_type: template, table: lines, file: "{template}", sheet: lines, columns: identity}
+  - {id: tpl_dry_goods, source_type: template, table: dry_goods_cost, file: "{template}", sheet: dry_goods_cost, columns: identity}
+  - {id: tpl_transport_rates, source_type: template, table: transport_rates, file: "{template}", sheet: transport_rates, columns: identity}
+
+  # ------------------------------------------------------------------ fichiers client
+  - id: raw_pnl
+    source_type: client_raw
+    table: sites
+    file: "{raw}/02_PnL_sites_FY25.xlsx"
+    sheet: "*"
+    sheet_scale: {"Europe (EUR)": 1, "RoW (kEUR)": 1000}
+    columns:
+      site_id: {from: Site, resolve: site, site_type: bottling}
+      fixed_cost_eur: {from: Coûts fixes, parse: float, scale_by_sheet: true, abs: true}
+
+  - id: raw_referential
+    source_type: client_raw
+    table: products
+    file: "{raw}/03_Referentiel_produits.xlsx"
+    sheet: Référentiel
+    columns:
+      product_id: {from: Code article, resolve: product}
+      brand: {from: Marque, parse: str}
+      quality: {from: Qualité, resolve: "vocab:quality"}
+      category: {from: Catégorie, resolve: "vocab:category"}
+      liquid_type: {from: Type de liquide, resolve: "vocab:liquid_type"}
+      distillery_id: {from: Distillerie, resolve: site, site_type: distillery}
+      liters_per_bottle: {from: Contenance moyenne, parse: liters}
+      origin_tag: {from: Tag origine, parse: str}
+
+  - id: raw_capacities
+    source_type: client_raw
+    table: lines
+    file: "{raw}/05_Capacites_lignes.xlsx"
+    sheet: Capacités
+    columns:
+      site_id: {from: Site, resolve: site, site_type: bottling}
+      line_id: {line_label: Ligne}
+      liquid_type: {from: Type liquide, resolve: "vocab:liquid_type"}
+      capacity_bottles: {compute: capacity, annual: Capacité annuelle (btl), rate: Cadence (btl/h), hours: Heures/an}
+      fixed_cost_eur: {from: Coût fixe ligne (k€), parse: float, multiply: 1000}
+
+  - id: raw_dry_goods
+    source_type: client_raw
+    table: dry_goods_cost
+    file: "{raw}/07_Couts_dry_goods.xlsx"
+    sheet: Dry goods
+    columns:
+      region: {from: Région, parse: str}
+      quality: {from: Qualité, resolve: "vocab:quality"}
+      glass_eur: {from: Verre, parse: float}
+      carton_eur: {from: Carton, parse: float}
+      closure_eur: {from: Bouchon, parse: float}
+      label_eur: {from: Etiquette, parse: float}
+
+  - id: raw_transport_rates
+    source_type: client_raw
+    table: transport_rates
+    file: "{raw}/06_Couts_logistique.xlsx"
+    sheet: Taux_km
+    columns:
+      region: {from: Région, parse: str}
+      flow_type: {from: Flux, resolve: "vocab:flow_type"}
+      cost_per_km_per_unit: {from: Taux, unit_from: Unité, convert: rate}
+      unit: {from: Unité, convert_unit_label: rate}
+
+  - id: raw_lanes
+    source_type: client_raw
+    table: transport_lanes
+    file: "{raw}/06_Couts_logistique.xlsx"
+    sheet: Lanes
+    columns:
+      origin_id: {from: Origine, resolve: site, site_type: bottling}
+      dest_id: {from: Destination, resolve: site, site_type: dc}
+      flow_type: {from: Flux, resolve: "vocab:flow_type"}
+      cost_per_unit: {from: Coût unitaire (€/btl), parse: float}
+      unit: {const: EUR/bottle}
+
+  - id: raw_sales
+    source_type: client_raw
+    table: demand
+    file: "{raw}/04_Ventes_marches_FY25.csv"
+    csv: {sep: ";", decimal: ",", encoding: utf-8-sig}
+    drop_rows: {column: Pays, regex: "^(sous-total|total)"}
+    dedupe_exact: true
+    columns:
+      product_id: {from: Article, resolve: product}
+      market_id: {from: Pays, resolve: market}
+      bottles: {from: Volume, unit_from: Unité, convert: volume_to_bottles}
+
+  - id: raw_volumes
+    source_type: client_raw
+    table: baseline_allocation
+    file: "{raw}/01_Volumes_embouteillage_FY25.xlsx"
+    sheet: "*"
+    header_row: 3
+    drop_rows: {column: Site, regex: "^(sous-total|total)"}
+    dedupe_exact: true
+    columns:
+      site_id: {from: Site, resolve: site, site_type: bottling}
+      product_id: {from: Code article, resolve: product}
+      bottles: {from: Volume, unit_from: Unité, convert: volume_to_bottles}

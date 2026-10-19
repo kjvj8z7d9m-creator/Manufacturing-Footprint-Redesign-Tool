@@ -45,7 +45,7 @@ Matières premières (locales, pas de transport)
 ## 2. Modèle de données cible (Excel consolidé)
 
 Chaque table correspond à un onglet de l'Excel consolidé et à un schéma Pydantic/pandera dans le code.
-Chaque table porte aussi une colonne `source` ∈ {`client_raw`, `template`, `assumption`, `imputed`} et une colonne `comment`, pour la traçabilité.
+Chaque table porte aussi une colonne `source` ∈ {`client_raw`, `template`, `assumption`, `mixed`} et une colonne `comment` (champs indispensables manquants). L'origine de chaque valeur, champ par champ, est dans l'onglet `_lineage`.
 
 | Table | Clé | Colonnes principales |
 |---|---|---|
@@ -54,13 +54,13 @@ Chaque table porte aussi une colonne `source` ∈ {`client_raw`, `template`, `as
 | `products` | product_id | brand, quality, category, liquid_type, distillery_id, liters_per_bottle, complexity_coef |
 | `markets` | market_id | country, region, dc_id |
 | `demand` | product_id, market_id | bottles |
-| `baseline_allocation` | product_id, line_id | bottles (production actuelle → sert à calculer les transferts) |
+| `baseline_allocation` | product_id, site_id | bottles (production actuelle par site → sert à calculer les transferts ; le client ne connaît en général pas le détail par ligne) |
 | `dry_goods_cost` | region, quality | glass, carton, closure, label (€/bouteille) |
 | `transport_rates` | region, flow_type (bulk / finished) | cost_per_km_per_unit (€/L/km ou €/bouteille/km) |
 | `transport_lanes` | origin_id, dest_id, flow_type | cost_per_unit — **prioritaire sur le calcul au km** |
-| `capex_catalog` | capex_type | line_transfer, line_conversion, greenfield_line, copack_setup (€) |
+| `capex_catalog` | capex_type | value_eur, note — types : line_transfer, line_conversion, greenfield_line, copack_setup, transfer_cost_per_bottle |
 | `copackers` | copacker_id | region, lat, lon, capacity_bottles, cost_per_bottle, allowed_categories |
-| `parameters` | key | wacc, amortization_years, annualization_method (linear / crf), road_detour_factor |
+| `parameters` | key | value, note — clés : wacc, amortization_years, annualization_method (linear / crf), road_detour_factor |
 
 ### Règles d'ingestion : template + données client
 
@@ -74,6 +74,9 @@ On reçoit en général un **template à moitié rempli** et des **fichiers clie
   - transformations.
 - Quand deux sources se contredisent, l'écart est **remonté dans le rapport qualité**. Le conflit n'est jamais tranché en silence.
 - Les distances sont calculées par haversine × facteur de détour, sauf si une lane existe.
+- **Référentiel des sites** : il vient de l'onglet `sites` du template (identifiants BTL_xxx / DST_xxx / DC_xxx). Les libellés libres des fichiers client (« Usine de Glasgow », « ARVENTIS - GLASGOW »…) y sont rattachés automatiquement ; les cas non reconnus vont dans `config/aliases.yaml`.
+- **Unités** : volumes en bouteilles, caisses 9 L ou hl → convertis en bouteilles avec la contenance moyenne du produit (`config/reference/vocabulary.yaml`). Si la contenance est inconnue, repli à 0,75 L, signalé dans `_issues`.
+- **Onglets de contrôle** de l'Excel consolidé : `_conflicts`, `_issues`, `_sources`, `_lineage`.
 
 ---
 

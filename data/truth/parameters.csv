@@ -1,0 +1,7 @@
+key,value,note
+wacc,0.08,Coût moyen pondéré du capital
+amortization_years,7,Durée d'annualisation capex / one-off
+annualization_method,crf,linear ou crf
+road_detour_factor,1.3,Distance réelle / distance à vol d'oiseau
+currency,EUR,
+base_year,2025,

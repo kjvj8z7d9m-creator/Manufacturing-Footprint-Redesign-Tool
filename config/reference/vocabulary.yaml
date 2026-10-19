@@ -1,0 +1,46 @@
+# Vocabulaire de normalisation : variantes rencontrées dans les fichiers client → valeur canonique.
+# Les comparaisons se font après normalisation (minuscules, sans accents ni ponctuation).
+# Ajouter ici toute nouvelle variante remontée dans l'onglet _issues de l'Excel consolidé.
+
+quality:
+  Original: [original, orig, standard, std, core]
+  Premium: [premium, prem, premium reserve]
+  Flavours: [flavours, flavoured, flavors, flavored, aromatise, aromatisee, flav]
+
+category:
+  Whisky: [whisky, whiskey, scotch, bourbon]
+  Vodka: [vodka]
+  Gin: [gin]
+  Tequila: [tequila, tequilla]
+  Liqueur: [liqueur, liqueurs, liquor]
+
+liquid_type:
+  clair: [clair, clear, white, blanc, transparent]
+  vieilli: [vieilli, aged, brown, matured, ambre]
+
+flow_type:
+  bulk: [vrac, bulk, bulk spirit]
+  finished: [pf, produit fini, finished, finished goods, fg]
+
+# Unités de volume. `liters` : volume en litres d'une unité ; `bottles` : nombre de bouteilles d'une unité.
+# Une unité en litres est convertie en bouteilles avec la contenance moyenne du produit.
+volume_units:
+  btl: {bottles: 1}
+  bouteille: {bottles: 1}
+  bottles: {bottles: 1}
+  cs9l: {liters: 9}
+  9lcs: {liters: 9}
+  hl: {liters: 100}
+  l: {liters: 1}
+  litre: {liters: 1}
+
+# Unités de taux de transport → facteur pour revenir à l'unité cible (€/L/km ou €/bouteille/km)
+rate_units:
+  "eur/l/km": {factor: 1, unit: EUR/L/km}
+  "eur/hl/km": {factor: 0.01, unit: EUR/L/km}
+  "eur/btl/km": {factor: 1, unit: EUR/bottle/km}
+  "eur/bottle/km": {factor: 1, unit: EUR/bottle/km}
+
+# Mots ignorés pour reconnaître un nom de site (« Usine de Glasgow » ≡ « Glasgow plant » ≡ « Arventis Glasgow »)
+site_stopwords: [arventis, arv, bottling, plant, usine, de, du, site, dc, entrepot, warehouse, distillery,
+                 distillerie, dist]

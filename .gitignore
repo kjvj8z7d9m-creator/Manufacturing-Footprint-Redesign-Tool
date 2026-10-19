@@ -4,5 +4,4 @@ __pycache__/
 .env
 node_modules/
 frontend/dist/
-data/consolidated/*.xlsx
 .DS_Store

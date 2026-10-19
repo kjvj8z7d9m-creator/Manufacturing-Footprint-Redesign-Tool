@@ -1,0 +1,7 @@
+# Alias manuels de noms de sites
+# =====================================================================
+# Quand un libellé n'est pas reconnu automatiquement (il apparaît dans l'onglet _issues
+# avec le type « site non résolu »), on ajoute ici la correspondance libellé → identifiant.
+# Exemple :
+#   "KMK": BTL_002
+sites: {}

@@ -1,0 +1,33 @@
+# Hypothèses de complétion
+# =====================================================================
+# Appliquées UNIQUEMENT quand aucune source (client ou template) ne fournit la valeur.
+# Chaque valeur complétée est marquée source = assumption dans l'Excel consolidé
+# et listée dans l'onglet _lineage, avec la règle utilisée.
+# Ces hypothèses s'affichent sur la page « Hypothèses » du dashboard (P5).
+
+fill:
+  products.complexity_coef:
+    rule: by_field
+    field: quality
+    values: {Original: 1.0, Premium: 1.3, Flavours: 1.15}
+    rationale: "Complexité relative de conditionnement (référence Original = 1). À calibrer avec les opérations."
+
+  products.liquid_type:
+    rule: by_field
+    field: category
+    values: {Whisky: vieilli, Vodka: clair, Gin: clair}
+    rationale: "Déduit de la catégorie quand c'est sans ambiguïté. Tequila et liqueurs restent à confirmer par le client."
+
+  lines.is_active:
+    rule: constant
+    value: true
+    rationale: "Une ligne déclarée par le client est considérée active."
+
+  sites.is_active:
+    rule: constant
+    value: true
+    rationale: "Un site du référentiel est considéré actif."
+
+# Valeur de repli pour convertir des litres / caisses en bouteilles quand la contenance
+# du produit est inconnue. Chaque conversion faite avec ce repli est signalée dans _issues.
+default_liters_per_bottle: 0.75

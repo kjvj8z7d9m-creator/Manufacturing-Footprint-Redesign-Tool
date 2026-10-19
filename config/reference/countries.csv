@@ -1,0 +1,131 @@
+iso2,iso3,name_en,name_fr,region,lat,lon
+FR,FRA,France,France,Europe West,48.86,2.35
+GB,GBR,United Kingdom,Royaume-Uni,Europe West,51.51,-0.13
+IE,IRL,Ireland,Irlande,Europe West,53.35,-6.26
+DE,DEU,Germany,Allemagne,Europe West,52.52,13.40
+NL,NLD,Netherlands,Pays-Bas,Europe West,52.37,4.90
+BE,BEL,Belgium,Belgique,Europe West,50.85,4.35
+LU,LUX,Luxembourg,Luxembourg,Europe West,49.61,6.13
+CH,CHE,Switzerland,Suisse,Europe West,46.95,7.45
+AT,AUT,Austria,Autriche,Europe West,48.21,16.37
+ES,ESP,Spain,Espagne,Europe South,40.42,-3.70
+PT,PRT,Portugal,Portugal,Europe South,38.72,-9.14
+IT,ITA,Italy,Italie,Europe South,41.90,12.50
+GR,GRC,Greece,Grèce,Europe South,37.98,23.73
+MT,MLT,Malta,Malte,Europe South,35.90,14.51
+CY,CYP,Cyprus,Chypre,Europe South,35.17,33.36
+SE,SWE,Sweden,Suède,Europe North,59.33,18.07
+NO,NOR,Norway,Norvège,Europe North,59.91,10.75
+DK,DNK,Denmark,Danemark,Europe North,55.68,12.57
+FI,FIN,Finland,Finlande,Europe North,60.17,24.94
+IS,ISL,Iceland,Islande,Europe North,64.15,-21.94
+EE,EST,Estonia,Estonie,Europe North,59.44,24.75
+LV,LVA,Latvia,Lettonie,Europe North,56.95,24.11
+LT,LTU,Lithuania,Lituanie,Europe North,54.69,25.28
+PL,POL,Poland,Pologne,Europe East,52.23,21.01
+CZ,CZE,Czechia,Tchéquie,Europe East,50.08,14.44
+SK,SVK,Slovakia,Slovaquie,Europe East,48.15,17.11
+HU,HUN,Hungary,Hongrie,Europe East,47.50,19.04
+RO,ROU,Romania,Roumanie,Europe East,44.43,26.10
+BG,BGR,Bulgaria,Bulgarie,Europe East,42.70,23.32
+HR,HRV,Croatia,Croatie,Europe East,45.81,15.98
+SI,SVN,Slovenia,Slovénie,Europe East,46.06,14.51
+RS,SRB,Serbia,Serbie,Europe East,44.79,20.45
+BA,BIH,Bosnia and Herzegovina,Bosnie-Herzégovine,Europe East,43.86,18.41
+ME,MNE,Montenegro,Monténégro,Europe East,42.44,19.26
+MK,MKD,North Macedonia,Macédoine du Nord,Europe East,42.00,21.43
+AL,ALB,Albania,Albanie,Europe East,41.33,19.82
+MD,MDA,Moldova,Moldavie,Europe East,47.01,28.86
+UA,UKR,Ukraine,Ukraine,Europe East,50.45,30.52
+GE,GEO,Georgia,Géorgie,Europe East,41.72,44.79
+AM,ARM,Armenia,Arménie,Europe East,40.18,44.51
+AZ,AZE,Azerbaijan,Azerbaïdjan,Europe East,40.41,49.87
+KZ,KAZ,Kazakhstan,Kazakhstan,Asia Central,51.17,71.45
+UZ,UZB,Uzbekistan,Ouzbékistan,Asia Central,41.30,69.24
+TR,TUR,Turkey,Turquie,Middle East,39.93,32.86
+IL,ISR,Israel,Israël,Middle East,31.77,35.21
+LB,LBN,Lebanon,Liban,Middle East,33.89,35.50
+JO,JOR,Jordan,Jordanie,Middle East,31.95,35.93
+AE,ARE,United Arab Emirates,Émirats arabes unis,Middle East,25.20,55.27
+QA,QAT,Qatar,Qatar,Middle East,25.29,51.53
+BH,BHR,Bahrain,Bahreïn,Middle East,26.23,50.59
+OM,OMN,Oman,Oman,Middle East,23.59,58.41
+EG,EGY,Egypt,Égypte,Africa North,30.04,31.24
+MA,MAR,Morocco,Maroc,Africa North,34.02,-6.84
+TN,TUN,Tunisia,Tunisie,Africa North,36.81,10.18
+DZ,DZA,Algeria,Algérie,Africa North,36.75,3.06
+NG,NGA,Nigeria,Nigéria,Africa Sub-Saharan,6.52,3.38
+GH,GHA,Ghana,Ghana,Africa Sub-Saharan,5.60,-0.19
+CI,CIV,Ivory Coast,Côte d'Ivoire,Africa Sub-Saharan,5.36,-4.01
+SN,SEN,Senegal,Sénégal,Africa Sub-Saharan,14.72,-17.47
+CM,CMR,Cameroon,Cameroun,Africa Sub-Saharan,4.05,9.70
+GA,GAB,Gabon,Gabon,Africa Sub-Saharan,0.42,9.47
+CD,COD,DR Congo,RD Congo,Africa Sub-Saharan,-4.44,15.27
+AO,AGO,Angola,Angola,Africa Sub-Saharan,-8.84,13.23
+KE,KEN,Kenya,Kenya,Africa Sub-Saharan,-1.29,36.82
+UG,UGA,Uganda,Ouganda,Africa Sub-Saharan,0.35,32.58
+TZ,TZA,Tanzania,Tanzanie,Africa Sub-Saharan,-6.79,39.21
+RW,RWA,Rwanda,Rwanda,Africa Sub-Saharan,-1.95,30.06
+ET,ETH,Ethiopia,Éthiopie,Africa Sub-Saharan,9.03,38.74
+ZA,ZAF,South Africa,Afrique du Sud,Africa Sub-Saharan,-26.20,28.05
+NA,NAM,Namibia,Namibie,Africa Sub-Saharan,-22.56,17.08
+BW,BWA,Botswana,Botswana,Africa Sub-Saharan,-24.65,25.91
+ZM,ZMB,Zambia,Zambie,Africa Sub-Saharan,-15.39,28.32
+ZW,ZWE,Zimbabwe,Zimbabwe,Africa Sub-Saharan,-17.83,31.05
+MZ,MOZ,Mozambique,Mozambique,Africa Sub-Saharan,-25.97,32.57
+MU,MUS,Mauritius,Maurice,Africa Sub-Saharan,-20.16,57.50
+MG,MDG,Madagascar,Madagascar,Africa Sub-Saharan,-18.88,47.51
+US,USA,United States,États-Unis,North America,38.90,-77.04
+CA,CAN,Canada,Canada,North America,45.42,-75.70
+MX,MEX,Mexico,Mexique,Latin America,19.43,-99.13
+GT,GTM,Guatemala,Guatemala,Latin America,14.63,-90.51
+SV,SLV,El Salvador,Salvador,Latin America,13.69,-89.22
+HN,HND,Honduras,Honduras,Latin America,14.07,-87.19
+NI,NIC,Nicaragua,Nicaragua,Latin America,12.11,-86.24
+CR,CRI,Costa Rica,Costa Rica,Latin America,9.93,-84.08
+PA,PAN,Panama,Panama,Latin America,8.98,-79.52
+CU,CUB,Cuba,Cuba,Latin America,23.11,-82.37
+DO,DOM,Dominican Republic,République dominicaine,Latin America,18.49,-69.93
+JM,JAM,Jamaica,Jamaïque,Latin America,18.02,-76.80
+TT,TTO,Trinidad and Tobago,Trinité-et-Tobago,Latin America,10.65,-61.51
+BS,BHS,Bahamas,Bahamas,Latin America,25.05,-77.36
+BB,BRB,Barbados,Barbade,Latin America,13.10,-59.62
+PR,PRI,Puerto Rico,Porto Rico,Latin America,18.47,-66.11
+CO,COL,Colombia,Colombie,Latin America,4.71,-74.07
+VE,VEN,Venezuela,Venezuela,Latin America,10.48,-66.90
+EC,ECU,Ecuador,Équateur,Latin America,-0.18,-78.47
+PE,PER,Peru,Pérou,Latin America,-12.05,-77.04
+BO,BOL,Bolivia,Bolivie,Latin America,-16.50,-68.15
+CL,CHL,Chile,Chili,Latin America,-33.45,-70.67
+AR,ARG,Argentina,Argentine,Latin America,-34.60,-58.38
+UY,URY,Uruguay,Uruguay,Latin America,-34.90,-56.16
+PY,PRY,Paraguay,Paraguay,Latin America,-25.26,-57.58
+BR,BRA,Brazil,Brésil,Latin America,-23.55,-46.63
+CN,CHN,China,Chine,Asia East,31.23,121.47
+HK,HKG,Hong Kong,Hong Kong,Asia East,22.32,114.17
+MO,MAC,Macao,Macao,Asia East,22.20,113.55
+TW,TWN,Taiwan,Taïwan,Asia East,25.03,121.57
+JP,JPN,Japan,Japon,Asia East,35.68,139.69
+KR,KOR,South Korea,Corée du Sud,Asia East,37.57,126.98
+MN,MNG,Mongolia,Mongolie,Asia East,47.89,106.91
+IN,IND,India,Inde,Asia South,19.08,72.88
+PK,PAK,Pakistan,Pakistan,Asia South,24.86,67.01
+BD,BGD,Bangladesh,Bangladesh,Asia South,23.81,90.41
+LK,LKA,Sri Lanka,Sri Lanka,Asia South,6.93,79.85
+NP,NPL,Nepal,Népal,Asia South,27.72,85.32
+MV,MDV,Maldives,Maldives,Asia South,4.18,73.51
+TH,THA,Thailand,Thaïlande,Asia Southeast,13.76,100.50
+VN,VNM,Vietnam,Viêt Nam,Asia Southeast,10.82,106.63
+KH,KHM,Cambodia,Cambodge,Asia Southeast,11.56,104.92
+LA,LAO,Laos,Laos,Asia Southeast,17.98,102.63
+MM,MMR,Myanmar,Birmanie,Asia Southeast,16.87,96.20
+MY,MYS,Malaysia,Malaisie,Asia Southeast,3.14,101.69
+SG,SGP,Singapore,Singapour,Asia Southeast,1.35,103.82
+ID,IDN,Indonesia,Indonésie,Asia Southeast,-6.21,106.85
+PH,PHL,Philippines,Philippines,Asia Southeast,14.60,120.98
+AU,AUS,Australia,Australie,Oceania,-33.87,151.21
+NZ,NZL,New Zealand,Nouvelle-Zélande,Oceania,-36.85,174.76
+FJ,FJI,Fiji,Fidji,Oceania,-18.14,178.44
+PG,PNG,Papua New Guinea,Papouasie-Nouvelle-Guinée,Oceania,-9.44,147.18
+NC,NCL,New Caledonia,Nouvelle-Calédonie,Oceania,-22.27,166.45
+PF,PYF,French Polynesia,Polynésie française,Oceania,-17.54,-149.57

@@ -1,0 +1,6 @@
+capex_type,value_eur,note
+line_transfer,2500000.0,Transfert d'une ligne entre sites
+line_conversion,1200000.0,Conversion clair <-> vieilli
+greenfield_line,15000000.0,Nouvelle ligne sur site greenfield
+copack_setup,300000.0,Mise en place co-packer par produit
+transfer_cost_per_bottle,0.03,"Requalification, one-off €/bouteille transférée"

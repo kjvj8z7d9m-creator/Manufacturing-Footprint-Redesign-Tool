@@ -1,27 +1,31 @@
-# CLAUDE.md — règles du projet footprint-optimizer
+# CLAUDE.md — project rules for manufacturing-footprint-redesign-tool
 
-Ce fichier s'adresse à l'IA qui code (Claude Code, GitHub Copilot). Lis-le avant toute modification.
+This file is for the AI that writes code (Claude Code, GitHub Copilot). Read it before any change.
 
-## Contexte
-Outil de redesign d'empreinte industrielle (bottling de spiritueux). Il enchaîne :
-ingestion → contrôle qualité → contraintes et hypothèses → optimisation (Pyomo + HiGHS) → dashboard (FastAPI + React).
-La spec de référence est `docs/specs/00_cadrage.md`. En cas de doute, c'est elle qui fait foi.
+## Context
+Manufacturing footprint redesign tool (spirits bottling). Pipeline:
+ingestion → quality control + validation log → constraints and assumptions → optimisation (Pyomo + HiGHS) → dashboard (FastAPI + React).
+The reference spec is `docs/specs/00_scoping.md`. When in doubt, it prevails.
 
-## Règles non négociables
-1. **Données fictives uniquement.** Ne jamais ajouter de nom de client, de marque réelle ni de site réel.
-2. **Contrats entre modules.** Chaque module lit et écrit les schémas définis dans `backend/model/schemas.py`. On ne change pas un schéma sans mettre à jour la spec et les tests.
-3. **Traçabilité.** Toute valeur de l'Excel consolidé porte `source` et `comment`. Aucune imputation silencieuse.
-4. **Contraintes.** Le solveur ne lit que les contraintes `status: validated` de `config/constraints.yaml`. Le chatbot ne peut que *proposer* (`status: proposed`).
-5. **Configuration > code.** Les mappings, hypothèses et paramètres vivent dans `config/`, jamais en dur dans le code.
-6. **Chatbot optionnel.** L'outil doit fonctionner sans clé API LLM (variable `LLM_ENABLED=false`).
-7. **Tests.** Chaque phase ajoute ses tests dans `tests/`. `pytest` doit passer avant tout commit.
+## Non-negotiable rules
+1. **Fictional data only.** Never add a client name, a real brand or a real site.
+2. **Ingestion rules.** Before touching `backend/ingestion/` or `config/`, read `docs/rules/ingestion_rules.md` and follow it. When a situation is not covered, do **not** decide: flag it in VALIDATION_LOG and ask.
+3. **No silent completion.** Never fill, guess or correct a value without (a) a rule in `config/` and (b) a trace in `_lineage` / `_issues` that ends up in VALIDATION_LOG.
+4. **Contracts between modules.** Every module reads and writes the schemas defined in `backend/model/schemas.py`. A schema never changes without updating the spec and the tests.
+5. **Traceability.** Every value of the consolidated Excel carries `source` and `comment`, and its origin is in `_lineage`.
+6. **Constraints.** The solver only reads constraints with `status: validated` in `config/constraints.yaml`. The chatbot can only *propose* (`status: proposed`).
+7. **Configuration over code.** Mappings, aliases, assumptions and parameters live in `config/`, never hard-coded.
+8. **Optional chatbot.** The tool must work without an LLM API key (`LLM_ENABLED=false`).
+9. **Tests.** Each phase adds its tests in `tests/`. `pytest` must pass before any commit.
+10. **Language.** Everything in the repo is in English: code, comments, docstrings, docs, config, sheet and column names.
 
 ## Stack
-- Python 3.11+ : pandas, pydantic, pandera, pyomo, highspy, fastapi, openpyxl.
-- Frontend : React + Vite + TypeScript, avec carte (deck.gl ou react-leaflet).
-- Solveur : HiGHS (open source).
+- Python 3.11+: pandas, pydantic, pandera, pyomo, highspy, fastapi, openpyxl.
+- Frontend: React + Vite + TypeScript, with a map (deck.gl or react-leaflet).
+- Solver: HiGHS (open source).
 
 ## Conventions
-- Identifiants : `BTL_xxx` (bottling), `DST_xxx` (distillerie), `DC_xxx`, `PRD_xxx`, `MKT_<ISO>`.
-- Unités : bouteilles, litres, euros, km. Les conversions se font **uniquement** dans `backend/ingestion/`.
-- Commentaires et docstrings en français ; noms de code en anglais.
+- Identifiers: `BTL_xxx` (bottling), `DST_xxx` (distillery), `DC_xxx`, `PRD_xxxx`, `MKT_<ISO2>`.
+- Units: bottles, litres, euros, km. Conversions happen **only** in `backend/ingestion/`.
+- Liquid types: `clear`, `aged`. Severities: `blocking`, `warning`, `info`.
+- Notebooks (`notebooks/`) only demonstrate: they call code from `backend/`, they never contain logic.

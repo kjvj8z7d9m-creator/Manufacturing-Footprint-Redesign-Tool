@@ -1,8 +1,8 @@
-"""Génération du jeu de données fictif « vérité » (propre et cohérent).
+"""Generation of the fictional "truth" dataset (clean and internally consistent).
 
-Groupe fictif : Maison Arventis Spirits. Aucune marque, aucun site réel.
-La vérité sert de référence aux tests : l'ingestion doit la retrouver à partir
-des fichiers client « sales » produits par `messy.py`.
+Fictional group: Maison Arventis Spirits. No real brand, no real site.
+The truth is the test reference: ingestion must recover it from the "messy"
+client files produced by `messy.py`.
 """
 from __future__ import annotations
 
@@ -26,9 +26,9 @@ def haversine_km(lat1, lon1, lat2, lon2):
 
 
 # --------------------------------------------------------------------------- #
-# Référentiels géographiques fictifs (villes réelles, sites inventés)
+# Fictional geography (real cities, invented sites)
 # --------------------------------------------------------------------------- #
-# (city, iso2, lat, lon, n_lines, liquid profile: share of "vieilli" lines)
+# (city, iso2, lat, lon, n_lines, share of "aged" lines)
 BOTTLING = [
     ("Glasgow", "GB", 55.86, -4.25, 5, 1.0), ("Kilmarnock", "GB", 55.61, -4.50, 4, 1.0),
     ("Leven", "GB", 56.20, -3.00, 4, 0.75), ("Elgin", "GB", 57.65, -3.32, 2, 1.0),
@@ -84,12 +84,12 @@ LABOR_INDEX = {"GB": 0.95, "IE": 0.95, "FR": 1.0, "NL": 1.0, "DE": 1.05, "IT": 0
                "PL": 0.45, "SE": 1.10, "FI": 1.05, "US": 1.0, "CA": 0.95, "MX": 0.30, "BR": 0.35,
                "IN": 0.18, "AU": 1.05, "ZA": 0.30, "KE": 0.15, "NG": 0.15}
 
-# Poids de marché spiritueux par pays (indice relatif, fictif)
+# Relative spirits market weight by country (fictional index)
 MARKET_WEIGHT = {"US": 30, "IN": 18, "GB": 8, "MX": 7, "BR": 6, "FR": 6, "DE": 5, "CN": 6, "JP": 4,
                  "PL": 4, "ES": 4, "IT": 3, "ZA": 3, "NG": 3, "KE": 2, "AU": 3, "CA": 3, "PH": 3,
                  "TH": 3, "KR": 3, "TR": 2, "AE": 2, "NL": 2, "BE": 2, "SE": 1.5, "IE": 1.5}
 
-# Origine « naturelle » des catégories → région de base de la marque
+# "Natural" home region of each sub-category (brands sell more there)
 SUBTYPE_HOME = {"scotch_single_malt": "Europe West", "scotch_blend": "Europe West", "irish": "Europe West",
                 "bourbon": "North America", "indian_whisky": "Asia South", "tequila": "Latin America",
                 "vodka": "Europe East", "gin": "Europe West", "liqueur": "Europe South"}
@@ -109,14 +109,14 @@ class Truth:
     capex_catalog: pd.DataFrame
     copackers: pd.DataFrame
     parameters: pd.DataFrame
-    line_baseline: pd.DataFrame = field(default=None)  # détail ligne (non exposé au client)
+    line_baseline: pd.DataFrame = field(default=None)  # line-level detail (not shared by the client)
 
     def tables(self) -> dict[str, pd.DataFrame]:
         return {k: v for k, v in self.__dict__.items() if isinstance(v, pd.DataFrame) and k != "line_baseline"}
 
 
 def _brand_names(rng: np.random.Generator, n: int) -> list[str]:
-    """Noms de marques inventés, par assemblage de syllabes (aucune marque réelle visée)."""
+    """Invented brand names built from syllables (no real brand intended)."""
     starts = ["Var", "Kel", "Bran", "Tor", "Ost", "Mir", "Dal", "Fen", "Kor", "Lum", "Zar", "Quel", "Hav", "Sol",
               "Ner", "Vel", "Ash", "Cal", "Tav", "Run", "Ebr", "Orv", "Pel", "Syl", "Grav", "Nol", "Ird", "Yen"]
     mids = ["a", "e", "i", "o", "u", "ae", "io", "ar", "en", "il", "or"]
@@ -154,22 +154,22 @@ def build_truth(seed: int = 42) -> Truth:
     btl = sites[sites.site_type == "bottling"].copy()
     sites.loc[btl.index, "closure_cost_eur"] = (btl.fixed_cost_eur * rng.uniform(1.5, 3.0, len(btl))).round(-3)
 
-    # ---------------------------- Lignes ---------------------------------- #
+    # ---------------------------- Lines ----------------------------------- #
     line_rows = []
     for (city, iso, lat, lon, n_lines, aged_share), site_id in zip(BOTTLING, btl.site_id):
         n_aged = int(round(n_lines * aged_share))
         for j in range(n_lines):
-            liquid = "vieilli" if j < n_aged else "clair"
+            liquid = "aged" if j < n_aged else "clear"
             labor = LABOR_INDEX[iso]
             line_rows.append(dict(
                 line_id=f"{site_id}_L{j + 1}", site_id=site_id, liquid_type=liquid,
-                capacity_bottles=None,  # fixé après l'allocation baseline
+                capacity_bottles=None,  # set after the baseline allocation
                 fixed_cost_eur=round(float(rng.uniform(0.4e6, 1.5e6)), -3),
                 base_conversion_cost_eur_per_bottle=round(float(rng.uniform(0.10, 0.25) * (0.4 + 0.6 * labor)), 4),
                 is_active=True))
     lines = pd.DataFrame(line_rows)
 
-    # ---------------------------- Produits -------------------------------- #
+    # ---------------------------- Products -------------------------------- #
     n_brands = 212
     brands = _brand_names(rng, n_brands)
     cat_of_brand = rng.choice(CATEGORIES, n_brands, p=[0.32, 0.20, 0.16, 0.13, 0.19])
@@ -197,14 +197,14 @@ def build_truth(seed: int = 42) -> Truth:
         dist = distils[rng.integers(len(distils))]
         for q in quals:
             k += 1
-            if cat in ("Whisky",):
-                liquid = "vieilli"
+            if cat == "Whisky":
+                liquid = "aged"
             elif cat in ("Vodka", "Gin"):
-                liquid = "clair"
+                liquid = "clear"
             elif cat == "Tequila":
-                liquid = "vieilli" if q == "Premium" else "clair"
+                liquid = "aged" if q == "Premium" else "clear"
             else:
-                liquid = "vieilli" if liqueur_aged else "clair"
+                liquid = "aged" if liqueur_aged else "clear"
             prod_rows.append(dict(
                 product_id=f"PRD_{k:04d}", brand=brand, quality=q, category=cat, subtype=subtype,
                 liquid_type=liquid, distillery_id=dist[0],
@@ -213,7 +213,7 @@ def build_truth(seed: int = 42) -> Truth:
                 origin_tag=";".join(tags)))
     products = pd.DataFrame(prod_rows)
 
-    # ---------------------------- Marchés --------------------------------- #
+    # ---------------------------- Markets --------------------------------- #
     dcs = pd.DataFrame(DCS, columns=["dc_id", "city", "iso2", "lat", "lon"])
     m = COUNTRIES.copy()
     d = haversine_km(m.lat.values[:, None], m.lon.values[:, None], dcs.lat.values[None, :], dcs.lon.values[None, :])
@@ -221,10 +221,10 @@ def build_truth(seed: int = 42) -> Truth:
     markets = pd.DataFrame(dict(market_id="MKT_" + m.iso2, country=m.iso2, region=m.region, dc_id=m.dc_id))
     weights = m.iso2.map(MARKET_WEIGHT).fillna(pd.Series(rng.lognormal(-0.6, 0.8, len(m)), index=m.index))
 
-    # ---------------------------- Demande --------------------------------- #
+    # ---------------------------- Demand ---------------------------------- #
     total_bottles = 900e6
     raw_size = rng.lognormal(0.0, 1.1, n_brands)
-    raw_size = np.minimum(raw_size, 10 * np.median(raw_size))  # pas de méga-marque irréaliste
+    raw_size = np.minimum(raw_size, 10 * np.median(raw_size))  # no unrealistic mega-brand
     brand_size = pd.Series(raw_size / raw_size.sum() * total_bottles, index=brands)
     q_share = {"Original": 1.0, "Premium": 0.35, "Flavours": 0.25}
     dem_rows = []
@@ -246,18 +246,18 @@ def build_truth(seed: int = 42) -> Truth:
                     dem_rows.append(dict(product_id=pid, market_id="MKT_" + m.iso2.iloc[idx], bottles=bottles))
     demand = pd.DataFrame(dem_rows)
 
-    # ------------------- Allocation baseline (historique) ----------------- #
+    # ------------------- Baseline allocation (history) -------------------- #
     site_xy = btl.set_index("site_id")[["lat", "lon", "country", "region"]]
     dist_xy = {c: (lat, lon) for c, _, _, lat, lon, _ in DISTILLERIES}
     prod_vol = demand.groupby("product_id").bottles.sum()
     load = {lid: 0.0 for lid in lines.line_id}
-    # charge max visée par ligne pendant l'allocation (hétérogène → empreinte historique réaliste)
+    # target max load per line during allocation (heterogeneous → realistic legacy footprint)
     soft_cap = dict(zip(lines.line_id, rng.uniform(10e6, 28e6, len(lines))))
-    # empreinte « historique » : chaque ligne a une attractivité propre (acquisitions, héritage…)
+    # "legacy" footprint: each line has its own attractiveness (acquisitions, history…)
     legacy = dict(zip(lines.line_id, rng.uniform(0.25, 2.5, len(lines))))
     alloc = []
     pidx = products.set_index("product_id")
-    # marché principal de chaque produit → coordonnées de son DC (régionalisation historique)
+    # main market of each product → coordinates of its DC (historical regionalisation)
     dc_xy = dcs.set_index("dc_id")[["lat", "lon"]]
     top_mkt = (demand.merge(markets[["market_id", "dc_id"]], on="market_id")
                .groupby(["product_id", "dc_id"]).bottles.sum().reset_index()
@@ -280,7 +280,7 @@ def build_truth(seed: int = 42) -> Truth:
         vol = prod_vol[pid]
         max_lines = 1 if vol < 5e6 else int(min(6, 2 + vol // 15e6))
         remaining, used = vol, 0
-        # remplissage : ligne la mieux classée jusqu'à sa charge cible, puis la suivante
+        # fill the best-ranked line up to its target load, then the next one
         for line_id in cand.line_id:
             if remaining <= 0 or used == max_lines:
                 break
@@ -292,21 +292,20 @@ def build_truth(seed: int = 42) -> Truth:
             alloc.append(dict(product_id=pid, line_id=line_id, bottles=take))
             remaining -= take
             used += 1
-        if remaining > 0:  # surplus → ligne compatible la moins chargée (relativement)
+        if remaining > 0:  # leftover → least loaded compatible line (relative to its target)
             lid = min(cand.line_id, key=lambda x: load[x] / soft_cap[x])
             load[lid] += remaining
             alloc.append(dict(product_id=pid, line_id=lid, bottles=remaining))
     alloc = pd.DataFrame(alloc)
     alloc["bottles"] = alloc.bottles.round().astype(int)
-    # recalage des arrondis pour que baseline == demande exactement
+    # fix rounding so that baseline == demand exactly
     diff = prod_vol - alloc.groupby("product_id").bottles.sum()
     first = alloc.groupby("product_id").head(1).index
     alloc.loc[first, "bottles"] += alloc.loc[first, "product_id"].map(diff).astype(int).values
     load = alloc.groupby("line_id").bottles.sum().reindex(lines.line_id, fill_value=0).to_dict()
-    alloc = alloc.to_dict("records")
-    line_baseline = pd.DataFrame(alloc).groupby(["product_id", "line_id"], as_index=False).bottles.sum()
+    line_baseline = alloc.groupby(["product_id", "line_id"], as_index=False).bottles.sum()
 
-    # Capacités : charge / taux d'utilisation (sur-capacité volontaire → leviers de fermeture)
+    # Capacities: load / utilisation (deliberate over-capacity → closure levers)
     util = rng.uniform(0.45, 0.88, len(lines))
     loads = lines.line_id.map(load).values
     cap = np.where(loads > 0, np.maximum(loads / util, 2e6), rng.uniform(4e6, 10e6, len(lines)))
@@ -315,7 +314,7 @@ def build_truth(seed: int = 42) -> Truth:
     baseline = (line_baseline.merge(lines[["line_id", "site_id"]], on="line_id")
                 .groupby(["product_id", "site_id"], as_index=False).bottles.sum())
 
-    # ---------------------------- Coûts ----------------------------------- #
+    # ---------------------------- Costs ----------------------------------- #
     regions = sorted(COUNTRIES.region.unique())
     reg_idx = {r: float(rng.uniform(0.85, 1.2)) for r in regions}
     dg_rows = []
@@ -335,7 +334,7 @@ def build_truth(seed: int = 42) -> Truth:
                             unit="EUR/bottle/km"))
     transport_rates = pd.DataFrame(tr_rows)
 
-    # Lanes explicites : fret maritime intercontinental moins cher que le calcul au km
+    # Explicit lanes: intercontinental sea freight is cheaper than the per-km rate
     lane_rows = []
     sample_btl = btl.sample(14, random_state=seed)
     for _, s in sample_btl.iterrows():
@@ -348,11 +347,11 @@ def build_truth(seed: int = 42) -> Truth:
     transport_lanes = pd.DataFrame(lane_rows)
 
     capex_catalog = pd.DataFrame([
-        dict(capex_type="line_transfer", value_eur=2.5e6, note="Transfert d'une ligne entre sites"),
-        dict(capex_type="line_conversion", value_eur=1.2e6, note="Conversion clair <-> vieilli"),
-        dict(capex_type="greenfield_line", value_eur=15e6, note="Nouvelle ligne sur site greenfield"),
-        dict(capex_type="copack_setup", value_eur=0.3e6, note="Mise en place co-packer par produit"),
-        dict(capex_type="transfer_cost_per_bottle", value_eur=0.03, note="Requalification, one-off €/bouteille transférée"),
+        dict(capex_type="line_transfer", value_eur=2.5e6, note="Moving a line between sites"),
+        dict(capex_type="line_conversion", value_eur=1.2e6, note="Converting a line clear <-> aged"),
+        dict(capex_type="greenfield_line", value_eur=15e6, note="New line on a greenfield site"),
+        dict(capex_type="copack_setup", value_eur=0.3e6, note="Co-packer set-up per product"),
+        dict(capex_type="transfer_cost_per_bottle", value_eur=0.03, note="Requalification, one-off EUR per transferred bottle"),
     ])
     copackers = pd.DataFrame([
         dict(copacker_id=f"CPK_{i:03d}", region=COUNTRIES.set_index("iso2").loc[iso, "region"], country=iso,
@@ -364,10 +363,10 @@ def build_truth(seed: int = 42) -> Truth:
             ("ZA", -33.92, 18.42, "Vodka;Gin;Liqueur"), ("IN", 28.61, 77.21, "Whisky;Vodka"),
             ("PH", 14.60, 120.98, "Gin;Vodka"), ("GB", 52.49, -1.89, "Gin;Vodka;Liqueur")], start=1)])
     parameters = pd.DataFrame([
-        dict(key="wacc", value=0.08, note="Coût moyen pondéré du capital"),
-        dict(key="amortization_years", value=7, note="Durée d'annualisation capex / one-off"),
-        dict(key="annualization_method", value="crf", note="linear ou crf"),
-        dict(key="road_detour_factor", value=1.3, note="Distance réelle / distance à vol d'oiseau"),
+        dict(key="wacc", value=0.08, note="Weighted average cost of capital"),
+        dict(key="amortization_years", value=7, note="Annualisation period for capex / one-off costs"),
+        dict(key="annualization_method", value="crf", note="linear or crf"),
+        dict(key="road_detour_factor", value=1.3, note="Road distance / straight-line distance"),
         dict(key="currency", value="EUR", note=""),
         dict(key="base_year", value=2025, note=""),
     ])
@@ -381,6 +380,6 @@ def build_truth(seed: int = 42) -> Truth:
 if __name__ == "__main__":
     t = build_truth()
     for name, df in t.tables().items():
-        print(f"{name:22s} {len(df):6d} lignes")
-    print("Demande totale (Mbtl):", round(t.demand.bottles.sum() / 1e6, 1))
-    print("Capacité totale (Mbtl):", round(t.lines.capacity_bottles.sum() / 1e6, 1))
+        print(f"{name:22s} {len(df):6d} rows")
+    print("Total demand (M btl):", round(t.demand.bottles.sum() / 1e6, 1))
+    print("Total capacity (M btl):", round(t.lines.capacity_bottles.sum() / 1e6, 1))

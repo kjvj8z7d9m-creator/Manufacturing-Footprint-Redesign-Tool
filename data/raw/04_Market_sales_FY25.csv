@@ -1,4 +1,4 @@
-﻿Pays;Article;Volume;Unité
+﻿Country;Item;Volume;Unit
 AUSTRIA;PRD_0169;66570,0;btl
 HUN;PRD_0084;8230,4;cs9L
 MX;PRD_0249;4517,3;cs9L
@@ -106,7 +106,7 @@ GBR;PRD_0166;18689,1;cs9L
 CU;PRD_0276;7147,6;cs9L
 SE;PRD_0316;2104,7;cs9L
 IT;PRD_0262;7656,0;cs9L
-Sous-total China;;99999,0;
+Subtotal China;;99999,0;
 Corée du Sud;PRD_0238;172700,0;btl
 Malta;PRD_0189;9800,0;btl
 JM;PRD_0295;17000,0;btl
@@ -269,7 +269,7 @@ Australie;prd-0085;6275,0;cs9L
 Belgique;PRD_0084;39338,4;cs9L
 BO;PRD_0106;38500,0;btl
 Papua New Guinea;PRD_0130;195,6;cs9L
-Sous-total Taiwan;;99999,0;
+Subtotal Taiwan;;99999,0;
 DEU;prd-0300;13239,1;cs9L
 LU;PRD_0124;22800,0;btl
 Bulgarie;PRD_0111;1519,3;cs9L
@@ -416,7 +416,7 @@ Barbade;PRD_0126;321500,0;btl
 TRINIDAD AND TOBAGO;prd-0061;222500,0;btl
 MMR;PRD_0329;66700,0;btl
 HN;PRD_0140;17200,0;btl
-Sous-total Singapour;;99999,0;
+Subtotal Singapour;;99999,0;
 MKD; PRD_0058 ;55800,0;btl
 PL;PRD_0123;134000,0;btl
 BE;PRD_0152;85100,0;btl
@@ -942,7 +942,7 @@ Senegal;PRD_0098;12400,0;btl
 BELGIUM;PRD_0030;237200,0;btl
 AU;PRD_0029;1389,6;cs9L
 COSTA RICA; PRD_0155 ;5100,0;btl
-Sous-total Japon;;99999,0;
+Subtotal Japon;;99999,0;
 ITA;PRD_0349;11000,0;btl
 Italy;PRD_0259;123200,0;btl
 AUS;PRD_0325;2400,0;btl
@@ -1538,7 +1538,7 @@ MMR;PRD_0345;98100,0;btl
 DE;PRD_0130;139900,0;btl
 Serbia;PRD_0036;4900,0;btl
 FR;PRD_0074;6361,9;cs9L
-Sous-total BRAZIL;;99999,0;
+Subtotal BRAZIL;;99999,0;
 MLT;PRD_0354;2378,4;cs9L
 Switzerland;PRD_0345;136700,0;btl
 NIC; PRD_0154 ;9800,0;btl
@@ -1598,7 +1598,7 @@ Japan;PRD_0144;72400,0;btl
 Salvador;PRD_0274;13100,0;btl
 France;PRD_0212;13000,0;cs9L
 Belgium;PRD_0138;18100,0;btl
-Sous-total Ecuador;;99999,0;
+Subtotal Ecuador;;99999,0;
 MDG;PRD_0104;5332,0;cs9L
 Malaisie;PRD_0330;15400,0;btl
 BEL;PRD_0169;68200,0;btl
@@ -2214,7 +2214,7 @@ NIC;PRD_0264;14100,0;btl
 Slovenia;prd-0360;40100,0;btl
 Malte;PRD_0106;205600,0;btl
 BO;PRD_0076;14635,7;cs9L
-Sous-total NG;;99999,0;
+Subtotal NG;;99999,0;
 MN;PRD_0001;13000,0;btl
 VN;PRD_0153;44400,0;btl
 Bolivie;PRD_0261;10400,0;btl
@@ -2389,7 +2389,7 @@ Tanzanie;PRD_0184;16400,0;btl
 ITA;prd-0375;17800,0;btl
 Honduras;PRD_0260;1430,7;cs9L
 France;PRD_0137;923,0;cs9L
-Sous-total Tunisia;;99999,0;
+Subtotal Tunisia;;99999,0;
 Jamaïque;PRD_0077;38300,0;btl
 Israël;PRD_0148;386,4;cs9L
 Israel; PRD_0259 ;25800,0;btl
@@ -3036,7 +3036,7 @@ UG;PRD_0342;261,0;cs9L
 Espagne;PRD_0266;160400,0;btl
 TH;PRD_0205;80200,0;btl
 NGA;PRD_0024;;btl
-Sous-total SE;;99999,0;
+Subtotal SE;;99999,0;
 UNITED STATES;PRD_0138;576400,0;btl
 Bolivia;prd-0060;21997,3;cs9L
 IN;PRD_0273;1874,7;cs9L
@@ -3362,7 +3362,7 @@ IN;PRD_0076;34232,9;cs9L
 PH;PRD_0022;1876,9;cs9L
 Jamaica;PRD_0013;5400,0;btl
 Philippines;PRD_0288;5700,0;btl
-Sous-total Pologne;;99999,0;
+Subtotal Pologne;;99999,0;
 FI;PRD_0141;48,3;cs9L
 MUS;PRD_0343;;btl
 Bahrain;PRD_0249;1300,0;btl
@@ -3508,7 +3508,7 @@ Trinidad and Tobago;PRD_0032;334800,0;btl
 JP;PRD_0357;30900,0;btl
 FR;PRD_0322;268600,0;btl
 Afrique du Sud;PRD_0353;80100,0;btl
-Sous-total JO;;99999,0;
+Subtotal JO;;99999,0;
 Czechia;prd-0027;1800,0;btl
 Poland;prd-0244;1741,7;cs9L
 Turkey;PRD_0325;139,8;cs9L
@@ -3594,7 +3594,7 @@ IND;PRD_0009;693400,0;btl
 Allemagne;PRD_0157;5349,9;cs9L
 ESP;PRD_0317;63400,0;btl
 BEL;prd-0040;31700,0;btl
-Sous-total États-Unis;;99999,0;
+Subtotal États-Unis;;99999,0;
 ETHIOPIA;PRD_0257;4100,0;btl
 Trinité-et-Tobago; PRD_0242 ;-1470,0;btl
 Japon;PRD_0356;3375,3;cs9L
@@ -3929,7 +3929,7 @@ Nigéria;prd-0366;8000,0;btl
 China;PRD_0077;64600,0;btl
 PY;PRD_0032;16300,0;btl
 IT;prd-0308;28101,3;cs9L
-Sous-total AUSTRALIA;;99999,0;
+Subtotal AUSTRALIA;;99999,0;
 Brazil;PRD_0236;12617,8;cs9L
 États-Unis;PRD_0200;366500,0;btl
 TUR;PRD_0055;144600,0;btl
@@ -4984,7 +4984,7 @@ Royaume-Uni;PRD_0136;4320,6;cs9L
 JO;prd-0151;12500,0;btl
 BOL;PRD_0182;45100,0;btl
 Zimbabwe;PRD_0361;54800,0;btl
-Sous-total ZW;;99999,0;
+Subtotal ZW;;99999,0;
 CHN;PRD_0215;9298,7;cs9L
 US;prd-0346;750900,0;btl
 Turkey;prd-0054;1150,0;cs9L
@@ -5148,7 +5148,7 @@ Lettonie;PRD_0362;19000,0;btl
 Jordan;PRD_0347;8830,4;cs9L
 MEX;PRD_0280;169100,0;btl
 Inde;PRD_0262;133600,0;btl
-Sous-total Luxembourg;;99999,0;
+Subtotal Luxembourg;;99999,0;
 Belgium;PRD_0216;46000,0;btl
 Royaume-Uni;PRD_0283;28101,3;cs9L
 Israël;PRD_0094;1700,0;btl
@@ -5243,7 +5243,7 @@ ZW;PRD_0066;5400,0;btl
 UNITED KINGDOM;PRD_0339;694100,0;btl
 South Africa;PRD_0123;16800,0;btl
 Nouvelle-Calédonie;PRD_0259;26300,0;btl
-Sous-total HKG;;99999,0;
+Subtotal HKG;;99999,0;
 KEN;PRD_0154;5159,0;cs9L
 Brésil;PRD_0168;114900,0;btl
 Chili;PRD_0179;30700,0;btl
@@ -5296,7 +5296,7 @@ BHR;PRD_0348;27100,0;btl
 PL;PRD_0043;58600,0;btl
 SWITZERLAND;PRD_0144;1758,2;cs9L
 BOLIVIA;PRD_0286;19508,7;cs9L
-Sous-total CUBA;;99999,0;
+Subtotal CUBA;;99999,0;
 Austria;PRD_0085;251300,0;btl
 Indonésie;PRD_0105;4500,0;btl
 POL;prd-0251;2976,6;cs9L
@@ -5791,7 +5791,7 @@ USA;PRD_0323;556100,0;btl
 PL;PRD_0307;5400,0;btl
 NCL;prd-0066;792,0;cs9L
 BRAZIL;PRD_0250;16300,0;btl
-Sous-total MLT;;99999,0;
+Subtotal MLT;;99999,0;
 ZA;PRD_0109;4600,0;btl
 PT;PRD_0209;14002,7;cs9L
 BR;PRD_0182;5953,1;cs9L
@@ -6001,7 +6001,7 @@ SOUTH KOREA;PRD_0212;50500,0;btl
 Inde;PRD_0197;48400,0;btl
 TTO;PRD_0265;31300,0;btl
 Cyprus;PRD_0065;36917,8;cs9L
-Sous-total SERBIA;;99999,0;
+Subtotal SERBIA;;99999,0;
 THA;PRD_0080;101900,0;btl
 Australia;PRD_0245;24264,0;cs9L
 PHL;PRD_0275;649,6;cs9L
@@ -7203,7 +7203,7 @@ France;PRD_0031;110800,0;btl
 URY;PRD_0055;21335,1;cs9L
 Afrique du Sud; PRD_0209 ;174500,0;btl
 Moldova;PRD_0126;;btl
-Sous-total CUB;;99999,0;
+Subtotal CUB;;99999,0;
 FR;prd-0138;4333,1;cs9L
 Netherlands; PRD_0168 ;190400,0;btl
 NLD;PRD_0304;2238,7;cs9L

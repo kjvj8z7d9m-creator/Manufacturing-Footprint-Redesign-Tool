@@ -79,7 +79,7 @@
   },
   "negative_sign_sheet": "RoW (kEUR)"
  },
- "referential": {
+ "product_master": {
   "absent_products": [
    "PRD_0069",
    "PRD_0279",

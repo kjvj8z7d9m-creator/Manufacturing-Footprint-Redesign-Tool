@@ -1,35 +1,52 @@
-# Paramètres des contrôles qualité (P2)
+# Quality control settings (P2)
 # =====================================================================
-# Sévérités :
-#   bloquant : l'optimisation ne peut pas tourner tant que ce point n'est pas traité
-#   alerte   : l'optimisation peut tourner, mais le résultat risque d'être faussé → à revoir
-#   info     : correction automatique ou constat, pour mémoire
+# Severities:
+#   blocking : the optimisation cannot run until this is resolved
+#   warning  : the optimisation can run, but the result may be biased → to review
+#   info     : automatic correction or observation, for the record
 
-# Champs manquants : sévérité par table.champ (défaut : bloquant pour les champs « required » du schéma)
+# Missing fields: severity per table.field (default: blocking for the schema's "required" fields)
 missing_field_severity:
-  baseline_allocation.bottles: alerte      # n'affecte que le calcul des transferts
-  sites.closure_cost_eur: alerte
-  lines.fixed_cost_eur: alerte
+  baseline_allocation.bottles: warning      # only affects the transfer calculation
+  sites.closure_cost_eur: warning
+  lines.fixed_cost_eur: warning
 
-# Seuils
+# Thresholds
 thresholds:
-  baseline_vs_demand_rel: 0.02     # écart production / demande par produit au-delà duquel on alerte
-  outlier_z: 3.0                   # écart-type (sur log) au-delà duquel une valeur est atypique
+  baseline_vs_demand_rel: 0.02     # production vs demand gap per product above which a warning is raised
+  outlier_z: 3.0                   # robust z-score (on log values) above which a value is unusual
   liters_per_bottle: [0.05, 3.0]
-  capacity_overload: 1.0           # production baseline / capacité du site
+  capacity_overload: 1.0           # baseline production / site capacity
 
-# Anomalies d'ingestion reprises dans le rapport qualité, avec leur sévérité
+# Ingestion issues carried into the quality report, with their severity ("ignore" = not reported)
 ingestion_issue_severity:
-  fichier_absent: bloquant
-  onglet_absent: bloquant
-  site_non_resolu: alerte
-  pays_non_resolu: alerte
-  produit_non_resolu: alerte
-  valeur_non_reconnue: alerte
-  unite_inconnue: alerte
-  contenance_par_defaut: alerte
-  produit_absent_referentiel: ignore   # déjà couvert par le contrôle R01
-  valeur_negative_inversee: info
-  doublon_exact_supprime: info
-  ligne_total_supprimee: info
-  capacite_calculee: info
+  file_missing: blocking
+  sheet_missing: blocking
+  site_unresolved: warning
+  country_unresolved: warning
+  product_unresolved: warning
+  value_unrecognised: warning
+  unit_unknown: warning
+  default_bottle_size_used: warning
+  product_not_in_master: ignore   # already covered by check R01
+  negative_value_flipped: info
+  exact_duplicate_removed: info
+  total_row_removed: info
+  capacity_computed: info
+
+# Who is expected to act on each finding in VALIDATION_LOG (client | consultant)
+owner_by_check:
+  C01: client
+  C02: client
+  C03: client
+  R01: client
+  R02: consultant
+  R03: client
+  K01: client
+  K02: client
+  K03: client
+  K04: client
+  V01: client
+  V02: client
+  S01: client
+  S02: consultant

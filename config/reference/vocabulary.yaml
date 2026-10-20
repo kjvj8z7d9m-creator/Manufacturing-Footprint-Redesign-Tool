@@ -1,11 +1,12 @@
-# Vocabulaire de normalisation : variantes rencontrées dans les fichiers client → valeur canonique.
-# Les comparaisons se font après normalisation (minuscules, sans accents ni ponctuation).
-# Ajouter ici toute nouvelle variante remontée dans l'onglet _issues de l'Excel consolidé.
+# Normalisation vocabulary: variants found in client files → canonical value.
+# Comparisons are made after normalisation (lower case, no accents, no punctuation).
+# Variants deliberately include other languages (French, Spanish…): client files often mix them.
+# Add any new variant reported in the VALIDATION_LOG / _issues sheets here.
 
 quality:
   Original: [original, orig, standard, std, core]
   Premium: [premium, prem, premium reserve]
-  Flavours: [flavours, flavoured, flavors, flavored, aromatise, aromatisee, flav]
+  Flavours: [flavours, flavoured, flavors, flavored, flav, aromatise, aromatisee]
 
 category:
   Whisky: [whisky, whiskey, scotch, bourbon]
@@ -15,32 +16,33 @@ category:
   Liqueur: [liqueur, liqueurs, liquor]
 
 liquid_type:
-  clair: [clair, clear, white, blanc, transparent]
-  vieilli: [vieilli, aged, brown, matured, ambre]
+  clear: [clear, white, transparent, clair, blanc]
+  aged: [aged, brown, matured, vieilli, ambre]
 
 flow_type:
-  bulk: [vrac, bulk, bulk spirit]
-  finished: [pf, produit fini, finished, finished goods, fg]
+  bulk: [bulk, bulk spirit, vrac]
+  finished: [fg, finished, finished goods, pf, produit fini]
 
-# Unités de volume. `liters` : volume en litres d'une unité ; `bottles` : nombre de bouteilles d'une unité.
-# Une unité en litres est convertie en bouteilles avec la contenance moyenne du produit.
+# Volume units. `liters`: litres in one unit; `bottles`: bottles in one unit.
+# A unit expressed in litres is converted to bottles with the product's average bottle size.
 volume_units:
   btl: {bottles: 1}
-  bouteille: {bottles: 1}
+  bottle: {bottles: 1}
   bottles: {bottles: 1}
   cs9l: {liters: 9}
   9lcs: {liters: 9}
   hl: {liters: 100}
   l: {liters: 1}
+  liter: {liters: 1}
   litre: {liters: 1}
 
-# Unités de taux de transport → facteur pour revenir à l'unité cible (€/L/km ou €/bouteille/km)
+# Transport rate units → factor to the target unit (EUR/L/km or EUR/bottle/km)
 rate_units:
   "eur/l/km": {factor: 1, unit: EUR/L/km}
   "eur/hl/km": {factor: 0.01, unit: EUR/L/km}
   "eur/btl/km": {factor: 1, unit: EUR/bottle/km}
   "eur/bottle/km": {factor: 1, unit: EUR/bottle/km}
 
-# Mots ignorés pour reconnaître un nom de site (« Usine de Glasgow » ≡ « Glasgow plant » ≡ « Arventis Glasgow »)
-site_stopwords: [arventis, arv, bottling, plant, usine, de, du, site, dc, entrepot, warehouse, distillery,
-                 distillerie, dist]
+# Words ignored when recognising a site name ("Glasgow Plant" ≡ "ARVENTIS - GLASGOW" ≡ "Arv. Glasgow")
+site_stopwords: [arventis, arv, bottling, plant, site, factory, dc, warehouse, distillery, dist,
+                 usine, de, du, entrepot, distillerie]

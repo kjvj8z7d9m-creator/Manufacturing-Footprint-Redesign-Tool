@@ -1,6 +1,6 @@
-"""Point d'entrée du contrôle qualité.
+"""Quality control entry point.
 
-Usage (depuis la racine du repo, après l'ingestion) :
+Usage (from the repo root, after ingestion):
     python -m backend.quality.run
 """
 from .report import main

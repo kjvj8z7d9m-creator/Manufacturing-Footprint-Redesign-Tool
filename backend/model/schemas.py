@@ -1,7 +1,7 @@
-"""Contrat de données : les tables de l'Excel consolidé.
+"""Data contract: the tables of the consolidated Excel.
 
-C'est la référence partagée par tous les modules (ingestion, qualité, modèle, optimisation, API).
-Toute modification ici doit être répercutée dans docs/specs/00_cadrage.md et dans les tests.
+This is the shared reference for every module (ingestion, quality, model, optimisation, API).
+Any change here must be reflected in docs/specs/00_scoping.md and in the tests.
 """
 from __future__ import annotations
 
@@ -12,10 +12,10 @@ from dataclasses import dataclass, field
 class TableSpec:
     name: str
     key: tuple[str, ...]
-    fields: dict[str, str]           # nom → type : str | float | int | bool
-    required: tuple[str, ...] = ()   # champs indispensables pour l'optimisation
+    fields: dict[str, str]           # name → type: str | float | int | bool
+    required: tuple[str, ...] = ()   # fields the optimisation cannot do without
     description: str = ""
-    aggregate: bool = False          # table « transactionnelle » : les lignes de même clé s'additionnent
+    aggregate: bool = False          # "transactional" table: rows with the same key are summed
     value_fields: tuple[str, ...] = field(default=())
 
     @property
@@ -29,52 +29,52 @@ TABLES: dict[str, TableSpec] = {t.name: t for t in [
         "lon": "float", "site_type": "str", "is_active": "bool", "fixed_cost_eur": "float",
         "closure_cost_eur": "float", "labor_cost_index": "float"},
         required=("site_type", "lat", "lon", "country"),
-        description="Référentiel de tous les sites : bottling, distilleries, centres de distribution, candidats greenfield"),
+        description="Master of all sites: bottling plants, distilleries, distribution centres, greenfield candidates"),
     TableSpec("products", ("product_id",), {
         "product_id": "str", "brand": "str", "quality": "str", "category": "str", "liquid_type": "str",
         "distillery_id": "str", "liters_per_bottle": "float", "complexity_coef": "float", "origin_tag": "str"},
         required=("quality", "category", "liquid_type", "distillery_id", "liters_per_bottle"),
-        description="Unités d'optimisation Brand × Qualité"),
+        description="Optimisation units: Brand × Quality"),
     TableSpec("markets", ("market_id",), {
         "market_id": "str", "country": "str", "region": "str", "dc_id": "str"},
-        required=("dc_id",), description="Marchés pays et leur centre de distribution de rattachement"),
+        required=("dc_id",), description="Country markets and the distribution centre serving them"),
     TableSpec("parameters", ("key",), {"key": "str", "value": "str", "note": "str"},
-              description="Paramètres globaux du modèle (WACC, durée d'annualisation…)"),
+              description="Global model parameters (WACC, annualisation period…)"),
     TableSpec("capex_catalog", ("capex_type",), {"capex_type": "str", "value_eur": "float", "note": "str"},
-              description="Catalogue des coûts d'investissement et one-off"),
+              description="Catalogue of capex and one-off costs"),
     TableSpec("copackers", ("copacker_id",), {
         "copacker_id": "str", "region": "str", "country": "str", "lat": "float", "lon": "float",
         "capacity_bottles": "float", "cost_per_bottle": "float", "allowed_categories": "str"},
-        description="Co-packers mobilisables (option)"),
+        description="Available co-packers (option)"),
     TableSpec("lines", ("line_id",), {
         "line_id": "str", "site_id": "str", "liquid_type": "str", "capacity_bottles": "float",
         "fixed_cost_eur": "float", "base_conversion_cost_eur_per_bottle": "float", "is_active": "bool"},
         required=("site_id", "liquid_type", "capacity_bottles", "base_conversion_cost_eur_per_bottle"),
-        description="Lignes d'embouteillage"),
+        description="Bottling lines"),
     TableSpec("dry_goods_cost", ("region", "quality"), {
         "region": "str", "quality": "str", "glass_eur": "float", "carton_eur": "float", "closure_eur": "float",
         "label_eur": "float"},
         required=("glass_eur", "carton_eur", "closure_eur", "label_eur"),
-        description="Coût des matières sèches par bouteille, par région de bottling et qualité"),
+        description="Dry goods cost per bottle, by bottling region and quality"),
     TableSpec("transport_rates", ("region", "flow_type"), {
         "region": "str", "flow_type": "str", "cost_per_km_per_unit": "float", "unit": "str"},
         required=("cost_per_km_per_unit",),
-        description="Taux de transport au km : vrac en €/L/km, produit fini en €/bouteille/km"),
+        description="Per-km transport rates: bulk in EUR/L/km, finished goods in EUR/bottle/km"),
     TableSpec("transport_lanes", ("origin_id", "dest_id", "flow_type"), {
         "origin_id": "str", "dest_id": "str", "flow_type": "str", "cost_per_unit": "float", "unit": "str"},
-        description="Coûts de lane explicites (prioritaires sur le calcul au km)"),
+        description="Explicit lane costs (take precedence over the per-km calculation)"),
     TableSpec("demand", ("product_id", "market_id"), {
         "product_id": "str", "market_id": "str", "bottles": "float"},
         required=("bottles",), aggregate=True, value_fields=("bottles",),
-        description="Demande annuelle en bouteilles par produit et marché"),
+        description="Annual demand in bottles by product and market"),
     TableSpec("baseline_allocation", ("product_id", "site_id"), {
         "product_id": "str", "site_id": "str", "bottles": "float"},
         required=("bottles",), aggregate=True, value_fields=("bottles",),
-        description="Production actuelle par produit et site de bottling (sert à mesurer les transferts)"),
+        description="Current production by product and bottling site (used to measure transfers)"),
 ]}
 
-# Ordre de traitement : une table peut dépendre des tables consolidées avant elle
-# (ex. la conversion caisses → bouteilles a besoin des contenances de `products`).
+# Processing order: a table may depend on tables consolidated before it
+# (e.g. converting cases to bottles needs the bottle sizes from `products`).
 TABLE_ORDER = list(TABLES)
 
 SOURCE_TYPES = ("client_raw", "template", "assumption")

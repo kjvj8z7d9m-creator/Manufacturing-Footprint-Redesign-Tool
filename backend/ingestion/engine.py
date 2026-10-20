@@ -1,13 +1,13 @@
-"""Moteur d'ingestion : fichiers bruts + template → tables consolidées traçables.
+"""Ingestion engine: raw files + template → traceable consolidated tables.
 
-Étapes, table par table (dans l'ordre de `TABLE_ORDER`) :
-1. extraction de chaque source déclarée dans `config/mapping.yaml` (lecture, nettoyage des
-   lignes de total, suppression des doublons exacts, normalisation colonne par colonne) ;
-2. agrégation des tables transactionnelles (demande, volumes) ;
-3. fusion champ par champ selon la priorité des sources, avec journal des conflits ;
-4. complétion par les hypothèses de `config/assumptions.yaml` (toujours tracée).
+Steps, table by table (in `TABLE_ORDER`):
+1. extract each source declared in `config/mapping.yaml` (read, drop total rows,
+   drop exact duplicates, normalise column by column);
+2. aggregate transactional tables (demand, volumes);
+3. merge field by field following the source priority, logging every conflict;
+4. complete with the assumptions of `config/assumptions.yaml` (always traced).
 
-Sorties : tables consolidées + `lineage` (origine de chaque valeur) + `conflicts` + `issues`.
+Outputs: consolidated tables + `lineage` (origin of every value) + `conflicts` + `issues`.
 """
 from __future__ import annotations
 
@@ -15,7 +15,6 @@ import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
-import numpy as np
 import pandas as pd
 import yaml
 
@@ -24,7 +23,7 @@ from backend.model.schemas import TABLE_ORDER, TABLES, TableSpec
 from . import normalize as nz
 
 ROOT = Path(__file__).resolve().parents[2]
-REL_TOL = 0.005  # écart relatif au-delà duquel deux valeurs numériques sont « en conflit »
+REL_TOL = 0.005  # relative gap above which two numeric values are "in conflict"
 
 
 @dataclass
@@ -65,7 +64,7 @@ class _Ctx:
 
 
 # --------------------------------------------------------------------------- #
-# Lecture
+# Reading
 # --------------------------------------------------------------------------- #
 def _path(ctx: _Ctx, template: str) -> Path:
     p = ctx.mapping.get("paths", {})
@@ -73,23 +72,23 @@ def _path(ctx: _Ctx, template: str) -> Path:
 
 
 def _read(ctx: _Ctx, src: dict) -> list[tuple[str, pd.DataFrame, int]]:
-    """Renvoie [(nom_onglet, dataframe, ligne_excel_du_premier_enregistrement)]."""
+    """Returns [(sheet_name, dataframe, excel_row_of_first_record)]."""
     path = _path(ctx, src["file"])
     if not path.exists():
-        ctx.issue(kind="fichier_absent", message=f"Fichier introuvable : {path.name}", source_id=src["id"])
+        ctx.issue(kind="file_missing", message=f"File not found: {path.name}", source_id=src["id"])
         return []
     if "csv" in src:
         c = src["csv"]
         df = pd.read_csv(path, sep=c.get("sep", ","), encoding=c.get("encoding", "utf-8"), dtype=str,
-                         keep_default_na=False, na_values=[""])  # « NA » = Namibie, pas « manquant »
+                         keep_default_na=False, na_values=[""])  # "NA" = Namibia, not "missing"
         return [("csv", df, 2)]
     header = int(src.get("header_row", 0))
     sheet = src.get("sheet", 0)
     try:
         frames = pd.read_excel(path, sheet_name=None if sheet == "*" else sheet, header=header, dtype=object,
                                keep_default_na=False, na_values=[""])
-    except ValueError as e:  # onglet absent
-        ctx.issue(kind="onglet_absent", message=str(e), source_id=src["id"])
+    except ValueError as e:  # sheet not found
+        ctx.issue(kind="sheet_missing", message=str(e), source_id=src["id"])
         return []
     if not isinstance(frames, dict):
         frames = {sheet: frames}
@@ -97,7 +96,7 @@ def _read(ctx: _Ctx, src: dict) -> list[tuple[str, pd.DataFrame, int]]:
 
 
 # --------------------------------------------------------------------------- #
-# Normalisation d'une valeur selon la règle de colonne
+# Normalising one value according to the column rule
 # --------------------------------------------------------------------------- #
 def _parse(v, kind: str):
     if nz.is_missing(v):
@@ -109,7 +108,7 @@ def _parse(v, kind: str):
         return None if f is None else int(round(f))
     if kind == "bool":
         s = nz.norm_text(v)
-        return True if s in {"true", "vrai", "1", "oui", "yes", "1 0"} else False if s in {"false", "faux", "0", "non", "no"} else None
+        return True if s in {"true", "1", "yes", "y"} else False if s in {"false", "0", "no", "n"} else None
     if kind == "liters":
         return nz.liters(v)
     s = str(v).strip()
@@ -136,7 +135,7 @@ def _record_from_row(ctx: _Ctx, src: dict, spec: TableSpec, row: pd.Series, shee
                 rec[f] = _parse(row[f], dtype)
         return rec if all(not nz.is_missing(rec.get(k)) for k in spec.key) else None
 
-    # 1) champs « simples » d'abord (la conversion d'unité peut dépendre de product_id)
+    # simple fields first (unit conversion may depend on product_id)
     order = sorted(cols.items(), key=lambda kv: ("convert" in kv[1] or "line_label" in kv[1]))
     for f, rule in order:
         raw = row.get(rule["from"]) if "from" in rule else None
@@ -148,24 +147,26 @@ def _record_from_row(ctx: _Ctx, src: dict, spec: TableSpec, row: pd.Series, shee
             if how == "site":
                 val = ctx.site_resolver.resolve(raw, rule.get("site_type")) if ctx.site_resolver else None
                 if val is None and not nz.is_missing(raw):
-                    ctx.issue(kind="site_non_resolu", message=f"Libellé de site non reconnu ({rule.get('site_type', '')})",
+                    ctx.issue(kind="site_unresolved",
+                              message=f"Site label not recognised ({rule.get('site_type', '')}) — "
+                                      f"add it to config/site_aliases.csv",
                               source_id=src["id"], ref=ref, table=spec.name, value=raw)
             elif how == "product":
                 val = nz.product_code(raw)
                 if val is None and not nz.is_missing(raw):
-                    ctx.issue(kind="produit_non_resolu", message="Code article illisible",
+                    ctx.issue(kind="product_unresolved", message="Unreadable item code",
                               source_id=src["id"], ref=ref, table=spec.name, value=raw)
             elif how == "market":
                 iso = ctx.country_resolver.resolve(raw)
                 val = f"MKT_{iso}" if iso else None
                 if val is None and not nz.is_missing(raw):
-                    ctx.issue(kind="pays_non_resolu", message="Pays absent du référentiel pays",
+                    ctx.issue(kind="country_unresolved", message="Country not in the country master",
                               source_id=src["id"], ref=ref, table=spec.name, value=raw)
             elif how.startswith("vocab:"):
                 kind = how.split(":", 1)[1]
                 val = nz.from_vocab(kind, raw)
                 if val is None and not nz.is_missing(raw):
-                    ctx.issue(kind="valeur_non_reconnue", message=f"Valeur hors vocabulaire « {kind} »",
+                    ctx.issue(kind="value_unrecognised", message=f"Value not in the '{kind}' vocabulary",
                               source_id=src["id"], ref=ref, table=spec.name, value=raw)
         elif "compute" in rule and rule["compute"] == "capacity":
             annual = nz.to_float(row.get(rule["annual"]))
@@ -174,7 +175,7 @@ def _record_from_row(ctx: _Ctx, src: dict, spec: TableSpec, row: pd.Series, shee
                 val = annual
             elif rate is not None and hours is not None:
                 val = round(rate * hours, -3)
-                ctx.issue(kind="capacite_calculee", message=f"Capacité = cadence {rate:g} × {hours:g} h",
+                ctx.issue(kind="capacity_computed", message=f"Capacity = speed {rate:g} × {hours:g} h",
                           source_id=src["id"], ref=ref, table=spec.name)
         elif "line_label" in rule:
             n = nz.line_number(row.get(rule["line_label"]))
@@ -186,7 +187,7 @@ def _record_from_row(ctx: _Ctx, src: dict, spec: TableSpec, row: pd.Series, shee
             if q is None:
                 val = None
             elif u is None:
-                ctx.issue(kind="unite_inconnue", message=f"Unité de volume inconnue : {row.get(rule['unit_from'])}",
+                ctx.issue(kind="unit_unknown", message=f"Unknown volume unit: {row.get(rule['unit_from'])}",
                           source_id=src["id"], ref=ref, table=spec.name, value=raw)
             elif "bottles" in u:
                 val = q * u["bottles"]
@@ -194,14 +195,14 @@ def _record_from_row(ctx: _Ctx, src: dict, spec: TableSpec, row: pd.Series, shee
                 lpb, fallback = _lpb(ctx, rec.get("product_id"))
                 val = q * u["liters"] / lpb
                 if fallback:
-                    ctx.issue(kind="contenance_par_defaut",
-                              message=f"Contenance inconnue pour {rec.get('product_id')} : {lpb} L/btl utilisé",
+                    ctx.issue(kind="default_bottle_size_used",
+                              message=f"Bottle size unknown for {rec.get('product_id')}: {lpb} L/btl used",
                               source_id=src["id"], ref=ref, table=spec.name, key=rec.get("product_id"))
         elif "convert" in rule and rule["convert"] == "rate":
             q = nz.to_float(raw)
             u = vocab["rate_units"].get(nz.unit_key(row.get(rule["unit_from"], "")))
             if q is not None and u is None:
-                ctx.issue(kind="unite_inconnue", message=f"Unité de taux inconnue : {row.get(rule['unit_from'])}",
+                ctx.issue(kind="unit_unknown", message=f"Unknown rate unit: {row.get(rule['unit_from'])}",
                           source_id=src["id"], ref=ref, table=spec.name)
             val = None if (q is None or u is None) else q * u["factor"]
         elif "convert_unit_label" in rule:
@@ -214,7 +215,7 @@ def _record_from_row(ctx: _Ctx, src: dict, spec: TableSpec, row: pd.Series, shee
             if val is not None and rule.get("scale_by_sheet"):
                 val = val * src.get("sheet_scale", {}).get(sheet, 1)
             if val is not None and rule.get("abs") and isinstance(val, (int, float)) and val < 0:
-                ctx.issue(kind="valeur_negative_inversee", message=f"{f} saisi en négatif, pris en valeur absolue",
+                ctx.issue(kind="negative_value_flipped", message=f"{f} entered as negative, absolute value used",
                           source_id=src["id"], ref=ref, table=spec.name, value=val)
                 val = abs(val)
         rec[f] = val
@@ -234,7 +235,7 @@ def _extract(ctx: _Ctx, src: dict, spec: TableSpec) -> list[dict]:
             col, rx = src["drop_rows"]["column"], src["drop_rows"]["regex"]
             mask = df[col].astype(str).str.strip().str.lower().str.match(rx)
             for idx in df.index[mask]:
-                ctx.issue(kind="ligne_total_supprimee", message="Ligne de total / sous-total ignorée",
+                ctx.issue(kind="total_row_removed", message="Total / subtotal row ignored",
                           source_id=src["id"], ref=f"{fname}!{sheet}!L{idx + first_line}", table=spec.name,
                           value=df.at[idx, col])
             n_drop += int(mask.sum())
@@ -242,7 +243,7 @@ def _extract(ctx: _Ctx, src: dict, spec: TableSpec) -> list[dict]:
         if src.get("dedupe_exact"):
             dup = df.duplicated(keep="first")
             for idx in df.index[dup]:
-                ctx.issue(kind="doublon_exact_supprime", message="Ligne strictement identique à une précédente",
+                ctx.issue(kind="exact_duplicate_removed", message="Row strictly identical to a previous one",
                           source_id=src["id"], ref=f"{fname}!{sheet}!L{idx + first_line}", table=spec.name)
             n_dup += int(dup.sum())
             df = df[~dup]
@@ -257,7 +258,7 @@ def _extract(ctx: _Ctx, src: dict, spec: TableSpec) -> list[dict]:
 
 
 # --------------------------------------------------------------------------- #
-# Fusion
+# Merging
 # --------------------------------------------------------------------------- #
 def _aggregate(spec: TableSpec, recs: list[dict]) -> list[dict]:
     if not recs:
@@ -280,7 +281,7 @@ def _differs(a, b) -> bool:
 
 def _merge(ctx: _Ctx, spec: TableSpec, cands: list[tuple[str, str, dict]],
            lineage: list, conflicts: list) -> pd.DataFrame:
-    """cands = [(source_type, source_id, record)] ; fusion champ par champ."""
+    """cands = [(source_type, source_id, record)]; field-by-field merge."""
     prio = ctx.mapping["priority"].get(spec.name, ctx.mapping["priority"]["default"])
     rank = {s: i for i, s in enumerate(prio)}
     by_key: dict[tuple, list] = {}
@@ -311,8 +312,7 @@ def _merge(ctx: _Ctx, spec: TableSpec, cands: list[tuple[str, str, dict]],
                                           rel_diff=rel))
         row["_sources"] = used
         rows.append(row)
-    df = pd.DataFrame(rows, columns=spec.columns + ["_sources"])
-    return df
+    return pd.DataFrame(rows, columns=spec.columns + ["_sources"])
 
 
 def _apply_assumptions(ctx: _Ctx, spec: TableSpec, df: pd.DataFrame, lineage: list) -> pd.DataFrame:
@@ -345,7 +345,7 @@ def _finalize(spec: TableSpec, df: pd.DataFrame) -> pd.DataFrame:
     df["source"] = [("mixed" if len(s) > 1 else next(iter(s)) if s else "") for s in srcs]
     missing_req = [", ".join(f for f in spec.required if pd.isna(r[f])) for _, r in df.iterrows()] \
         if spec.required else [""] * len(df)
-    df["comment"] = [f"manquant : {m}" if m else "" for m in missing_req]
+    df["comment"] = [f"missing: {m}" if m else "" for m in missing_req]
     return df.sort_values(list(spec.key)).reset_index(drop=True)
 
 
@@ -353,8 +353,10 @@ def _finalize(spec: TableSpec, df: pd.DataFrame) -> pd.DataFrame:
 def run(mapping_path: Path | str = ROOT / "config" / "mapping.yaml", root: Path | str = ROOT) -> IngestionResult:
     root = Path(root)
     ld = lambda p: yaml.safe_load(Path(p).read_text(encoding="utf-8")) or {}
-    ctx = _Ctx(root=root, mapping=ld(mapping_path), assumptions=ld(root / "config" / "assumptions.yaml"),
-               aliases=(ld(root / "config" / "aliases.yaml").get("sites") or {}))
+    mapping = ld(mapping_path)
+    aliases_path = root / mapping.get("paths", {}).get("site_aliases", "config/site_aliases.csv")
+    ctx = _Ctx(root=root, mapping=mapping, assumptions=ld(root / "config" / "assumptions.yaml"),
+               aliases=nz.load_site_aliases(aliases_path))
     ctx.country_resolver = nz.CountryResolver(nz.countries())
     lineage, conflicts = [], []
 
@@ -366,7 +368,7 @@ def run(mapping_path: Path | str = ROOT / "config" / "mapping.yaml", root: Path 
             if spec.aggregate:
                 recs = _aggregate(spec, recs)
             cands += [(src["source_type"], src["id"], r) for r in recs]
-            if tname == "sites":  # le référentiel de sites sert à reconnaître les libellés des sources suivantes
+            if tname == "sites":  # the site master is used to recognise labels in the following sources
                 ctx.site_records += [r for r in recs if r.get("site_type")]
                 if ctx.site_records:
                     ctx.site_resolver = nz.SiteResolver(pd.DataFrame(ctx.site_records), ctx.aliases)
@@ -374,11 +376,11 @@ def run(mapping_path: Path | str = ROOT / "config" / "mapping.yaml", root: Path 
         df = _apply_assumptions(ctx, spec, df, lineage)
         ctx.tables[tname] = _finalize(spec, df)
 
-    # Références croisées : codes produits / sites utilisés mais absents des référentiels
+    # Cross-references: product codes used in volumes but absent from the product master
     known_p = set(ctx.tables["products"].product_id)
     for t in ("demand", "baseline_allocation"):
         for pid in sorted(set(ctx.tables[t].product_id) - known_p):
-            ctx.issue(kind="produit_absent_referentiel", message="Produit présent dans les volumes mais absent du référentiel produits",
+            ctx.issue(kind="product_not_in_master", message="Product used in volumes but absent from the product master",
                       table=t, key=pid)
 
     issues = pd.DataFrame([i.__dict__ for i in ctx.issues],

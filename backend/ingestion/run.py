@@ -1,6 +1,6 @@
-"""Point d'entrée de l'ingestion.
+"""Ingestion entry point.
 
-Usage (depuis la racine du repo) :
+Usage (from the repo root):
     python -m backend.ingestion.run
     python -m backend.ingestion.run --mapping config/mapping.yaml --out data/consolidated/consolidated.xlsx
 """
@@ -16,7 +16,7 @@ from .export import write_consolidated
 
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description="Ingestion : fichiers client + template → Excel consolidé")
+    ap = argparse.ArgumentParser(description="Ingestion: client files + template → consolidated Excel")
     ap.add_argument("--mapping", default=str(ROOT / "config" / "mapping.yaml"))
     ap.add_argument("--out", default=None)
     args = ap.parse_args(argv)
@@ -26,14 +26,15 @@ def main(argv=None):
     res = run(args.mapping)
     write_consolidated(res, out)
 
-    print(f"Excel consolidé : {out.relative_to(ROOT) if out.is_relative_to(ROOT) else out}")
+    print(f"Consolidated Excel: {out.relative_to(ROOT) if out.is_relative_to(ROOT) else out}")
     for name, df in res.tables.items():
         incomplete = (df["comment"] != "").sum()
-        print(f"  {name:22s} {len(df):6d} lignes" + (f"   ({incomplete} incomplètes)" if incomplete else ""))
-    print(f"  conflits entre sources : {len(res.conflicts)}")
-    print(f"  anomalies d'ingestion  : {len(res.issues)}")
+        print(f"  {name:22s} {len(df):6d} rows" + (f"   ({incomplete} incomplete)" if incomplete else ""))
+    print(f"  conflicts between sources : {len(res.conflicts)}")
+    print(f"  ingestion issues          : {len(res.issues)}")
     if len(res.issues):
         print(res.issues.kind.value_counts().to_string())
+    print("Next step: python -m backend.quality.run")
 
 
 if __name__ == "__main__":

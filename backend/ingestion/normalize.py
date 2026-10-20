@@ -1,8 +1,7 @@
-"""Normalisation des valeurs brutes : textes, codes, noms de sites, pays, unités.
+"""Normalisation of raw values: text, codes, site names, countries, units.
 
-Toutes les fonctions renvoient `None` quand elles ne savent pas interpréter une valeur :
-c'est l'appelant (le moteur d'ingestion) qui consigne alors un problème dans `_issues`.
-Rien n'est deviné silencieusement.
+Every function returns `None` when it cannot interpret a value: the caller (the ingestion
+engine) then records an issue in `_issues`. Nothing is guessed silently.
 """
 from __future__ import annotations
 
@@ -27,7 +26,7 @@ def is_missing(v) -> bool:
 
 
 def norm_text(v) -> str:
-    """minuscules, sans accents, ponctuation → espace, espaces compactés."""
+    """Lower case, no accents, punctuation → space, collapsed spaces."""
     s = unicodedata.normalize("NFKD", str(v)).encode("ascii", "ignore").decode()
     s = re.sub(r"[^a-z0-9]+", " ", s.lower())
     return re.sub(r"\s+", " ", s).strip()
@@ -49,7 +48,7 @@ def from_vocab(kind: str, v) -> str | None:
 
 
 # --------------------------------------------------------------------------- #
-# Codes et nombres
+# Codes and numbers
 # --------------------------------------------------------------------------- #
 def product_code(v) -> str | None:
     if is_missing(v):
@@ -59,7 +58,7 @@ def product_code(v) -> str | None:
 
 
 def to_float(v) -> float | None:
-    """Accepte 1 234,5 / 1,234.5 / '12 %' ; renvoie None si illisible."""
+    """Accepts 1 234,5 / 1,234.5 / '12 %'; returns None when unreadable."""
     if is_missing(v):
         return None
     if isinstance(v, (int, float)):
@@ -76,7 +75,7 @@ def to_float(v) -> float | None:
 
 
 def liters(v) -> float | None:
-    """Contenance : '0,72' | '72cl' | '720 ml' | '0.72 L' → 0.72."""
+    """Bottle size: '0,72' | '72cl' | '720 ml' | '0.72 L' → 0.72."""
     if is_missing(v):
         return None
     if isinstance(v, (int, float)):
@@ -102,19 +101,27 @@ def unit_key(v) -> str:
 
 
 # --------------------------------------------------------------------------- #
-# Référentiels : sites et pays
+# Master data: sites and countries
 # --------------------------------------------------------------------------- #
-class SiteResolver:
-    """Reconnaît un nom de site libre et renvoie son identifiant (BTL_xxx, DST_xxx, DC_xxx).
+def load_site_aliases(path: Path) -> dict[str, str]:
+    """Reads the site correspondence table (config/site_aliases.csv): client label → site_id."""
+    if not path.exists():
+        return {}
+    df = pd.read_csv(path, dtype=str, keep_default_na=False)
+    df = df[(df.label_in_client_file.str.strip() != "") & (df.site_id.str.strip() != "")]
+    return dict(zip(df.label_in_client_file.str.strip(), df.site_id.str.strip()))
 
-    Règle : on retire les mots génériques (« usine », « plant », « Arventis »…) puis on cherche la
-    ville du site dans ce qui reste, parmi les sites du type attendu. Les alias manuels de
-    `config/aliases.yaml` sont prioritaires (ex. code interne « KMK »).
+
+class SiteResolver:
+    """Recognises a free-text site name and returns its identifier (BTL_xxx, DST_xxx, DC_xxx).
+
+    Rule: generic words ("plant", "bottling", "Arventis"…) are removed, then the site's city is
+    looked up in what remains, among sites of the expected type. Entries of the correspondence
+    table `config/site_aliases.csv` take precedence (e.g. internal code "KMK").
     """
 
     def __init__(self, sites: pd.DataFrame, aliases: dict[str, str] | None = None):
-        stop = set(vocabulary()["site_stopwords"])
-        self.stop = stop
+        self.stop = set(vocabulary()["site_stopwords"])
         self.aliases = {norm_text(k): v for k, v in (aliases or {}).items()}
         self.by_type: dict[str, list[tuple[str, str]]] = {}
         for _, s in sites.iterrows():
@@ -141,7 +148,7 @@ class SiteResolver:
             return None
         types = [site_type] if site_type else list(self.by_type)
         hits = {sid for t in types for k, sid in self.by_type.get(t, []) if k == key}
-        if not hits:  # la ville est contenue dans le libellé (« Glasgow plant 2 »)
+        if not hits:  # the city is contained in the label ("Glasgow plant 2")
             hits = {sid for t in types for k, sid in self.by_type.get(t, [])
                     if re.search(rf"\b{re.escape(k)}\b", key)}
         return hits.pop() if len(hits) == 1 else None

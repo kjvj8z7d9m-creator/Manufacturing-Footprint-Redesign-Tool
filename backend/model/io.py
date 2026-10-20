@@ -1,4 +1,4 @@
-"""Lecture de l'Excel consolidé (utilisé par la qualité, le modèle, l'optimisation et l'API)."""
+"""Reading the consolidated Excel (used by quality, model, optimisation and the API)."""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -34,7 +34,7 @@ def load_consolidated(path: Path | str = DEFAULT_PATH) -> Consolidated:
                 df[f] = pd.to_numeric(df[f], errors="coerce")
             elif dtype == "bool":
                 df[f] = df[f].map(lambda v: v if isinstance(v, bool) or pd.isna(v)
-                                  else str(v).strip().lower() in ("true", "1", "vrai")).astype("boolean")
+                                  else str(v).strip().lower() in ("true", "1")).astype("boolean")
             else:
                 df[f] = df[f].astype("string")
         df["comment"] = df.get("comment", pd.Series(dtype="string")).fillna("")

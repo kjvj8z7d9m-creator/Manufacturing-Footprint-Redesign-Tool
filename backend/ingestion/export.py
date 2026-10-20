@@ -1,4 +1,4 @@
-"""Écriture de l'Excel consolidé (le livrable de la P1)."""
+"""Writing the consolidated Excel (the P1 deliverable)."""
 from __future__ import annotations
 
 from datetime import datetime
@@ -18,37 +18,39 @@ HEADER_FILL = PatternFill("solid", fgColor="1F3864")
 
 def _readme(res: IngestionResult) -> pd.DataFrame:
     rows = [
-        ("Excel consolidé — Maison Arventis Spirits (données fictives)", ""),
-        ("Généré le", datetime.now().strftime("%Y-%m-%d %H:%M")),
+        ("Consolidated Excel — Maison Arventis Spirits (fictional data)", ""),
+        ("Generated on", datetime.now().strftime("%Y-%m-%d %H:%M")),
         ("", ""),
-        ("Onglets de données", ""),
+        ("Data sheets", ""),
     ]
     for name, spec in TABLES.items():
         df = res.tables[name]
-        rows.append((f"  {name}", f"{len(df)} lignes — {spec.description}"))
+        rows.append((f"  {name}", f"{len(df)} rows — {spec.description}"))
     rows += [
         ("", ""),
-        ("Onglets de contrôle", ""),
-        ("  _conflicts", f"{len(res.conflicts)} valeurs contradictoires entre sources (la valeur retenue suit la priorité client > template > hypothèse)"),
-        ("  _issues", f"{len(res.issues)} anomalies rencontrées pendant l'ingestion (libellés non reconnus, unités, doublons…)"),
-        ("  _sources", "Ce qui a été lu dans chaque fichier"),
-        ("  _lineage", "Origine de chaque valeur : fichier, onglet, ligne"),
+        ("Control sheets", ""),
+        ("  VALIDATION_LOG", "Everything to be validated by the consultant or the client (added by the quality step)"),
+        ("  QA_summary / QA_findings", "Quality report (added by the quality step)"),
+        ("  _conflicts", f"{len(res.conflicts)} contradicting values between sources (the kept value follows the priority client > template > assumption)"),
+        ("  _issues", f"{len(res.issues)} issues met during ingestion (unrecognised labels, units, duplicates…)"),
+        ("  _sources", "What was read in each file"),
+        ("  _lineage", "Origin of every value: file, sheet, row"),
         ("", ""),
-        ("Lecture des couleurs (colonne source)", ""),
-        ("  blanc", "client_raw : fichier envoyé par le client"),
-        ("  bleu", "template : template de collecte"),
-        ("  orange", "assumption : hypothèse de complétion (config/assumptions.yaml)"),
-        ("  jaune", "mixed : plusieurs sources combinées sur la ligne"),
+        ("Row colours (source column)", ""),
+        ("  white", "client_raw: file sent by the client"),
+        ("  blue", "template: data-collection template"),
+        ("  orange", "assumption: completion assumption (config/assumptions.yaml)"),
+        ("  yellow", "mixed: several sources combined on the row"),
         ("", ""),
-        ("Colonne comment", "Champs indispensables encore manquants — à traiter en phase de contrôle qualité (P2)"),
+        ("comment column", "Required fields still missing — handled in quality control (P2)"),
     ]
-    return pd.DataFrame(rows, columns=["Élément", "Détail"])
+    return pd.DataFrame(rows, columns=["Item", "Detail"])
 
 
 def write_consolidated(res: IngestionResult, path: Path | str) -> Path:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    sheets = {"_LISEZMOI": _readme(res), **res.tables, "_conflicts": res.conflicts, "_issues": res.issues,
+    sheets = {"_README": _readme(res), **res.tables, "_conflicts": res.conflicts, "_issues": res.issues,
               "_sources": res.sources, "_lineage": res.lineage}
     with pd.ExcelWriter(path, engine="openpyxl") as xw:
         for name, df in sheets.items():
@@ -64,7 +66,6 @@ def write_consolidated(res: IngestionResult, path: Path | str) -> Path:
                 width = min(60, max(len(str(col)), *(sample.str.len().tolist() or [0])) + 2)
                 ws.column_dimensions[get_column_letter(j)].width = width
             if name in TABLES and "source" in df.columns:
-                j = list(df.columns).index("source") + 1
                 ncol = len(df.columns)
                 for i, src in enumerate(df["source"], start=2):
                     color = SOURCE_FILL.get(src)

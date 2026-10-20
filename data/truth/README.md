@@ -1,4 +1,4 @@
-# Vérité (données propres)
+# Truth (clean data)
 
-Réservé aux tests. **L'ingestion ne doit jamais lire ce dossier.**
-`_pollution_manifest.json` liste les défauts injectés dans `data/raw` et `data/templates`.
+Tests only. **Ingestion must never read this folder.**
+`_pollution_manifest.json` lists the defects injected into `data/raw` and `data/templates`.

@@ -234,7 +234,7 @@ def idle_sites(d: Consolidated, cfg: dict) -> list[Finding]:
 # =========================================================================== #
 # Values
 # =========================================================================== #
-POSITIVE = {"lines": ["capacity_bottles", "base_conversion_cost_eur_per_bottle"], "demand": ["bottles"],
+POSITIVE = {"lines": ["capacity_bottles", "variable_conversion_cost_eur_per_bottle"], "demand": ["bottles"],
             "baseline_allocation": ["bottles"], "sites": ["fixed_cost_eur", "closure_cost_eur"],
             "dry_goods_cost": ["glass_eur", "carton_eur", "closure_eur", "label_eur"],
             "transport_rates": ["cost_per_km_per_unit"], "transport_lanes": ["cost_per_unit"]}
@@ -263,7 +263,7 @@ def outliers(d: Consolidated, cfg: dict) -> list[Finding]:
         out.append(Finding("V02", "values", "blocking", "products", r.product_id, "Bottle size out of bounds",
                            field="liters_per_bottle", value=_fmt(r.liters_per_bottle)))
     # gap to the median on log values, within homogeneous groups
-    groups = [("lines", "base_conversion_cost_eur_per_bottle", None), ("lines", "capacity_bottles", None),
+    groups = [("lines", "variable_conversion_cost_eur_per_bottle", None), ("lines", "capacity_bottles", None),
               ("lines", "fixed_cost_eur", None), ("dry_goods_cost", "glass_eur", "quality"),
               ("sites", "fixed_cost_eur", "site_type")]
     for t, f, by in groups:

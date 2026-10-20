@@ -24,6 +24,7 @@ from backend.model.io import Consolidated, load_consolidated
 from backend.model.schemas import TABLES
 
 from .checks import CHECKS, SEVERITIES
+from . import decisions
 from .validation import build_validation_log, summary
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -40,6 +41,7 @@ class QualityReport:
     by_check: pd.DataFrame
     generated_at: str
     validation_log: pd.DataFrame = field(default_factory=pd.DataFrame)
+    orphan_decisions: pd.DataFrame = field(default_factory=pd.DataFrame)
 
     @property
     def is_blocking(self) -> bool:
@@ -56,7 +58,8 @@ def load_config(path: Path | str = ROOT / "config" / "quality.yaml") -> dict:
     return yaml.safe_load(Path(path).read_text(encoding="utf-8"))
 
 
-def run_quality(data: Consolidated, cfg: dict | None = None) -> QualityReport:
+def run_quality(data: Consolidated, cfg: dict | None = None,
+                decisions_path: Path | str | None = decisions.DEFAULT_PATH) -> QualityReport:
     cfg = cfg or load_config()
     rows = []
     for c in CHECKS:
@@ -99,7 +102,11 @@ def run_quality(data: Consolidated, cfg: dict | None = None) -> QualityReport:
     status = "blocking" if (findings.severity == "blocking").any() else \
         "warning" if (findings.severity == "warning").any() else "ok"
     vlog = build_validation_log(findings, lin, cfg)
-    return QualityReport(status, findings, by_table, by_check, datetime.now().strftime("%Y-%m-%d %H:%M"), vlog)
+    orphans = pd.DataFrame(columns=decisions.DECISION_COLUMNS)
+    if decisions_path is not None:
+        vlog, orphans = decisions.apply(vlog, decisions_path)
+    return QualityReport(status, findings, by_table, by_check, datetime.now().strftime("%Y-%m-%d %H:%M"), vlog,
+                         orphans)
 
 
 def _write_table(ws, df: pd.DataFrame, start_row: int = 1):
@@ -146,7 +153,9 @@ def write_report(rep: QualityReport, xlsx_path: Path | str, json_path: Path | st
     # ---------------- QA_summary ----------------
     head = [("Overall status", rep.status.upper()), ("Generated on", rep.generated_at),
             ("Rule", "The optimisation cannot run while a blocking finding remains."),
-            ("Items to validate", int((log.status == "to_validate").sum()) if len(log) else 0), ("", "")]
+            ("Items to validate", int((log.status == "to_validate").sum()) if len(log) else 0),
+            ("Decisions", "Fill status / decision / validated_by / validation_date in VALIDATION_LOG: they are kept "
+                          "in config/validation_decisions.csv and re-applied at every run."), ("", "")]
     ws = wb.create_sheet("QA_summary", 2)
     for i, (a, b) in enumerate(head, start=1):
         ws.cell(row=i, column=1, value=a).font = Font(bold=True)
@@ -154,7 +163,8 @@ def write_report(rep: QualityReport, xlsx_path: Path | str, json_path: Path | st
     ws.cell(row=1, column=2).fill = PatternFill("solid", fgColor=SEV_FILL.get(rep.status, "C6EFCE"))
     r0 = len(head) + 1
     blocks = (("By table", rep.by_table), ("By check", rep.by_check),
-              ("Validation log", summary(log) if len(log) else pd.DataFrame()))
+              ("Validation log", summary(log) if len(log) else pd.DataFrame()),
+              ("Decisions no longer matching an item (the data changed — re-validate)", rep.orphan_decisions))
     for block_title, df in blocks:
         ws.cell(row=r0, column=1, value=block_title).font = Font(bold=True, size=12)
         _write_table(ws, df, r0 + 1)
@@ -184,6 +194,9 @@ def main(argv=None):
     ap = argparse.ArgumentParser(description="Quality control of the consolidated Excel")
     ap.add_argument("--xlsx", default=str(ROOT / "data" / "consolidated" / "consolidated.xlsx"))
     args = ap.parse_args(argv)
+    n = decisions.harvest(args.xlsx)
+    if n:
+        print(f"{n} validation decision(s) saved to config/validation_decisions.csv")
     data = load_consolidated(args.xlsx)
     rep = run_quality(data)
     write_report(rep, args.xlsx, Path(args.xlsx).with_name("qa_report.json"))

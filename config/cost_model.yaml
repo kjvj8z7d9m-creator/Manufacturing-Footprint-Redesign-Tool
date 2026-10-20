@@ -1,0 +1,58 @@
+# Cost model rules (P3)
+# =====================================================================
+# How unit costs and the baseline cost are computed from the consolidated data.
+# Each rule is a modelling assumption: it is listed on the ASSUMPTIONS sheet of the model review
+# (and later on the dashboard's Assumptions page) with its owner and status.
+
+rules:
+  conversion_cost:
+    statement: >
+      Conversion cost of a site = fixed costs (site overhead + fixed cost of each active line), incurred
+      whatever the volume, + variable cost per bottle of the line × complexity coefficient of the product.
+      The cost per bottle therefore falls when the site is better filled (fixed-cost absorption).
+    owner: consultant
+    status: validated
+    source: "Andoni, 2026-10-20"
+
+  complexity:
+    statement: "Complexity coefficient = quality factor × maturation factor (see config/assumptions.yaml)."
+    owner: consultant
+    status: validated
+    source: "Andoni, 2026-10-20"
+
+  baseline_line_split:
+    statement: >
+      The client gives baseline volumes by site, not by line. The baseline variable cost of a product at a
+      site uses the capacity-weighted average variable cost of the site's lines of the same liquid type.
+    owner: consultant
+    status: to_validate
+
+  bulk_transport:
+    statement: >
+      Bulk cost per bottle = road distance distillery → bottling site (straight line × road_detour_factor)
+      × bulk rate (EUR/L/km) of the bottling site's region × litres per bottle.
+    owner: consultant
+    status: to_validate
+
+  finished_goods_transport:
+    statement: >
+      Finished goods cost per bottle = explicit lane cost when the lane exists, otherwise road distance
+      bottling site → DC × finished goods rate (EUR/bottle/km) of the bottling site's region.
+    owner: consultant
+    status: to_validate
+
+  baseline_fg_flows:
+    statement: >
+      Baseline flows site → DC are not given by the client: each product's DC demand is split across its
+      current bottling sites in proportion to their baseline volumes.
+    owner: consultant
+    status: to_validate
+
+  annualisation:
+    statement: >
+      One-off costs (closure, transfer, capex) are annualised with the method, WACC and period of the
+      parameters table (crf: A = r(1+r)^n / ((1+r)^n − 1); linear: A = 1/n).
+    owner: consultant
+    status: to_validate
+
+utilisation_grid: [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]

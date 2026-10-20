@@ -1,43 +1,43 @@
 region,quality,glass_eur,carton_eur,closure_eur,label_eur
-Africa North,Original,0.318,0.054,0.045,0.027
-Africa North,Premium,0.635,0.109,0.109,0.064
-Africa North,Flavours,0.363,0.064,0.054,0.036
-Africa Sub-Saharan,Original,0.329,0.056,0.047,0.028
-Africa Sub-Saharan,Premium,0.659,0.113,0.113,0.066
-Africa Sub-Saharan,Flavours,0.376,0.066,0.056,0.038
-Asia Central,Original,0.364,0.062,0.052,0.031
-Asia Central,Premium,0.728,0.125,0.125,0.073
-Asia Central,Flavours,0.416,0.073,0.062,0.042
-Asia East,Original,0.401,0.069,0.057,0.034
-Asia East,Premium,0.802,0.137,0.137,0.08
-Asia East,Flavours,0.458,0.08,0.069,0.046
-Asia South,Original,0.362,0.062,0.052,0.031
-Asia South,Premium,0.725,0.124,0.124,0.072
-Asia South,Flavours,0.414,0.072,0.062,0.041
-Asia Southeast,Original,0.393,0.067,0.056,0.034
-Asia Southeast,Premium,0.787,0.135,0.135,0.079
-Asia Southeast,Flavours,0.45,0.079,0.067,0.045
-Europe East,Original,0.415,0.071,0.059,0.036
-Europe East,Premium,0.83,0.142,0.142,0.083
-Europe East,Flavours,0.474,0.083,0.071,0.047
-Europe North,Original,0.388,0.067,0.055,0.033
-Europe North,Premium,0.776,0.133,0.133,0.078
-Europe North,Flavours,0.444,0.078,0.067,0.044
-Europe South,Original,0.376,0.064,0.054,0.032
-Europe South,Premium,0.752,0.129,0.129,0.075
-Europe South,Flavours,0.43,0.075,0.064,0.043
-Europe West,Original,0.299,0.051,0.043,0.026
-Europe West,Premium,0.597,0.102,0.102,0.06
-Europe West,Flavours,0.341,0.06,0.051,0.034
-Latin America,Original,0.352,0.06,0.05,0.03
-Latin America,Premium,0.705,0.121,0.121,0.07
-Latin America,Flavours,0.403,0.07,0.06,0.04
-Middle East,Original,0.33,0.057,0.047,0.028
-Middle East,Premium,0.661,0.113,0.113,0.066
-Middle East,Flavours,0.378,0.066,0.057,0.038
-North America,Original,0.36,0.062,0.051,0.031
-North America,Premium,0.721,0.124,0.124,0.072
-North America,Flavours,0.412,0.072,0.062,0.041
-Oceania,Original,0.414,0.071,0.059,0.035
-Oceania,Premium,0.828,0.142,0.142,0.083
-Oceania,Flavours,0.473,0.083,0.071,0.047
+Africa North,Original,0.323,0.055,0.046,0.028
+Africa North,Premium,0.646,0.111,0.111,0.065
+Africa North,Flavours,0.369,0.065,0.055,0.037
+Africa Sub-Saharan,Original,0.352,0.06,0.05,0.03
+Africa Sub-Saharan,Premium,0.704,0.121,0.121,0.07
+Africa Sub-Saharan,Flavours,0.403,0.07,0.06,0.04
+Asia Central,Original,0.298,0.051,0.043,0.026
+Asia Central,Premium,0.597,0.102,0.102,0.06
+Asia Central,Flavours,0.341,0.06,0.051,0.034
+Asia East,Original,0.332,0.057,0.047,0.028
+Asia East,Premium,0.665,0.114,0.114,0.066
+Asia East,Flavours,0.38,0.066,0.057,0.038
+Asia South,Original,0.373,0.064,0.053,0.032
+Asia South,Premium,0.747,0.128,0.128,0.075
+Asia South,Flavours,0.427,0.075,0.064,0.043
+Asia Southeast,Original,0.332,0.057,0.047,0.028
+Asia Southeast,Premium,0.665,0.114,0.114,0.066
+Asia Southeast,Flavours,0.38,0.066,0.057,0.038
+Europe East,Original,0.303,0.052,0.043,0.026
+Europe East,Premium,0.607,0.104,0.104,0.061
+Europe East,Flavours,0.347,0.061,0.052,0.035
+Europe North,Original,0.38,0.065,0.054,0.033
+Europe North,Premium,0.76,0.13,0.13,0.076
+Europe North,Flavours,0.434,0.076,0.065,0.043
+Europe South,Original,0.388,0.067,0.055,0.033
+Europe South,Premium,0.777,0.133,0.133,0.078
+Europe South,Flavours,0.444,0.078,0.067,0.044
+Europe West,Original,0.403,0.069,0.058,0.035
+Europe West,Premium,0.806,0.138,0.138,0.081
+Europe West,Flavours,0.461,0.081,0.069,0.046
+Latin America,Original,0.405,0.069,0.058,0.035
+Latin America,Premium,0.81,0.139,0.139,0.081
+Latin America,Flavours,0.463,0.081,0.069,0.046
+Middle East,Original,0.358,0.061,0.051,0.031
+Middle East,Premium,0.717,0.123,0.123,0.072
+Middle East,Flavours,0.409,0.072,0.061,0.041
+North America,Original,0.347,0.06,0.05,0.03
+North America,Premium,0.695,0.119,0.119,0.069
+North America,Flavours,0.397,0.069,0.06,0.04
+Oceania,Original,0.369,0.063,0.053,0.032
+Oceania,Premium,0.739,0.127,0.127,0.074
+Oceania,Flavours,0.422,0.074,0.063,0.042

@@ -1,0 +1,117 @@
+# Constraint register
+# =====================================================================
+# Every business rule the optimisation must respect, in one versioned file.
+# The solver reads ONLY constraints with status: validated.
+#
+# status:  proposed   → written (by the consultant, the dashboard or the chatbot), awaiting validation
+#          validated  → applied by the optimisation
+#          disabled   → kept for the record, not applied
+#          rejected   → refused, kept for the record
+#
+# Scopes filter products and/or sites. Product filters: product_id, brand, category, quality,
+# liquid_type, origin_tag. Site filters: site_id, country, region, zone (zones narrower than a
+# country — e.g. Scotland, Cognac — are set in the `zone` column of the site master).
+# A list means "any of".
+#
+# Supported types and their fields: see backend/model/constraints.py (CONSTRAINT_TYPES).
+
+constraints:
+
+  # ---------------------------------------------------------------- structural rules
+  - id: C001
+    type: liquid_segregation
+    description: "Gold (aged) and crystal (clear, non-matured) products never share a bottling line"
+    status: validated
+    source: "Andoni, 2026-10-20"
+
+  # ---------------------------------------------------------------- rules of origin
+  - id: C002
+    type: origin_rule
+    description: "Single malt Scotch must be distilled and bottled in Scotland"
+    scope: {origin_tag: single_malt_scotch}
+    distill_in: {zone: Scotland}
+    bottle_in: {zone: Scotland}
+    status: validated
+    source: "Andoni, 2026-10-20"
+    rationale: "Scotch whisky rules of origin — to be confirmed legally for the real client"
+
+  - id: C003
+    type: origin_rule
+    description: "100% agave tequila must be produced (distilled and bottled) in Mexico"
+    scope: {origin_tag: agave_100}
+    distill_in: {country: MX}
+    bottle_in: {country: MX}
+    status: validated
+    source: "Andoni, 2026-10-20"
+
+  - id: C004
+    type: origin_rule
+    description: "Irish whiskey must be distilled in Ireland; it may be bottled anywhere"
+    scope: {origin_tag: irish_whiskey}
+    distill_in: {country: IE}
+    status: validated
+    source: "Andoni, 2026-10-20"
+
+  - id: C005
+    type: origin_rule
+    description: "Cognac must stay in the Cognac region (distilled and bottled there)"
+    scope: {origin_tag: cognac}
+    distill_in: {zone: Cognac}
+    bottle_in: {zone: Cognac}
+    status: validated
+    source: "Andoni, 2026-10-20"
+
+  # ---------------------------------------------------------------- site locks
+  - id: C006
+    type: site_lock_open
+    description: "French sites cannot be closed"
+    scope: {country: FR}
+    status: validated
+    source: "Andoni, 2026-10-20"
+
+  # ---------------------------------------------------------------- production locks
+  - id: C007
+    type: min_production
+    description: "Example — Kelavell Gin Original stays fully bottled in Milan"
+    scope: {product_id: PRD_0136, site_id: BTL_015}
+    min_share: 1.0
+    status: proposed
+    source: "Claude, example requested by Andoni (2026-10-20)"
+    rationale: "Illustrates a product that must remain on a given site (e.g. licence, local brand, key customer). Validate or reject."
+
+  # ---------------------------------------------------------------- global limits
+  - id: C008
+    type: max_capex
+    description: "No capex ceiling for now"
+    value: null
+    status: disabled
+    source: "Andoni, 2026-10-20"
+
+  - id: C009
+    type: max_closures
+    description: "No limit on the number of site closures for now"
+    value: null
+    status: disabled
+    source: "Andoni, 2026-10-20"
+
+  # ---------------------------------------------------------------- options (open questions)
+  - id: C010
+    type: enable_greenfield
+    description: "Allow new greenfield bottling sites"
+    value: false
+    status: proposed
+    source: "Claude — open question for Andoni"
+
+  - id: C011
+    type: enable_copacking
+    description: "Allow sending volumes to co-packers"
+    value: false
+    status: proposed
+    source: "Claude — open question for Andoni"
+
+  - id: C012
+    type: enable_line_conversion
+    description: "Allow converting a line from clear to aged (or the reverse), at the line_conversion capex"
+    value: false
+    status: proposed
+    source: "Claude — open question for Andoni"

@@ -165,7 +165,10 @@ def test_every_value_has_an_origin():
 def test_assumptions_traced():
     res, _, _ = ctx()
     p = res.tables["products"]
-    assert p.complexity_coef.notna().all()
+    # complexity = quality × maturation: computable exactly when both are known
+    assert (p.complexity_coef.isna() == (p.quality.isna() | p.liquid_type.isna())).all()
+    aged_premium = p[(p.quality == "Premium") & (p.liquid_type == "aged")].complexity_coef
+    assert (aged_premium == p.complexity_coef.max()).all()
     lin = res.lineage[(res.lineage.table == "products") & (res.lineage.field == "complexity_coef")]
     assert (lin.source_type == "assumption").all()
     assert (p.source.isin(["mixed", "assumption", "client_raw", "template"])).all()

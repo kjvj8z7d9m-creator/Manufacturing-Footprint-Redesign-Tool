@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 COUNTRIES = pd.read_csv(ROOT / "config" / "reference" / "countries.csv", keep_default_na=False)
 
 QUALITIES = ["Original", "Premium", "Flavours"]
-CATEGORIES = ["Whisky", "Vodka", "Gin", "Tequila", "Liqueur"]
+CATEGORIES = ["Whisky", "Vodka", "Gin", "Tequila", "Liqueur", "Cognac"]
 
 
 def haversine_km(lat1, lon1, lat2, lon2):
@@ -34,7 +34,7 @@ BOTTLING = [
     ("Leven", "GB", 56.20, -3.00, 4, 0.75), ("Elgin", "GB", 57.65, -3.32, 2, 1.0),
     ("Park Royal", "GB", 51.53, -0.27, 3, 0.0), ("Runcorn", "GB", 53.34, -2.73, 3, 0.34),
     ("Dublin", "IE", 53.35, -6.26, 3, 0.67), ("Cork", "IE", 51.90, -8.47, 2, 0.5),
-    ("Angers", "FR", 47.47, -0.55, 3, 0.34), ("Bordeaux", "FR", 44.84, -0.58, 2, 0.5),
+    ("Angers", "FR", 47.47, -0.55, 3, 0.34), ("Jarnac", "FR", 45.68, -0.17, 4, 1.0),
     ("Marseille", "FR", 43.30, 5.37, 2, 0.0), ("Rotterdam", "NL", 51.92, 4.48, 3, 0.34),
     ("Hamburg", "DE", 53.55, 9.99, 2, 0.5), ("Turin", "IT", 45.07, 7.69, 3, 0.34),
     ("Milan", "IT", 45.46, 9.19, 2, 0.0), ("Valencia", "ES", 39.47, -0.38, 2, 0.5),
@@ -64,7 +64,16 @@ DISTILLERIES = [
     ("DST_010", "Loire", "FR", 47.47, -0.50, {"liqueur"}),
     ("DST_011", "Piemonte", "IT", 45.07, 7.70, {"liqueur"}),
     ("DST_012", "Karnataka", "IN", 12.95, 77.60, {"indian_whisky"}),
+    ("DST_013", "Grande Champagne", "FR", 45.60, -0.30, {"cognac"}),
 ]
+
+# Geographic zones narrower than a country, used by rules of origin
+ZONES = {"Glasgow": "Scotland", "Kilmarnock": "Scotland", "Leven": "Scotland", "Elgin": "Scotland",
+         "Speyside": "Scotland", "Islay": "Scotland", "Jarnac": "Cognac", "Grande Champagne": "Cognac"}
+
+# Complexity coefficient = quality factor × maturation factor (Premium highest, then Flavours; aged > clear)
+QUALITY_FACTOR = {"Original": 1.0, "Flavours": 1.15, "Premium": 1.30}
+LIQUID_FACTOR = {"clear": 1.0, "aged": 1.10}
 
 # (code, city, iso2, lat, lon)
 DCS = [
@@ -92,7 +101,7 @@ MARKET_WEIGHT = {"US": 30, "IN": 18, "GB": 8, "MX": 7, "BR": 6, "FR": 6, "DE": 5
 # "Natural" home region of each sub-category (brands sell more there)
 SUBTYPE_HOME = {"scotch_single_malt": "Europe West", "scotch_blend": "Europe West", "irish": "Europe West",
                 "bourbon": "North America", "indian_whisky": "Asia South", "tequila": "Latin America",
-                "vodka": "Europe East", "gin": "Europe West", "liqueur": "Europe South"}
+                "vodka": "Europe East", "gin": "Europe West", "liqueur": "Europe South", "cognac": "North America"}
 
 
 @dataclass
@@ -138,17 +147,17 @@ def build_truth(seed: int = 42) -> Truth:
         labor = LABOR_INDEX[iso]
         site_rows.append(dict(
             site_id=f"BTL_{i:03d}", name=f"Arventis {city}", city=city, country=iso,
-            region=cty.loc[iso, "region"], lat=lat, lon=lon, site_type="bottling", is_active=True,
+            region=cty.loc[iso, "region"], zone=ZONES.get(city), lat=lat, lon=lon, site_type="bottling", is_active=True,
             fixed_cost_eur=round(float(rng.uniform(1.5e6, 4.0e6) * n_lines * (0.5 + 0.5 * labor)), -3),
             closure_cost_eur=None, labor_cost_index=labor))
     for code, city, iso, lat, lon, _ in DISTILLERIES:
         site_rows.append(dict(site_id=code, name=f"Arventis {city} Distillery", city=city, country=iso,
-                              region=cty.loc[iso, "region"], lat=lat, lon=lon, site_type="distillery",
+                              region=cty.loc[iso, "region"], zone=ZONES.get(city), lat=lat, lon=lon, site_type="distillery",
                               is_active=True, fixed_cost_eur=None, closure_cost_eur=None,
                               labor_cost_index=LABOR_INDEX.get(iso)))
     for code, city, iso, lat, lon in DCS:
         site_rows.append(dict(site_id=code, name=f"Arventis DC {city}", city=city, country=iso,
-                              region=cty.loc[iso, "region"], lat=lat, lon=lon, site_type="dc",
+                              region=cty.loc[iso, "region"], zone=None, lat=lat, lon=lon, site_type="dc",
                               is_active=True, fixed_cost_eur=None, closure_cost_eur=None, labor_cost_index=None))
     sites = pd.DataFrame(site_rows)
     btl = sites[sites.site_type == "bottling"].copy()
@@ -165,30 +174,34 @@ def build_truth(seed: int = 42) -> Truth:
                 line_id=f"{site_id}_L{j + 1}", site_id=site_id, liquid_type=liquid,
                 capacity_bottles=None,  # set after the baseline allocation
                 fixed_cost_eur=round(float(rng.uniform(0.4e6, 1.5e6)), -3),
-                base_conversion_cost_eur_per_bottle=round(float(rng.uniform(0.10, 0.25) * (0.4 + 0.6 * labor)), 4),
+                variable_conversion_cost_eur_per_bottle=round(float(rng.uniform(0.10, 0.25) * (0.4 + 0.6 * labor)), 4),
                 is_active=True))
     lines = pd.DataFrame(line_rows)
 
     # ---------------------------- Products -------------------------------- #
     n_brands = 212
     brands = _brand_names(rng, n_brands)
-    cat_of_brand = rng.choice(CATEGORIES, n_brands, p=[0.32, 0.20, 0.16, 0.13, 0.19])
+    cat_of_brand = rng.choice(CATEGORIES, n_brands, p=[0.31, 0.19, 0.15, 0.12, 0.18, 0.05])
     prod_rows, k = [], 0
     for brand, cat in zip(brands, cat_of_brand):
         if cat == "Whisky":
             subtype = rng.choice(["scotch_single_malt", "scotch_blend", "irish", "bourbon", "indian_whisky"],
                                  p=[0.22, 0.30, 0.12, 0.18, 0.18])
-        elif cat == "Tequila":
-            subtype = "tequila"
+        elif cat in ("Tequila", "Cognac"):
+            subtype = cat.lower()
         else:
             subtype = cat.lower()
         tags = []
         if subtype == "scotch_single_malt":
             tags.append("single_malt_scotch")
+        if subtype == "irish":
+            tags.append("irish_whiskey")
         if subtype == "tequila" and rng.random() < 0.6:
             tags.append("agave_100")
-        p_premium = {"Whisky": 0.6, "Vodka": 0.4, "Gin": 0.45, "Tequila": 0.55, "Liqueur": 0.25}[cat]
-        p_flav = {"Whisky": 0.15, "Vodka": 0.6, "Gin": 0.4, "Tequila": 0.2, "Liqueur": 0.35}[cat]
+        if subtype == "cognac":
+            tags.append("cognac")
+        p_premium = {"Whisky": 0.6, "Vodka": 0.4, "Gin": 0.45, "Tequila": 0.55, "Liqueur": 0.25, "Cognac": 0.7}[cat]
+        p_flav = {"Whisky": 0.15, "Vodka": 0.6, "Gin": 0.4, "Tequila": 0.2, "Liqueur": 0.35, "Cognac": 0.05}[cat]
         quals = ["Original"] + (["Premium"] if rng.random() < p_premium else []) + \
                 (["Flavours"] if rng.random() < p_flav else [])
         liqueur_aged = rng.random() < 0.4
@@ -197,7 +210,7 @@ def build_truth(seed: int = 42) -> Truth:
         dist = distils[rng.integers(len(distils))]
         for q in quals:
             k += 1
-            if cat == "Whisky":
+            if cat in ("Whisky", "Cognac"):
                 liquid = "aged"
             elif cat in ("Vodka", "Gin"):
                 liquid = "clear"
@@ -209,7 +222,7 @@ def build_truth(seed: int = 42) -> Truth:
                 product_id=f"PRD_{k:04d}", brand=brand, quality=q, category=cat, subtype=subtype,
                 liquid_type=liquid, distillery_id=dist[0],
                 liters_per_bottle=round(float(rng.uniform(0.70, 0.90)), 2),
-                complexity_coef={"Original": 1.0, "Premium": 1.3, "Flavours": 1.15}[q],
+                complexity_coef=round(QUALITY_FACTOR[q] * LIQUID_FACTOR[liquid], 3),
                 origin_tag=";".join(tags)))
     products = pd.DataFrame(prod_rows)
 
@@ -270,6 +283,8 @@ def build_truth(seed: int = 42) -> Truth:
             cand = cand[cand.site_id.isin(btl[btl.city.isin(["Glasgow", "Kilmarnock", "Leven", "Elgin"])].site_id)]
         if "agave_100" in p.origin_tag:
             cand = cand[cand.country == "MX"]
+        if "cognac" in p.origin_tag:
+            cand = cand[cand.site_id.isin(btl[btl.city == "Jarnac"].site_id)]
         dlat, dlon = dist_xy[p.distillery_id]
         km_dist = haversine_km(dlat, dlon, cand.lat.values, cand.lon.values)
         mlat, mlon = top_dc_xy[pid]

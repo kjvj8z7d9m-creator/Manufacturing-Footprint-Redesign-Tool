@@ -323,6 +323,14 @@ def _apply_assumptions(ctx: _Ctx, spec: TableSpec, df: pd.DataFrame, lineage: li
         for i in df.index[df[f].isna()]:
             if rule["rule"] == "constant":
                 val = rule["value"]
+            elif rule["rule"] == "product_of_factors":
+                factors = [levels.get(df.at[i, fld]) for fld, levels in rule["factors"].items()]
+                val = None
+                if all(x is not None for x in factors):
+                    val = 1.0
+                    for x in factors:
+                        val *= x
+                    val = round(val, rule.get("round", 4))
             else:
                 val = rule["values"].get(df.at[i, rule["field"]])
             if val is None:

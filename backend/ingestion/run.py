@@ -12,6 +12,8 @@ from pathlib import Path
 import yaml
 
 from .engine import ROOT, run
+from backend.quality import decisions
+
 from .export import write_consolidated
 
 
@@ -23,6 +25,9 @@ def main(argv=None):
 
     mapping = yaml.safe_load(Path(args.mapping).read_text(encoding="utf-8"))
     out = Path(args.out) if args.out else ROOT / mapping["paths"]["output"]
+    n = decisions.harvest(out)  # keep the decisions typed in the previous Excel before overwriting it
+    if n:
+        print(f"{n} validation decision(s) saved to config/validation_decisions.csv")
     res = run(args.mapping)
     write_consolidated(res, out)
 

@@ -10,7 +10,9 @@
 
 ---
 
-## A. Current behaviour of the engine (to review)
+## A. Current behaviour of the engine
+
+> **Status: validated by Andoni on 2026-10-20.** Any change to these behaviours must be agreed and recorded here.
 
 | ID | Situation | What the engine does today | Flagged in |
 |---|---|---|---|
@@ -29,8 +31,10 @@
 | A13 | Category / quality / liquid type spelled differently | Matched through `config/reference/vocabulary.yaml` only | VALIDATION_LOG if not in the vocabulary |
 | A14 | Line capacity given as speed × hours | Annual capacity = speed × hours | VALIDATION_LOG (for_information) |
 | A15 | Product used in volumes but absent from the product master | Kept in volumes, not invented in the master | VALIDATION_LOG (missing_data, blocking) |
-| A16 | `complexity_coef` absent | Set by quality (1.0 / 1.3 / 1.15) — `config/assumptions.yaml` | VALIDATION_LOG (assumption) |
-| A17 | `liquid_type` absent | Derived from category for Whisky (aged), Vodka and Gin (clear) only | VALIDATION_LOG (assumption) |
+| A16 | `complexity_coef` absent | Quality factor (1.00 / 1.15 / 1.30) × maturation factor (clear 1.00 / aged 1.10) — `config/assumptions.yaml`; left empty if quality or liquid type is unknown | VALIDATION_LOG (assumption) |
+| A17 | `liquid_type` absent | Derived from category for Whisky and Cognac (aged), Vodka and Gin (clear) only | VALIDATION_LOG (assumption) |
+| A18 | Liquid type written "gold" / "crystal" | Read as aged / clear (vocabulary) | — |
+| A19 | Decisions typed in VALIDATION_LOG | Saved in `config/validation_decisions.csv` before the Excel is regenerated, re-applied at each run | QA_summary lists decisions whose item disappeared |
 
 ---
 

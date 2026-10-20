@@ -14,10 +14,11 @@ category:
   Gin: [gin]
   Tequila: [tequila, tequilla]
   Liqueur: [liqueur, liqueurs, liquor]
+  Cognac: [cognac]
 
 liquid_type:
-  clear: [clear, white, transparent, clair, blanc]
-  aged: [aged, brown, matured, vieilli, ambre]
+  clear: [clear, crystal, white, transparent, non matured, clair, cristal, blanc]
+  aged: [aged, gold, brown, matured, vieilli, ambre]
 
 flow_type:
   bulk: [bulk, bulk spirit, vrac]

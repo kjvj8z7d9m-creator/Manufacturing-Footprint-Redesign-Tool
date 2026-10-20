@@ -84,7 +84,7 @@ def test_sites_without_fixed_cost_detected():
 def test_incomplete_lines_detected():
     data, rep, man = ctx()
     flagged = _flagged(rep, "lines")
-    for f in ("liquid_type", "base_conversion_cost_eur_per_bottle"):
+    for f in ("liquid_type", "variable_conversion_cost_eur_per_bottle"):
         assert _missing(data, "lines", ["line_id"], f) <= flagged
     assert set(man["template"]["lines_missing_conversion_cost"]) <= flagged
 

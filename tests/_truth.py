@@ -1,0 +1,32 @@
+"""Helpers shared by the tests: the clean truth loaded as a Consolidated object."""
+from __future__ import annotations
+
+from functools import lru_cache
+from pathlib import Path
+
+import pandas as pd
+
+from backend.model.io import Consolidated
+from backend.model.schemas import TABLES
+from demo_data_generator.messy import generate
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@lru_cache
+def truth() -> Consolidated:
+    if not (ROOT / "data" / "truth" / "sites.csv").exists():
+        generate()
+    tables = {}
+    for name, spec in TABLES.items():
+        df = pd.read_csv(ROOT / "data" / "truth" / f"{name}.csv", keep_default_na=False, na_values=[""])
+        for f in spec.fields:
+            if f not in df:
+                df[f] = pd.NA
+        df["source"], df["comment"] = "client_raw", ""
+        tables[name] = df
+    return Consolidated(tables, {})
+
+
+def copy_of(data: Consolidated) -> Consolidated:
+    return Consolidated({k: v.copy() for k, v in data.tables.items()}, dict(data.controls))

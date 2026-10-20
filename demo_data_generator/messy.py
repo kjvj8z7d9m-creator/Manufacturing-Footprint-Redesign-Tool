@@ -31,8 +31,9 @@ QUALITY_VARIANTS = {"Original": ["Original", "ORIGINAL", "Orig.", "Standard"],
                     "Premium": ["Premium", "PREMIUM", "Prem.", "Prémium"],
                     "Flavours": ["Flavours", "Flavoured", "Flavors", "Aromatisé"]}
 CATEGORY_VARIANTS = {"Whisky": ["Whisky", "Whiskey", "WHISKY"], "Vodka": ["Vodka", "VODKA"], "Gin": ["Gin", "GIN"],
-                     "Tequila": ["Tequila", "Tequilla"], "Liqueur": ["Liqueur", "Liqueurs", "Liquor"]}
-LIQUID_VARIANTS = {"clear": ["Clear", "clear", "white", "Clair"], "aged": ["Aged", "aged", "brown", "Vieilli"]}
+                     "Tequila": ["Tequila", "Tequilla"], "Liqueur": ["Liqueur", "Liqueurs", "Liquor"],
+                     "Cognac": ["Cognac", "COGNAC"]}
+LIQUID_VARIANTS = {"clear": ["Clear", "Crystal", "white", "Clair"], "aged": ["Aged", "Gold", "brown", "Vieilli"]}
 REGION_SHEET = {"Europe West": "EMEA", "Europe South": "EMEA", "Europe North": "EMEA", "Europe East": "EMEA",
                 "Middle East": "EMEA", "Africa North": "EMEA", "Africa Sub-Saharan": "EMEA",
                 "North America": "AMERICAS", "Latin America": "AMERICAS", "Asia South": "APAC",
@@ -261,7 +262,7 @@ class Messer:
                 conflicts.append(["lines", lines.loc[i, "line_id"], "capacity_bottles"])
         lines.loc[rng.random(len(lines)) > 0.20, "fixed_cost_eur"] = np.nan
         missing_conv = rng.random(len(lines)) > 0.85
-        lines.loc[missing_conv, "base_conversion_cost_eur_per_bottle"] = np.nan
+        lines.loc[missing_conv, "variable_conversion_cost_eur_per_bottle"] = np.nan
 
         dg = t.dry_goods_cost.copy()
         dg = dg[rng.random(len(dg)) < 0.4].copy()

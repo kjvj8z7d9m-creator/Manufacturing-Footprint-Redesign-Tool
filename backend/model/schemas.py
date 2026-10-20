@@ -25,7 +25,7 @@ class TableSpec:
 
 TABLES: dict[str, TableSpec] = {t.name: t for t in [
     TableSpec("sites", ("site_id",), {
-        "site_id": "str", "name": "str", "city": "str", "country": "str", "region": "str", "lat": "float",
+        "site_id": "str", "name": "str", "city": "str", "country": "str", "region": "str", "zone": "str", "lat": "float",
         "lon": "float", "site_type": "str", "is_active": "bool", "fixed_cost_eur": "float",
         "closure_cost_eur": "float", "labor_cost_index": "float"},
         required=("site_type", "lat", "lon", "country"),
@@ -33,7 +33,7 @@ TABLES: dict[str, TableSpec] = {t.name: t for t in [
     TableSpec("products", ("product_id",), {
         "product_id": "str", "brand": "str", "quality": "str", "category": "str", "liquid_type": "str",
         "distillery_id": "str", "liters_per_bottle": "float", "complexity_coef": "float", "origin_tag": "str"},
-        required=("quality", "category", "liquid_type", "distillery_id", "liters_per_bottle"),
+        required=("quality", "category", "liquid_type", "distillery_id", "liters_per_bottle", "complexity_coef"),
         description="Optimisation units: Brand × Quality"),
     TableSpec("markets", ("market_id",), {
         "market_id": "str", "country": "str", "region": "str", "dc_id": "str"},
@@ -48,9 +48,10 @@ TABLES: dict[str, TableSpec] = {t.name: t for t in [
         description="Available co-packers (option)"),
     TableSpec("lines", ("line_id",), {
         "line_id": "str", "site_id": "str", "liquid_type": "str", "capacity_bottles": "float",
-        "fixed_cost_eur": "float", "base_conversion_cost_eur_per_bottle": "float", "is_active": "bool"},
-        required=("site_id", "liquid_type", "capacity_bottles", "base_conversion_cost_eur_per_bottle"),
-        description="Bottling lines"),
+        "fixed_cost_eur": "float", "variable_conversion_cost_eur_per_bottle": "float", "is_active": "bool"},
+        required=("site_id", "liquid_type", "capacity_bottles", "variable_conversion_cost_eur_per_bottle"),
+        description="Bottling lines. Conversion cost = line fixed cost (absorbed by volume) "
+                    "+ variable cost per bottle × product complexity"),
     TableSpec("dry_goods_cost", ("region", "quality"), {
         "region": "str", "quality": "str", "glass_eur": "float", "carton_eur": "float", "closure_eur": "float",
         "label_eur": "float"},

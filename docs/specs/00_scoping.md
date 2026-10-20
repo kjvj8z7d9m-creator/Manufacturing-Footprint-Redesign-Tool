@@ -33,8 +33,9 @@ Raw materials (local, no transport)
 - **Optimisation unit = Brand × Quality**, Quality ∈ {Original, Premium, Flavours}.
 - ⚠️ Bottle size is not a dimension of the unit. Line speeds and capacities are therefore expressed in **"average-mix equivalent" bottles**. If some lines cannot run some formats, bottle size will be reintroduced in V2.
 - Attributes of each unit:
-  - category (Tequila / Whisky / Vodka / Gin / Liqueur);
-  - liquid type (clear / aged);
+  - category (Tequila / Whisky / Vodka / Gin / Liqueur / Cognac);
+  - liquid type (clear = "crystal", non-matured / aged = "gold", matured);
+  - origin tag (single_malt_scotch, agave_100, irish_whiskey, cognac) used by rules of origin;
   - source distillery;
   - average litres per bottle;
   - complexity coefficient.
@@ -49,9 +50,9 @@ Each table also carries a `source` column ∈ {`client_raw`, `template`, `assump
 
 | Table | Key | Main columns |
 |---|---|---|
-| `sites` | site_id | name, country, region, lat, lon, site_type (distillery / bottling / dc / greenfield_candidate), is_active, fixed_cost_eur, closure_cost_eur, labor_cost_index |
-| `lines` | line_id | site_id, liquid_type (clear / aged), capacity_bottles, fixed_cost_eur, base_conversion_cost_eur_per_bottle, is_active |
-| `products` | product_id | brand, quality, category, liquid_type, distillery_id, liters_per_bottle, complexity_coef, origin_tag |
+| `sites` | site_id | name, country, region, zone (e.g. Scotland, Cognac — narrower than a country, for rules of origin), lat, lon, site_type (distillery / bottling / dc / greenfield_candidate), is_active, fixed_cost_eur, closure_cost_eur, labor_cost_index |
+| `lines` | line_id | site_id, liquid_type (clear / aged), capacity_bottles, fixed_cost_eur, variable_conversion_cost_eur_per_bottle, is_active |
+| `products` | product_id | brand, quality, category, liquid_type, distillery_id, liters_per_bottle, complexity_coef (= quality factor × maturation factor), origin_tag |
 | `markets` | market_id | country, region, dc_id |
 | `demand` | product_id, market_id | bottles |
 | `baseline_allocation` | product_id, site_id | bottles (current production by site → used to compute transfers; clients rarely know the line-level detail) |
@@ -93,6 +94,8 @@ follow are in [`docs/rules/ingestion_rules.md`](../rules/ingestion_rules.md) (wr
 - a list of findings (severity *blocking / warning / info*) with a suggested action;
 - **VALIDATION_LOG**: a single list of everything a human must confirm — missing data, assumptions applied, conflicts, unrecognised labels, anomalies — each with an owner (client / consultant), a status (*to_validate / validated / rejected / for_information*) and decision columns;
 - sheets `VALIDATION_LOG`, `QA_summary`, `QA_findings` in the Excel + `qa_report.json` for the dashboard. Thresholds, severities and owners in `config/quality.yaml`.
+
+**Decisions** typed in VALIDATION_LOG are saved in `config/validation_decisions.csv` (keyed by the stable `item_id`) before each regeneration and re-applied; they can be changed at any time. A decision whose item no longer exists (the data changed) is reported and the new item starts again as *to_validate*. Validating records a human decision; it does not change the data.
 
 **Guard rail**: on clean data, no check may be blocking (tested).
 **Rule**: no optimisation is possible while a *blocking* finding remains.
@@ -167,42 +170,74 @@ Pyomo → **HiGHS** (open source). With about 1,000 product units × 120 lines, 
 
 ---
 
+## 4bis. Cost model (P3)
+
+Rules in `config/cost_model.yaml`, code in `backend/model/costs.py`.
+
+| Component | Formula | Behaviour |
+|---|---|---|
+| Site fixed cost | `sites.fixed_cost_eur` | paid if the site is open |
+| Line fixed cost | `lines.fixed_cost_eur` | paid if the line is active |
+| Variable conversion | `lines.variable_conversion_cost_eur_per_bottle × products.complexity_coef × bottles` | proportional to volume |
+| Dry goods | `dry_goods_cost[region of site, quality] × bottles` | glass + carton + closure + label |
+| Bulk transport | distance distillery → site × detour × bulk rate (EUR/L/km) × litres per bottle | |
+| Finished goods transport | lane cost if any, else distance site → DC × detour × FG rate | |
+
+**Fixed-cost absorption** (Andoni, 2026-10-20): the conversion cost per bottle of a site is
+`(site fixed + Σ line fixed) / volume + average variable cost per bottle`, so it **falls when the site is
+better filled**. The optimisation captures it exactly because fixed costs are paid once per open site /
+active line whatever the volume. The model review shows each site's absorption curve.
+
+**Complexity** = quality factor (Original 1.00, Flavours 1.15, Premium 1.30) × maturation factor
+(clear 1.00, aged 1.10): Premium aged is the most complex.
+
+**Baseline**: recomputed from the consolidated data; a component is left empty (never partially summed)
+when one of its inputs is missing, and the gap is listed. Model assumptions (line split of baseline
+volumes, regional rates, baseline DC flows, annualisation) are listed with an owner and a status.
+
+**Output**: `python -m backend.model.run` → `data/model/model_review.xlsx` (READINESS, CONSTRAINTS,
+CONSTRAINT_CHECKS, ASSUMPTIONS, BASELINE_TOTALS, BASELINE_BY_SITE, ABSORPTION_CURVE, COST_GAPS) and a JSON
+for the dashboard. READINESS says whether the optimisation may run.
+
+---
+
 ## 5. Constraint register
 
 Constraints are stored in a single versioned file, `config/constraints.yaml`.
 They can be edited in three ways: the dashboard form, the chatbot (as a proposal only), or by hand.
 **The solver only reads constraints with `status: validated`.**
 
-```yaml
-- id: C001
-  type: liquid_segregation        # structural rule, always active
-  description: "Clear and aged products never share a line"
-  status: validated
-  source: project_rule
+Current register (Andoni, 2026-10-20):
 
+| ID | Rule | Status |
+|---|---|---|
+| C001 | Gold (aged) and crystal (clear) products never share a line | validated |
+| C002 | Single malt Scotch distilled **and** bottled in Scotland | validated |
+| C003 | 100% agave tequila distilled and bottled in Mexico | validated |
+| C004 | Irish whiskey distilled in Ireland, bottled anywhere | validated |
+| C005 | Cognac distilled and bottled in the Cognac region | validated |
+| C006 | French sites cannot be closed | validated |
+| C007 | Example: Kelavell Gin Original stays 100% in Milan | proposed |
+| C008 / C009 | No capex ceiling, no limit on closures | disabled |
+| C010–C012 | Greenfield, co-packing, line conversion options | proposed (off) — open question |
+
+Rules of origin have two parts: `distill_in` (distilleries are fixed in V1, so it is a data check —
+a product distilled outside the zone is a blocking finding) and `bottle_in` (forbids every line outside
+the zone). The compiler also checks feasibility before any run: products with no allowed line, minimum
+production above the allowed capacity, demand above the capacity of the allowed zone.
+
+```yaml
 - id: C002
   type: origin_rule
-  scope: {category: Whisky, origin_tag: single_malt_scotch}
-  allowed_regions: [Scotland]
-  status: proposed
-  source: chatbot
-  rationale: "Must be bottled in Scotland — to be confirmed legally"
-
-- id: C003
-  type: site_lock_open
-  scope: {site_id: BTL_012}
+  description: "Single malt Scotch must be distilled and bottled in Scotland"
+  scope: {origin_tag: single_malt_scotch}
+  distill_in: {zone: Scotland}
+  bottle_in: {zone: Scotland}
   status: validated
-  source: user_ui
-
-- id: C004
-  type: min_production
-  scope: {product_id: PRD_0014, site_id: BTL_003}
-  min_share: 0.5
-  status: proposed
-  source: user_ui
+  source: "Andoni, 2026-10-20"
 ```
 
-**Planned types**: `liquid_segregation`, `origin_rule`, `forbid_product_site`, `site_lock_open`, `site_force_close`, `min_production`, `max_production`, `max_capex`, `enable_greenfield`, `enable_copacking`, `enable_line_conversion`.
+**Supported types**: `liquid_segregation`, `origin_rule`, `forbid_product_site`, `site_lock_open`, `site_force_close`, `min_production`, `max_production`, `max_capex`, `max_closures`, `enable_greenfield`, `enable_copacking`, `enable_line_conversion` (`backend/model/constraints.py`). The effect of every constraint is previewed whatever its status; only `validated` ones are applied.
 
 ---
 
@@ -211,7 +246,7 @@ They can be edited in three ways: the dashboard form, the chatbot (as a proposal
 Each assumption is stored in `config/assumptions.yaml` with its value, rationale and owner, and listed in VALIDATION_LOG.
 **Examples**:
 
-- complexity coefficient by quality (Original 1.0; Premium 1.3; Flavours 1.15);
+- complexity coefficient = quality factor × maturation factor;
 - labour cost index by country;
 - road detour factor;
 - WACC;
@@ -224,8 +259,8 @@ Each assumption is stored in `config/assumptions.yaml` with its value, rationale
 
 - Fictional group "Maison Arventis Spirits". No resemblance to any real client.
 - **Volumes**:
-  - 35 bottling sites (101 lines), 12 distilleries, 20 DCs;
-  - 212 brands × up to 3 qualities = 377 products;
+  - 35 bottling sites (103 lines, including Jarnac in the Cognac region), 13 distilleries, 20 DCs;
+  - 212 brands × up to 3 qualities = 383 products (Whisky, Vodka, Liqueur, Gin, Tequila, Cognac);
   - 130 countries, 900 M bottles.
 - **Deliberate pollution**:
   - mixed units (bottles / 9 L cases / hl, EUR / kEUR, €/L/km / €/hl/km);

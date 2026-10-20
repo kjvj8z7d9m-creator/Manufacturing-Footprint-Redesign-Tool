@@ -8,20 +8,23 @@
 #
 # `owner`: who is expected to validate (client | consultant).
 
+# Order matters: an assumption may use a field completed by a previous one.
 fill:
-  products.complexity_coef:
-    rule: by_field
-    field: quality
-    values: {Original: 1.0, Premium: 1.3, Flavours: 1.15}
-    owner: consultant
-    rationale: "Relative packaging complexity (Original = 1). To be calibrated with operations."
-
   products.liquid_type:
     rule: by_field
     field: category
-    values: {Whisky: aged, Vodka: clear, Gin: clear}
+    values: {Whisky: aged, Cognac: aged, Vodka: clear, Gin: clear}
     owner: client
     rationale: "Derived from the category when unambiguous. Tequila and liqueurs must be confirmed by the client."
+
+  products.complexity_coef:
+    rule: product_of_factors
+    factors:
+      quality: {Original: 1.0, Flavours: 1.15, Premium: 1.30}
+      liquid_type: {clear: 1.0, aged: 1.10}
+    round: 3
+    owner: consultant
+    rationale: "Conversion complexity = quality factor × maturation factor. Premium is the most complex, then Flavours; aged (gold) products are more complex than clear (crystal) ones. Validated in principle by Andoni (2026-10-20); to be calibrated with operations."
 
   lines.is_active:
     rule: constant

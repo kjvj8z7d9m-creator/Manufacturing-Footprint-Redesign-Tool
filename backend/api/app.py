@@ -16,7 +16,7 @@ import pandas as pd
 import yaml
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -29,6 +29,18 @@ from .jobs import JobManager
 from .store import Paths, Store, clean, records
 
 ROOT = Path(__file__).resolve().parents[2]
+NO_DASHBOARD = """<!doctype html><meta charset="utf-8"><title>Dashboard not built</title>
+<body style="font-family:system-ui;max-width:720px;margin:40px auto;line-height:1.5">
+<h1>The API is running, but the dashboard is not built</h1>
+<p>Folder not found: <code>{dist}</code></p>
+<p>Get the latest version (VS Code: Source Control → Sync) — the built dashboard is in the repo — or build it
+(Node.js 20+):</p>
+<pre>cd frontend
+npm install
+npm run build
+cd ..
+python -m backend.api.run</pre>
+<p>The API itself works: <a href="/docs">/docs</a>, <a href="/api/overview">/api/overview</a>.</p></body>"""
 DECISION_STATUSES = ("to_validate", "validated", "rejected", "for_information")
 
 
@@ -235,7 +247,11 @@ def create_app(root: Path | str = ROOT) -> FastAPI:
 
     # ------------------------------------------------------------------ built dashboard
     dist = paths.root / "frontend" / "dist"
-    if (dist / "index.html").exists():
+    if not (dist / "index.html").exists():
+        @app.get("/", include_in_schema=False, response_class=HTMLResponse)
+        def no_dashboard():
+            return HTMLResponse(NO_DASHBOARD.format(dist=dist))
+    else:
         app.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
 
         @app.get("/{path:path}", include_in_schema=False)

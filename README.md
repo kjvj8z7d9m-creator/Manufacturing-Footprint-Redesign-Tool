@@ -46,16 +46,20 @@ Guided tour: open `notebooks/01_ingestion.ipynb`, `02_quality.ipynb`, `03_constr
 `04_optimisation.ipynb` in VS Code.
 
 ## Dashboard (P5)
-Build the dashboard once (needs Node.js 20+), then start the server:
+In the VS Code terminal, at the project root, with the virtual environment activated
+(`source .venv/bin/activate` — Windows: `.venv\Scripts\activate`):
 ```bash
-cd frontend && npm install && npm run build && cd ..
-python -m backend.api.run                     # open http://127.0.0.1:8000
+python -m backend.api.run                     # opens http://127.0.0.1:8000 in your browser
 ```
+Keep the terminal open while you use the dashboard (Ctrl+C stops it). The built dashboard is in the repo
+(`frontend/dist`): no Node.js needed. If port 8000 is taken: `python -m backend.api.run --port 8001`.
+If the page says "dashboard not built", sync the repo (or rebuild it: `cd frontend && npm install && npm run build`).
+
 Pages: **Overview** (readiness, run the pipeline / the optimisation), **Data** (tables + where each value comes
 from), **Quality** (validation log, decisions saved to `config/validation_decisions.csv`), **Assumptions**,
 **Constraints** (change a status or a value, propose a new rule — it starts as *proposed*), **Results & map**
 (now / opti / bold, near-optimal alternatives, savings by lever, sites, transfers, map of sites and flows).
-For front-end development: `python -m backend.api.run` in one terminal, `cd frontend && npm run dev` in another
+To change the dashboard's code (Node.js 20+): `python -m backend.api.run` in one terminal, `cd frontend && npm run dev` in another
 (http://localhost:5173). The API documentation is at http://127.0.0.1:8000/docs. No LLM key needed.
 
 ## What to validate

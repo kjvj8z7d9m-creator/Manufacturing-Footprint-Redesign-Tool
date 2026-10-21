@@ -112,3 +112,16 @@ def test_job_commands_are_the_terminal_commands():
 def test_bad_job_kind_refused(env):
     _, c = env
     assert c.post("/api/jobs", json={"kind": "format_disk"}).status_code == 422
+
+
+def test_home_page_served_with_or_without_built_dashboard(env, tmp_path):
+    root, c = env
+    r = c.get("/")
+    assert r.status_code == 200 and "text/html" in r.headers["content-type"]
+    assert "not built" in r.text            # the temporary root has no frontend/dist
+    assert (ROOT / "frontend" / "dist" / "index.html").exists(), "the built dashboard must be shipped in the repo"
+    full = TestClient(create_app(ROOT))
+    home = full.get("/")
+    assert home.status_code == 200 and '<div id="root">' in home.text
+    asset = next((ROOT / "frontend" / "dist" / "assets").glob("*.js")).name
+    assert full.get(f"/assets/{asset}").status_code == 200

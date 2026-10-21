@@ -36,6 +36,8 @@ CONSTRAINT_TYPES: dict[str, dict[str, Any]] = {
     "site_force_close": dict(scope=SITE_KEYS, needs=("scope",)),
     "min_production": dict(scope=PRODUCT_KEYS | SITE_KEYS, needs=("scope", "min_share")),
     "max_production": dict(scope=PRODUCT_KEYS | SITE_KEYS, needs=("scope", "max_share")),
+    "min_site_volume": dict(scope=SITE_KEYS, needs=("scope", "min_share")),
+    "max_line_utilisation": dict(scope=set(), needs=("value",)),
     "max_capex": dict(scope=set(), needs=()),
     "max_closures": dict(scope=set(), needs=()),
     "enable_greenfield": dict(scope=set(), needs=()),
@@ -84,6 +86,12 @@ class Constraint(BaseModel):
                 raise ValueError(f"{f} must be between 0 and 1")
         if self.type in OPTION_TYPES and self.value is not None and not isinstance(self.value, bool):
             raise ValueError("option value must be true or false")
+        if self.type == "max_line_utilisation" and not (isinstance(self.value, (int, float))
+                                                         and not isinstance(self.value, bool) and 0 < self.value <= 1):
+            raise ValueError("max_line_utilisation value must be a share in (0, 1]")
+        if self.type == "max_closures" and self.value is not None and (
+                not isinstance(self.value, int) or isinstance(self.value, bool) or self.value < 0):
+            raise ValueError("max_closures value must be a whole number ≥ 0")
         return self
 
     @property
@@ -145,6 +153,7 @@ class Compiled:
     locked_open: dict[str, list[str]]           # site_id → constraint ids
     forced_closed: dict[str, list[str]]
     production_bounds: pd.DataFrame             # constraint_id, kind (min|max), product_id, site_ids, bottles
+    site_bounds: pd.DataFrame                   # constraint_id, site_id, baseline_bottles, bottles (min), applied
     limits: dict[str, Any]
     options: dict[str, bool]
     impact: pd.DataFrame                        # one row per constraint (all statuses)
@@ -170,7 +179,14 @@ def compile_constraints(data: Consolidated, register: Register | None = None) ->
     impact, findings = [], []
     locked: dict[str, list[str]] = {}
     closed: dict[str, list[str]] = {}
-    bounds, limits, options = [], {"max_capex": None, "max_closures": None}, {v: False for v in OPTION_TYPES.values()}
+    bounds, site_bounds = [], []
+    limits = {"max_capex": None, "max_closures": None, "max_line_utilisation": None}
+    options = {v: False for v in OPTION_TYPES.values()}
+    # usable share of each line's capacity (validated max_line_utilisation), used by the capacity checks below
+    util = min([float(c.value) for c in register.constraints
+                if c.type == "max_line_utilisation" and c.is_applied] or [1.0])
+    line_sites = line_sites.assign(capacity_bottles=line_sites.capacity_bottles * util)
+    site_base = baseline.groupby("site_id").bottles.sum()
 
     def finding(c: Constraint, severity: str, key: str, message: str):
         findings.append(dict(constraint_id=c.id, status=c.status, severity=severity if c.is_applied else "info",
@@ -263,6 +279,26 @@ def compile_constraints(data: Consolidated, register: Register | None = None) ->
                     finding(c, "warning", pid, f"Currently {current / 1e6:.2f} M btl on {site_ids}, below the "
                                                f"required {share * vol / 1e6:.2f} M btl: a transfer in is needed")
 
+        elif c.type == "min_site_volume":
+            sm = _match(btl, c.scope, SITE_KEYS)
+            row["sites_in_scope"] = int(sm.sum())
+            row["note"] = f"keep ≥ {c.min_share:.0%} of the current volume of each site"
+            if not sm.any():
+                finding(c, "warning", "", "Scope matches no bottling site")
+            for sid in btl.site_id[sm]:
+                cur = float(site_base.get(sid, 0.0))
+                need = c.min_share * cur
+                site_bounds.append(dict(constraint_id=c.id, site_id=sid, baseline_bottles=cur, bottles=need,
+                                        applied=c.is_applied))
+                cap = line_sites.loc[line_sites.site_id == sid, "capacity_bottles"].sum()
+                if need > cap:
+                    finding(c, "blocking", sid, f"Minimum {need / 1e6:.1f} M btl > usable capacity {cap / 1e6:.1f} M btl")
+
+        elif c.type == "max_line_utilisation":
+            if c.is_applied:
+                limits["max_line_utilisation"] = float(c.value)
+            row["note"] = f"lines filled to at most {float(c.value):.0%} of their capacity"
+
         elif c.type in ("max_capex", "max_closures"):
             if c.is_applied:
                 limits[c.type] = c.value
@@ -281,6 +317,11 @@ def compile_constraints(data: Consolidated, register: Register | None = None) ->
     forbidden = pd.concat([e for k, e in effects.items() if k in applied_ids] or [pd.DataFrame(columns=forb_cols)],
                           ignore_index=True)[forb_cols]
     bounds_df = pd.DataFrame(bounds, columns=["constraint_id", "kind", "product_id", "site_ids", "bottles", "applied"])
+    site_bounds_df = pd.DataFrame(site_bounds, columns=["constraint_id", "site_id", "baseline_bottles", "bottles",
+                                                        "applied"])
+    for sid in sorted(set(site_bounds_df.site_id[site_bounds_df.applied]) & set(closed)):
+        findings.append(dict(constraint_id=";".join(closed[sid]), status="validated", severity="blocking", key=sid,
+                             message="Site forced closed but must keep a minimum volume"))
 
     # cross-constraint checks on the applied set
     for s in sorted(set(locked) & set(closed)):
@@ -309,6 +350,6 @@ def compile_constraints(data: Consolidated, register: Register | None = None) ->
 
     fcols = ["constraint_id", "status", "severity", "key", "message"]
     return Compiled(register=register, forbidden=forbidden, locked_open=locked, forced_closed=closed,
-                    production_bounds=bounds_df, limits=limits, options=options,
+                    production_bounds=bounds_df, site_bounds=site_bounds_df, limits=limits, options=options,
                     impact=pd.DataFrame(impact), findings=pd.DataFrame(findings, columns=fcols),
                     allowed_lines=allowed_lines)

@@ -12,10 +12,11 @@ Variables
 Constraints
     demand        Σ_s y[p,s,k] = d[p,k]
     conservation  Σ_k y[p,s,k] = Σ_{l∈L_s} x[p,l]
-    capacity      Σ_p x[p,l] ≤ cap[l] · u[l]
+    capacity      Σ_p x[p,l] ≤ ū · cap[l] · u[l]   (ū = validated max_line_utilisation, else 1)
     line ⇒ site   u[l] ≤ o[s(l)]
     locks         o[s] = 1 (site_lock_open) / o[s] = 0 (site_force_close)
     bounds        Σ_{l∈sites} x[p,l] ≥ min / ≤ max (validated min_production / max_production)
+    site volume   Σ_{p,l∈L_s} x[p,l] ≥ share · baseline volume of s (validated min_site_volume)
     transfers     t[p,s] ≥ baseline[p,s] − Σ_{l∈L_s} x[p,l]
     limits        Σ_s (1 − o[s]) ≤ max_closures ; one-off costs ≤ max_capex (only when validated)
 Objective (annual EUR)
@@ -74,6 +75,13 @@ class Instance:
     options: dict
     applied_constraints: list[str]
     exclusions: pd.DataFrame = field(default_factory=lambda: pd.DataFrame(columns=["item", "key", "reason"]))
+    site_bounds: pd.DataFrame = field(default_factory=lambda: pd.DataFrame(
+        columns=["constraint_id", "site_id", "baseline_bottles", "bottles"]))   # applied minimum site volumes
+
+    @property
+    def max_utilisation(self) -> float:
+        v = self.limits.get("max_line_utilisation")
+        return 1.0 if v is None else float(v)
 
     @property
     def allowed_pairs(self) -> pd.DataFrame:
@@ -154,10 +162,13 @@ def build_instance(data: Consolidated, comp: Compiled, uc: UnitCosts) -> Instanc
     bounds = comp.production_bounds[comp.production_bounds.applied.astype(bool)] \
         if len(comp.production_bounds) else comp.production_bounds
     applied = [c.id for c in comp.register.constraints if c.is_applied]
+    sb = comp.site_bounds
+    sb = sb[sb.applied.astype(bool) & sb.site_id.isin(sites.site_id)] if len(sb) else sb
     return Instance(sites=sites.reset_index(drop=True), lines=lines, pairs=pairs, demand=demand, fg=fg, baseline=base,
                     transfer_cost_per_bottle=tc, annualisation=uc.annualisation, bounds=bounds.reset_index(drop=True),
                     limits=dict(comp.limits), options=dict(comp.options), applied_constraints=applied,
-                    exclusions=pd.DataFrame(excl, columns=["item", "key", "reason"]))
+                    exclusions=pd.DataFrame(excl, columns=["item", "key", "reason"]),
+                    site_bounds=sb[["constraint_id", "site_id", "baseline_bottles", "bottles"]].reset_index(drop=True))
 
 
 # --------------------------------------------------------------------------- #
@@ -238,7 +249,7 @@ def build_model(inst: Instance, capex_counts: tuple[str, ...] = ("closures", "tr
     m.conservation = pyo.Constraint(ps_keys, rule=lambda m, p, s: (
         q(m.y[i] for i in y_by_ps.get((p, s), [])) == q(m.x[i] for i in x_by_ps.get((p, s), []))))
     m.capacity = pyo.Constraint(m.L, rule=lambda m, l: (
-        q(m.x[i] for i in x_by_line.get(l, [])) <= lines.at[l, "capacity_bottles"] * m.u[l]))
+        q(m.x[i] for i in x_by_line.get(l, [])) <= inst.max_utilisation * lines.at[l, "capacity_bottles"] * m.u[l]))
     m.line_site = pyo.Constraint(m.L, rule=lambda m, l: m.u[l] <= m.o[lines.at[l, "site_id"]])
     base = {(p, s): b for p, s, b in zip(inst.baseline.product_id, inst.baseline.site_id, inst.baseline.bottles)}
     m.transfer = pyo.Constraint(m.T, rule=lambda m, p, s: (
@@ -261,6 +272,14 @@ def build_model(inst: Instance, capex_counts: tuple[str, ...] = ("closures", "tr
             m.bounds.add(lhs >= b.bottles)
         elif terms:
             m.bounds.add(lhs <= b.bottles)
+
+    x_by_site: dict[str, list] = {}
+    for p, l in x_keys:
+        x_by_site.setdefault(site_of_line[l], []).append((p, l))
+    m.site_volume = pyo.ConstraintList()
+    for _, b in inst.site_bounds.iterrows():
+        if b.bottles > 0:
+            m.site_volume.add(q(m.x[i] for i in x_by_site.get(b.site_id, [])) >= b.bottles)
 
     if inst.limits.get("max_closures") is not None:
         m.max_closures = pyo.Constraint(expr=q(1 - m.o[s] for s in m.S) <= float(inst.limits["max_closures"]))
@@ -321,6 +340,19 @@ def solve(m: pyo.ConcreteModel, inst: Instance, solver_cfg: dict | None = None, 
     obj, bound = float(res.best_feasible_objective), float(res.best_objective_bound)
     gap = abs(obj - bound) / max(abs(obj), 1e-9)
     return _read(m, inst, status, obj, bound, gap, secs, zero)
+
+
+def exclude_footprint(m: pyo.ConcreteModel, open_sites: pd.Series) -> bool:
+    """No-good cut on the site footprint: forbids this exact set of open / closed sites, so the next solve
+    returns the best *different* footprint (used to show near-optimal alternatives). Returns False when every
+    site is fixed (locked open / forced closed) and no other footprint exists."""
+    free = [s for s in m.S if not m.o[s].fixed]
+    if not free:
+        return False
+    if not hasattr(m, "footprint_cuts"):
+        m.footprint_cuts = pyo.ConstraintList()
+    m.footprint_cuts.add(pyo.quicksum((1 - m.o[s]) if int(open_sites[s]) == 1 else m.o[s] for s in free) >= 1)
+    return True
 
 
 def evaluate(m: pyo.ConcreteModel, inst: Instance, zero: float = 1.0) -> Solution:

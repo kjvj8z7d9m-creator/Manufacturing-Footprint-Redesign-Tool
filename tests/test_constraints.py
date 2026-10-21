@@ -99,12 +99,14 @@ def test_french_sites_locked_open():
 
 
 def test_only_validated_constraints_are_applied():
-    comp = _compiled()
+    reg = load_register()
+    proposed = Register([c.model_copy(update={"status": "proposed"}) if c.id == "C007" else c
+                         for c in reg.constraints], [])
+    comp = _compiled(register=proposed)
     assert comp.production_bounds[comp.production_bounds.constraint_id == "C007"].applied.eq(False).all()
     assert comp.options == {"greenfield": False, "copacking": False, "line_conversion": False}
-    assert comp.limits == {"max_capex": None, "max_closures": None}
-    # validating C007 makes it apply, with a bound equal to the product's whole demand
-    reg = load_register()
+    assert comp.limits == {"max_capex": None, "max_closures": None, "max_line_utilisation": 0.85}
+    # validating C007 (as Andoni did on 2026-10-21) makes it apply, with a bound equal to the product's demand
     reg2 = Register([c.model_copy(update={"status": "validated"}) if c.id == "C007" else c
                      for c in reg.constraints], [])
     comp2 = _compiled(register=reg2)
@@ -127,3 +129,29 @@ def test_unknown_liquid_type_blocks_the_product():
     d["products"].loc[d["products"].product_id == "PRD_0001", "liquid_type"] = pd.NA
     comp = _compiled(d)
     assert ((comp.findings.key == "PRD_0001") & (comp.findings.severity == "blocking")).any()
+
+
+def test_min_site_volume_and_utilisation_cap_compiled():
+    from backend.model.constraints import Constraint, Register
+    d = truth()
+    reg = Register([Constraint(id="U", type="max_line_utilisation", value=0.85, status="validated"),
+                    Constraint(id="M", type="min_site_volume", scope={"country": "FR"}, min_share=0.5,
+                               status="validated")], [])
+    comp = compile_constraints(d, reg)
+    assert comp.limits["max_line_utilisation"] == 0.85
+    sb = comp.site_bounds.set_index("site_id")
+    base = d["baseline_allocation"].groupby("site_id").bottles.sum()
+    fr = d["sites"][(d["sites"].country == "FR") & (d["sites"].site_type == "bottling")].site_id
+    assert set(sb.index) == set(fr)
+    for sid in fr:
+        assert sb.at[sid, "bottles"] == 0.5 * base[sid]
+    assert not comp.is_blocking
+
+
+def test_utilisation_value_must_be_a_share():
+    import pytest
+    from backend.model.constraints import Constraint
+    with pytest.raises(Exception):
+        Constraint(id="U", type="max_line_utilisation", value=1.5)
+    with pytest.raises(Exception):
+        Constraint(id="X", type="max_closures", value=-1)

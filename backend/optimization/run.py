@@ -1,8 +1,8 @@
 """P4 entry point: optimise the bottling footprint and write the scenario results.
 
 Usage (from the repo root, after ingestion, quality and the model review):
-    python -m backend.optimization.run
-    python -m backend.optimization.run --scenario no_closure_limit
+    python -m backend.optimization.run --all                  # the scenarios of config/scenarios.yaml
+    python -m backend.optimization.run --scenario opti
     python -m backend.optimization.run --constraints config/my_scenario_constraints.yaml --scenario my_scenario
     python -m backend.optimization.run --allow-not-ready      # demo only: results stamped NOT VALIDATED DATA
 
@@ -13,12 +13,15 @@ Steps
 3. Baseline scenario: today's allocation costed with the optimisation's objective; it must match
    backend.model.costs.baseline_cost() within the tolerance of config/optimisation.yaml.
 4. Optimisation (Pyomo + HiGHS), settings in config/optimisation.yaml.
-5. Outputs: data/scenarios/<scenario>/results.xlsx + results.json + constraints_snapshot.yaml.
+5. Near-optimal alternatives: the best different site footprints within `alternatives.within` of the best.
+6. Outputs: data/scenarios/<scenario>/results.xlsx + results.json + constraints_snapshot.yaml
+   (+ alternatives/alt_<i>/ with the same files for each alternative).
 """
 from __future__ import annotations
 
 import argparse
 import json
+import shutil
 import time
 from datetime import datetime
 from pathlib import Path
@@ -30,11 +33,12 @@ from backend.model.constraints import DEFAULT_PATH as DEFAULT_REGISTER
 from backend.model.io import ROOT
 from backend.model.run import run as model_review
 
-from .model import baseline_solution, build_instance, build_model, solve
+from .model import Solution, baseline_solution, build_instance, build_model, exclude_footprint, solve
 from .results import NOT_VALIDATED, write_results
 
 DEFAULT_XLSX = ROOT / "data" / "consolidated" / "consolidated.xlsx"
 DEFAULT_CFG = ROOT / "config" / "optimisation.yaml"
+DEFAULT_SCENARIOS = ROOT / "config" / "scenarios.yaml"
 
 
 class NotReady(RuntimeError):
@@ -65,25 +69,72 @@ def not_ready_reasons(review: dict, xlsx: Path) -> list[str]:
     return reasons
 
 
+def load_scenarios(path: Path | str = DEFAULT_SCENARIOS) -> dict:
+    p = Path(path)
+    return (yaml.safe_load(p.read_text(encoding="utf-8")) or {}).get("scenarios", {}) if p.exists() else {}
+
+
+def effective_register(base_path: Path, overrides: dict, out_path: Path) -> Path:
+    """Writes the register used by a scenario: the base register with the scenario's overrides
+    (status / value of existing constraints only — a scenario never invents a rule)."""
+    raw = yaml.safe_load(Path(base_path).read_text(encoding="utf-8")) or {}
+    ids = {c.get("id") for c in raw.get("constraints", [])}
+    unknown = set(overrides or {}) - ids
+    if unknown:
+        raise ValueError(f"Scenario overrides unknown constraint id(s): {sorted(unknown)}")
+    for c in raw.get("constraints", []):
+        for k, v in (overrides or {}).get(c.get("id"), {}).items():
+            if k not in ("status", "value", "min_share", "max_share"):
+                raise ValueError(f"Scenario override of '{k}' on {c['id']} is not allowed (status / value only)")
+            c[k] = v
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.write_text(yaml.safe_dump(raw, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    return out_path
+
+
+def _alternatives_table(best: Solution, alts: list[Solution]) -> pd.DataFrame:
+    rows = []
+    best_closed = set(best.o.index[best.o == 0])
+    for i, sol in enumerate([best] + alts):
+        closed = set(sol.o.index[sol.o == 0])
+        rows.append(dict(rank=i, name="best" if i == 0 else f"alt_{i}", annual_cost_eur=sol.objective,
+                         delta_vs_best_eur=sol.objective - best.objective,
+                         delta_vs_best_pct=(sol.objective - best.objective) / best.objective,
+                         sites_closed=len(closed), closed_sites=", ".join(sorted(closed)),
+                         also_closed_vs_best=", ".join(sorted(closed - best_closed)) or "-",
+                         kept_open_vs_best=", ".join(sorted(best_closed - closed)) or "-",
+                         solver_status=sol.status, mip_gap=sol.gap,
+                         folder="." if i == 0 else f"alternatives/alt_{i}"))
+    return pd.DataFrame(rows)
+
+
 def run(scenario: str | None = None, xlsx: Path | str = DEFAULT_XLSX, register_path: Path | str | None = None,
         allow_not_ready: bool = False, cfg: dict | None = None, out_root: Path | str | None = None,
-        model_dir: Path | str | None = None) -> dict:
+        model_dir: Path | str | None = None, scenarios_path: Path | str = DEFAULT_SCENARIOS,
+        alternatives: int | None = None) -> dict:
+    """Runs one scenario. A name defined in config/scenarios.yaml applies its overrides to the register;
+    any other name runs the register as is (or `register_path`)."""
     t0 = time.time()
     cfg = cfg or load_config()
     xlsx = Path(xlsx)
-    register_path = Path(register_path) if register_path else DEFAULT_REGISTER
     scenario = scenario or cfg.get("scenario", {}).get("default_name", "base")
     out_root = Path(out_root) if out_root else ROOT / cfg.get("scenario", {}).get("output_dir", "data/scenarios")
-    model_dir = Path(model_dir) if model_dir else ROOT / "data" / "model"
+    out_dir = out_root / scenario
+    model_dir = Path(model_dir) if model_dir else out_dir / "review"
+    defs = load_scenarios(scenarios_path)
+    base_register = Path(register_path) if register_path else DEFAULT_REGISTER
+    register = effective_register(base_register, (defs.get(scenario) or {}).get("overrides", {}),
+                                  out_dir / "constraints_snapshot.yaml")
 
     # 1. gate
-    review = model_review(xlsx, out_dir=model_dir, register_path=register_path)
+    review = model_review(xlsx, out_dir=model_dir, register_path=register)
     if review["ready"]:
         stamp = "VALIDATED DATA (READINESS = YES)"
     else:
         reasons = not_ready_reasons(review, xlsx)
         if not allow_not_ready:
-            raise NotReady("The optimisation refuses to run: READINESS = NO in data/model/model_review.xlsx.\n"
+            shutil.rmtree(out_dir, ignore_errors=True)
+            raise NotReady(f"The optimisation refuses to run: READINESS = NO ({model_dir / 'model_review.xlsx'}).\n"
                            + "\n".join(reasons)
                            + "\nResolve these points (or, for a demo only, pass --allow-not-ready).")
         stamp = NOT_VALIDATED
@@ -106,40 +157,79 @@ def run(scenario: str | None = None, xlsx: Path | str = DEFAULT_XLSX, register_p
     check = dict(model=base.objective, reference=ref if complete else float("nan"), rel_diff=rel, tolerance=tol,
                  result=("PASS" if abs(rel) <= tol else "FAIL") if complete else "NOT CHECKABLE")
 
-    # 4. optimisation
+    # 4. optimisation, then near-optimal alternatives (a different set of open sites, within x % of the best)
     m = build_model(inst, capex_counts=tuple(cfg.get("max_capex_counts", ("closures", "transfers", "options"))))
     sol = solve(m, inst, cfg.get("solver", {}), zero)
+    alt_cfg = cfg.get("alternatives", {}) or {}
+    n_alt = int(alt_cfg.get("max", 0) if alternatives is None else alternatives)
+    within = float(alt_cfg.get("within", 0.01))
+    alts: list[Solution] = []
+    last = sol
+    for _ in range(n_alt):
+        if not exclude_footprint(m, last.o):
+            break
+        try:
+            cand = solve(m, inst, cfg.get("solver", {}), zero)
+        except RuntimeError:          # no other feasible footprint
+            break
+        if cand.objective > sol.objective * (1 + within):
+            break
+        alts.append(cand)
+        last = cand
+
+    # the MIP gap lets an alternative come out slightly cheaper than the first solution: keep the cheapest as best
+    ranked = sorted([sol] + alts, key=lambda x: x.objective)
+    sol, alts = ranked[0], ranked[1:]
 
     # 5. outputs
-    ctx = dict(scenario=scenario, run_at=datetime.now().strftime("%Y-%m-%d %H:%M"), stamp=stamp, data=data,
-               instance=inst, baseline=base, solution=sol, baseline_check=check, solver_cfg=cfg.get("solver", {}),
-               constraints=comp.impact, register_path=register_path, run_seconds=time.time() - t0)
-    out = write_results(ctx, out_root / scenario)
+    label = (defs.get(scenario) or {}).get("label", scenario)
+    common = dict(scenario=scenario, scenario_label=label,
+                  scenario_description=(defs.get(scenario) or {}).get("description", ""),
+                  run_at=datetime.now().strftime("%Y-%m-%d %H:%M"), stamp=stamp, data=data, instance=inst,
+                  baseline=base, baseline_check=check, solver_cfg=cfg.get("solver", {}), constraints=comp.impact,
+                  register_path=register, alternatives_within=within)
+    alt_table = _alternatives_table(sol, alts)
+    shutil.rmtree(out_dir / "alternatives", ignore_errors=True)
+    for i, a in enumerate(alts, start=1):
+        write_results({**common, "solution": a, "variant": f"alt_{i}", "alternatives": alt_table,
+                       "run_seconds": time.time() - t0}, out_dir / "alternatives" / f"alt_{i}")
+    ctx = {**common, "solution": sol, "variant": "best", "alternatives": alt_table, "alternative_solutions": alts,
+           "run_seconds": time.time() - t0}
+    out = write_results(ctx, out_dir)
     ctx["run_seconds"] = time.time() - t0
-    return {**ctx, **out, "out_dir": out_root / scenario}
+    return {**ctx, **out, "out_dir": out_dir}
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Bottling footprint optimisation (Pyomo + HiGHS)")
-    ap.add_argument("--scenario", default=None, help="scenario name (output folder under data/scenarios)")
+    ap.add_argument("--scenario", default=None, help="scenario name: one of config/scenarios.yaml (now, opti, bold) "
+                                                     "or any name (register as is); output in data/scenarios/<name>")
+    ap.add_argument("--all", action="store_true", help="run every scenario of config/scenarios.yaml")
     ap.add_argument("--xlsx", default=str(DEFAULT_XLSX))
     ap.add_argument("--constraints", default=None, help="constraint register to use (default config/constraints.yaml)")
     ap.add_argument("--allow-not-ready", action="store_true",
                     help="demo only: run even if READINESS = NO; results are stamped NOT VALIDATED DATA")
     ap.add_argument("--time-limit", type=float, default=None, help="override solver.time_limit_s")
     ap.add_argument("--mip-gap", type=float, default=None, help="override solver.mip_gap")
+    ap.add_argument("--alternatives", type=int, default=None, help="override alternatives.max (0 = best only)")
     args = ap.parse_args(argv)
     cfg = load_config()
     if args.time_limit:
         cfg.setdefault("solver", {})["time_limit_s"] = args.time_limit
     if args.mip_gap:
         cfg.setdefault("solver", {})["mip_gap"] = args.mip_gap
-    try:
-        res = run(args.scenario, args.xlsx, args.constraints, args.allow_not_ready, cfg)
-    except NotReady as e:
-        print(str(e))
-        raise SystemExit(2)
-    print(f"Scenario '{res['scenario']}' — {res['stamp']}")
+    names = list(load_scenarios()) if args.all else [args.scenario]
+    for name in names:
+        try:
+            res = run(name, args.xlsx, args.constraints, args.allow_not_ready, cfg, alternatives=args.alternatives)
+        except NotReady as e:
+            print(str(e))
+            raise SystemExit(2)
+        _print(res)
+
+
+def _print(res: dict):
+    print(f"Scenario '{res['scenario']}' ({res['scenario_label']}) — {res['stamp']}")
     print(f"Results: {Path(res['xlsx']).relative_to(ROOT) if Path(res['xlsx']).is_relative_to(ROOT) else res['xlsx']}")
     s = res["tables"]["SUMMARY"]
     for _, r in s[s.item != ""].iterrows():
@@ -148,6 +238,13 @@ def main(argv=None):
             v = f"{v:.2%}" if ("%" in r["item"] or "gap" in r["item"].lower()) else \
                 f"{v:,.2f}" if abs(v) < 100 else f"{v:,.0f}"
         print(f"  {r['item']:46s} {v}")
+    alt = res["alternatives"]
+    if len(alt) > 1:
+        print("  Near-optimal alternatives:")
+        for _, a in alt.iloc[1:].iterrows():
+            print(f"    {a['name']}: {a.delta_vs_best_pct:+.2%} — also closes {a.also_closed_vs_best}, "
+                  f"keeps open {a.kept_open_vs_best}")
+    print()
 
 
 if __name__ == "__main__":

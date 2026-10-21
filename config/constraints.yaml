@@ -14,6 +14,8 @@
 # A list means "any of".
 #
 # Supported types and their fields: see backend/model/constraints.py (CONSTRAINT_TYPES).
+# Scenarios (config/scenarios.yaml) may override the status / value of some constraints; the register
+# actually used by a run is saved with its results (constraints_snapshot.yaml).
 
 constraints:
 
@@ -75,9 +77,27 @@ constraints:
     description: "Example — Kelavell Gin Original stays fully bottled in Milan"
     scope: {product_id: PRD_0136, site_id: BTL_015}
     min_share: 1.0
-    status: proposed
-    source: "Claude, example requested by Andoni (2026-10-20)"
+    status: validated
+    source: "Claude, example requested by Andoni (2026-10-20); validated by Andoni (2026-10-21)"
     rationale: "Illustrates a product that must remain on a given site (e.g. licence, local brand, key customer). Validate or reject."
+
+  - id: C013
+    type: min_site_volume
+    description: "French sites keep at least 50% of their current volume (C006: not closed, and not emptied)"
+    scope: {country: FR}
+    min_share: 0.5
+    status: validated
+    source: "Andoni, 2026-10-21"
+    rationale: "A site that cannot be closed must keep a real activity, not only its fixed costs."
+
+  # ---------------------------------------------------------------- capacity
+  - id: C014
+    type: max_line_utilisation
+    description: "Bottling lines are filled to at most 85% of their annual capacity"
+    value: 0.85
+    status: validated
+    source: "Andoni, 2026-10-21"
+    rationale: "Buffer for changeovers, maintenance and demand peaks."
 
   # ---------------------------------------------------------------- global limits
   - id: C008
@@ -89,10 +109,10 @@ constraints:
 
   - id: C009
     type: max_closures
-    description: "No limit on the number of site closures for now"
+    description: "Limit on the number of site closures — set per scenario in config/scenarios.yaml (now / opti / bold)"
     value: null
     status: disabled
-    source: "Andoni, 2026-10-20"
+    source: "Andoni, 2026-10-20; scenarios Andoni, 2026-10-21"
 
   # ---------------------------------------------------------------- options (open questions)
   - id: C010

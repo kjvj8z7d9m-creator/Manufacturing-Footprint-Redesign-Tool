@@ -146,12 +146,13 @@ follow are in [`docs/rules/ingestion_rules.md`](../rules/ingestion_rules.md) (wr
 
 1. **Demand**: Σ_s y[p,s,k] = d[p,k] (demand aggregated at DC level).
 2. **Flow conservation**: Σ_k y[p,s,k] = Σ_{l∈L_s} x[p,l].
-3. **Capacity**: Σ_p x[p,l] ≤ cap[l] · u[l].
+3. **Capacity**: Σ_p x[p,l] ≤ ū · cap[l] · u[l], ū = validated maximum line utilisation (C014: 85 %).
 4. **Line ⇒ site**: u[l] ≤ o[s(l)].
 5. **Clear / aged**: x[p,l] = 0 if the liquid type of p ≠ that of l. With the conversion option, the constraint becomes x[p,l] ≤ cap[l] · v[l] for incompatible pairs.
 6. **Compatibility and rules of origin**: x[p,l] = 0 if the pair (p, s) is forbidden by the register.
 7. **Transfers**: t[p,s] ≥ baseline[p,s] − Σ_{l∈L_s} x[p,l].
-8. **Locks**: register constraints, e.g. o[s] = 1 (site cannot be closed) or Σ_{l∈L_s} x[p,l] ≥ min[p,s] (production kept).
+8. **Locks**: register constraints, e.g. o[s] = 1 (site cannot be closed), Σ_{l∈L_s} x[p,l] ≥ min[p,s] (production kept)
+   or Σ_{p,l∈L_s} x[p,l] ≥ share · baseline volume of s (site keeps a minimum volume, C013).
 
 ### Objective (annual cost, EUR)
 
@@ -179,6 +180,16 @@ data: ~16,000 x, ~105,000 y, 35 + 103 binaries.
 
 **Global limits** (only when validated): Σ_s (1 − o[s]) ≤ max_closures; one-off costs ≤ max_capex, where the
 one-off costs counted are set in `config/optimisation.yaml` (`max_capex_counts`: closures, transfers, options).
+
+**Scenarios** (Andoni, 2026-10-21), `config/scenarios.yaml`: each scenario = the register + overrides of the
+status / value of existing constraints (never a new rule). **now** — no closure (C009 = 0): re-allocation and
+line stops only; **opti** — at most 8 closures; **bold** — no limit. The effective register is saved with the results.
+
+**Near-optimal alternatives**: after the best solution, a "no-good" cut on the open / closed sites forces a
+different footprint; it is kept if its cost is within 1 % of the best (`config/optimisation.yaml`,
+`alternatives`). Up to 2 alternatives per scenario, each with its own results (`alternatives/alt_<i>/`) and an
+ALTERNATIVES sheet comparing them (cost difference, sites closed in addition / kept open). Because the MIP gap is
+0.5 %, an alternative can come out slightly cheaper: the cheapest is then reported as the best.
 
 **Gate**: the run recomputes the model review and refuses to start while READINESS = NO, listing why.
 `--allow-not-ready` (demos only) runs anyway: inputs that are missing are left out of the model (listed on an
@@ -259,8 +270,11 @@ Current register (Andoni, 2026-10-20):
 | C004 | Irish whiskey distilled in Ireland, bottled anywhere | validated |
 | C005 | Cognac distilled and bottled in the Cognac region | validated |
 | C006 | French sites cannot be closed | validated |
-| C007 | Example: Kelavell Gin Original stays 100% in Milan | proposed |
-| C008 / C009 | No capex ceiling, no limit on closures | disabled |
+| C007 | Example: Kelavell Gin Original stays 100% in Milan | validated (2026-10-21) |
+| C008 | No capex ceiling | disabled |
+| C009 | Limit on site closures — set per scenario (now: 0, opti: 8, bold: none) | disabled in the register, overridden by `config/scenarios.yaml` |
+| C013 | French sites keep ≥ 50 % of their current volume (C006 = not closed **and** not emptied) | validated (2026-10-21) |
+| C014 | Lines filled to at most 85 % of their capacity | validated (2026-10-21) |
 | C010–C012 | Greenfield, co-packing, line conversion options | proposed (off) — open question |
 
 Rules of origin have two parts: `distill_in` (distilleries are fixed in V1, so it is a data check —
@@ -279,7 +293,7 @@ production above the allowed capacity, demand above the capacity of the allowed 
   source: "Andoni, 2026-10-20"
 ```
 
-**Supported types**: `liquid_segregation`, `origin_rule`, `forbid_product_site`, `site_lock_open`, `site_force_close`, `min_production`, `max_production`, `max_capex`, `max_closures`, `enable_greenfield`, `enable_copacking`, `enable_line_conversion` (`backend/model/constraints.py`). The effect of every constraint is previewed whatever its status; only `validated` ones are applied.
+**Supported types**: `liquid_segregation`, `origin_rule`, `forbid_product_site`, `site_lock_open`, `site_force_close`, `min_production`, `max_production`, `min_site_volume` (share of the site's current volume), `max_line_utilisation` (share of line capacity), `max_capex`, `max_closures`, `enable_greenfield`, `enable_copacking`, `enable_line_conversion` (`backend/model/constraints.py`). The effect of every constraint is previewed whatever its status; only `validated` ones are applied.
 
 ---
 

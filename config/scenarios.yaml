@@ -1,0 +1,27 @@
+# Optimisation scenarios (Andoni, 2026-10-21)
+# =====================================================================
+# Each scenario = the constraint register (config/constraints.yaml) + a few overrides of status / value.
+# Run one:  python -m backend.optimization.run --scenario opti
+# Run all:  python -m backend.optimization.run --all
+# Results:  data/scenarios/<name>/  (the effective register is saved as constraints_snapshot.yaml)
+#
+# Every scenario is compared with the baseline (today's footprint, costed with the same objective).
+
+scenarios:
+  now:
+    label: "Now — quick wins"
+    description: "Keep every site open; re-allocate volumes between sites and stop under-used lines."
+    overrides:
+      C009: {status: validated, value: 0}
+
+  opti:
+    label: "Opti — targeted closures"
+    description: "At most 8 site closures (value proposed by Claude — to confirm)."
+    overrides:
+      C009: {status: validated, value: 8}
+
+  bold:
+    label: "Bold — free footprint"
+    description: "No limit on closures: the cheapest footprint under the validated rules."
+    overrides:
+      C009: {status: disabled}

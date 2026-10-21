@@ -96,8 +96,9 @@ def test_validated_option_is_refused():
 def result(round2):
     cfg = load_config()
     cfg["solver"] = {**cfg.get("solver", {}), "mip_gap": 0.01, "log": False}
-    return optimise("test", xlsx=round2["xlsx"], cfg=cfg, out_root=round2["dir"] / "scenarios",
-                    model_dir=round2["dir"] / "model")
+    # scenario "opti" of config/scenarios.yaml (closure cap), with one near-optimal alternative
+    return optimise("opti", xlsx=round2["xlsx"], cfg=cfg, out_root=round2["dir"] / "scenarios",
+                    model_dir=round2["dir"] / "model", alternatives=1)
 
 
 def test_run_ready_and_solved(result):
@@ -144,7 +145,8 @@ def test_gold_and_crystal_never_share_a_line(result, round2):
 def test_capacities_respected(result):
     vol = result["solution"].x.groupby("line_id").bottles.sum()
     cap = result["instance"].lines.set_index("line_id").capacity_bottles
-    assert (vol <= cap.reindex(vol.index) * (1 + 1e-6)).all()
+    assert result["instance"].max_utilisation == pytest.approx(0.85)          # C014
+    assert (vol <= 0.85 * cap.reindex(vol.index) * (1 + 1e-6)).all()
     active = result["solution"].u
     assert set(vol.index) <= set(active.index[active == 1])
 
@@ -189,3 +191,62 @@ def test_gate_refuses_when_not_ready(tmp_path):
     with pytest.raises(NotReady, match="READINESS = NO"):
         optimise("refused", xlsx=xlsx, out_root=tmp_path / "scenarios", model_dir=tmp_path / "model")
     assert not (tmp_path / "scenarios" / "refused").exists()
+
+
+def test_french_sites_keep_half_their_volume(result, round2):
+    """C013: French sites are not only kept open (C006) but keep ≥ 50 % of their current volume."""
+    s = round2["data"]["sites"]
+    fr = s[(s.country == "FR") & (s.site_type == "bottling")].site_id
+    base = round2["data"]["baseline_allocation"].groupby("site_id").bottles.sum()
+    vol = result["solution"].x.groupby("site_id").bottles.sum()
+    for sid in fr:
+        assert vol.get(sid, 0) >= 0.5 * base.get(sid, 0) * (1 - 1e-6), sid
+
+
+def test_c007_kelavell_gin_stays_in_milan(result):
+    x = result["solution"].x
+    p = x[x.product_id == "PRD_0136"]
+    assert set(p.site_id) == {"BTL_015"}
+    assert result["solution"].o["BTL_015"] == 1
+
+
+def test_scenario_closure_cap_applied(result):
+    assert "C009" in result["instance"].applied_constraints
+    assert int((result["solution"].o == 0).sum()) <= 8
+    snap = (result["out_dir"] / "constraints_snapshot.yaml").read_text(encoding="utf-8")
+    assert "value: 8" in snap
+
+
+def test_alternative_is_a_different_footprint_within_tolerance(result):
+    alt = result["alternatives"]
+    assert alt.iloc[0]["name"] == "best"
+    best = result["solution"]
+    for a in result["alternative_solutions"]:
+        assert not (a.o == best.o).all()                       # another set of open sites
+        assert a.objective >= best.objective - 1e-6            # best = cheapest found
+        assert a.objective <= best.objective * 1.01 + 1e-6
+    for i in range(1, len(alt)):
+        assert (result["out_dir"] / "alternatives" / f"alt_{i}" / "results.xlsx").exists()
+
+
+def test_tiny_instance_alternative_footprint():
+    from backend.optimization.model import exclude_footprint
+    inst = tiny()
+    m = build_model(inst)
+    best = solve(m, inst, EXACT)
+    assert exclude_footprint(m, best.o)
+    alt = solve(m, inst, EXACT)
+    assert alt.o.to_dict() == {"A": 1, "B": 1}          # the only other feasible footprint (A must stay open)
+    assert alt.objective > best.objective
+
+
+def test_scenario_overrides_only_status_and_value(tmp_path):
+    from backend.optimization.run import effective_register
+    from backend.model.constraints import DEFAULT_PATH, load_register
+    out = effective_register(DEFAULT_PATH, {"C009": {"status": "validated", "value": 3}}, tmp_path / "r.yaml")
+    c9 = {c.id: c for c in load_register(out).constraints}["C009"]
+    assert c9.is_applied and c9.value == 3
+    with pytest.raises(ValueError):
+        effective_register(DEFAULT_PATH, {"C009": {"scope": {"country": "FR"}}}, tmp_path / "r2.yaml")
+    with pytest.raises(ValueError):
+        effective_register(DEFAULT_PATH, {"C999": {"status": "validated"}}, tmp_path / "r3.yaml")

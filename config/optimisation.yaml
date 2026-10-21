@@ -11,8 +11,15 @@ solver:
   log: false               # print the HiGHS log
 
 scenario:
-  default_name: base       # results go to data/scenarios/<name>/
+  default_name: opti       # used without --scenario; scenarios are defined in config/scenarios.yaml
   output_dir: data/scenarios
+
+# Near-optimal alternatives (Andoni, 2026-10-21): after the best solution, look for other site footprints
+# (another set of open / closed sites) whose cost is within `within` of the best one, so they can be compared.
+# Each alternative is a new solve (about the same time as the first one).
+alternatives:
+  max: 2
+  within: 0.01             # 1 %
 
 # One-off costs counted against a validated `max_capex` constraint (C008, disabled today).
 # closures  = closure cost of every site closed

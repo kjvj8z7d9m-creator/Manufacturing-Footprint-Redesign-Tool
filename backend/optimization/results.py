@@ -130,7 +130,9 @@ def summary_table(ctx: dict) -> pd.DataFrame:
     closed = sorted(scen.o.index[scen.o == 0])
     check = ctx["baseline_check"]
     rows = [
-        ("Scenario", ctx["scenario"], ""),
+        ("Scenario", ctx["scenario"], ctx.get("scenario_label", "")),
+        ("Variant", ctx.get("variant", "best"),
+         "best solution found" if ctx.get("variant", "best") == "best" else "near-optimal alternative (other footprint)"),
         ("Run at", ctx["run_at"], ""),
         ("Data readiness", ctx["stamp"], "READINESS sheet of data/model/model_review.xlsx"),
         ("Constraints applied (validated)", ", ".join(inst.applied_constraints), "snapshot: CONSTRAINTS sheet"),
@@ -166,6 +168,10 @@ def summary_table(ctx: dict) -> pd.DataFrame:
          f"({check['rel_diff']:+.3%}, tolerance {check['tolerance']:.0%})"
          if check["reference"] == check["reference"] else "baseline_cost() incomplete: not checkable"),
         ("Items left out of the model", len(inst.exclusions), "see EXCLUSIONS" if len(inst.exclusions) else ""),
+        ("Near-optimal alternatives", max(len(ctx.get("alternatives", [])) - 1, 0),
+         f"other footprints within {ctx.get('alternatives_within', 0.01):.0%} of the best — see ALTERNATIVES"),
+        ("Max line utilisation", inst.max_utilisation, "validated max_line_utilisation (C014)"
+         if inst.limits.get("max_line_utilisation") is not None else "no limit validated"),
     ]
     return pd.DataFrame(rows, columns=["item", "value", "note"])
 
@@ -199,6 +205,8 @@ def write_results(ctx: dict, out_dir: Path) -> dict:
         "FLOWS": flow_table(scen, inst, data),
         "CONSTRAINTS": ctx["constraints"],
     }
+    if ctx.get("alternatives") is not None and len(ctx["alternatives"]):
+        tables["ALTERNATIVES"] = ctx["alternatives"]
     if len(inst.exclusions):
         tables["EXCLUSIONS"] = inst.exclusions
     xlsx = out_dir / "results.xlsx"
@@ -210,9 +218,13 @@ def write_results(ctx: dict, out_dir: Path) -> dict:
             ws.insert_rows(1)
             ws["A1"] = f"{NOT_VALIDATED} — results for demonstration only (run with --allow-not-ready)"
             ws["A1"].font = Font(bold=True, color="C00000", size=14)
-    if ctx.get("register_path"):
-        shutil.copyfile(ctx["register_path"], out_dir / "constraints_snapshot.yaml")
+    snap = out_dir / "constraints_snapshot.yaml"
+    if ctx.get("register_path") and Path(ctx["register_path"]).resolve() != snap.resolve():
+        shutil.copyfile(ctx["register_path"], snap)
     js = {name.lower(): df.replace({np.nan: None}).to_dict("records") for name, df in tables.items()}
     js["scenario"], js["stamp"] = ctx["scenario"], ctx["stamp"]
+    js["scenario_label"] = ctx.get("scenario_label", ctx["scenario"])
+    js["scenario_description"] = ctx.get("scenario_description", "")
+    js["variant"], js["run_at"] = ctx.get("variant", "best"), ctx["run_at"]
     (out_dir / "results.json").write_text(json.dumps(js, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
     return dict(xlsx=xlsx, json=out_dir / "results.json", tables=tables)

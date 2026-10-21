@@ -19,12 +19,12 @@
   },
   {
    "check": "Constraints applied (validated)",
-   "result": 6,
+   "result": 9,
    "detail": ""
   },
   {
    "check": "Constraints awaiting validation (proposed)",
-   "result": 4,
+   "result": 3,
    "detail": "not applied until validated in config/constraints.yaml"
   },
   {
@@ -54,7 +54,7 @@
   },
   {
    "check": "Generated on",
-   "result": "2026-10-21 06:53",
+   "result": "2026-10-21 21:09",
    "detail": ""
   }
  ],
@@ -128,13 +128,35 @@
   {
    "constraint_id": "C007",
    "type": "min_production",
-   "status": "proposed",
-   "applied": false,
+   "status": "validated",
+   "applied": true,
    "description": "Example — Kelavell Gin Original stays fully bottled in Milan",
    "products_in_scope": 1.0,
    "sites_in_scope": 1.0,
    "pairs_forbidden": 0,
    "note": ""
+  },
+  {
+   "constraint_id": "C013",
+   "type": "min_site_volume",
+   "status": "validated",
+   "applied": true,
+   "description": "French sites keep at least 50% of their current volume (C006: not closed, and not emptied)",
+   "products_in_scope": NaN,
+   "sites_in_scope": 3.0,
+   "pairs_forbidden": 0,
+   "note": "keep ≥ 50% of the current volume of each site"
+  },
+  {
+   "constraint_id": "C014",
+   "type": "max_line_utilisation",
+   "status": "validated",
+   "applied": true,
+   "description": "Bottling lines are filled to at most 85% of their annual capacity",
+   "products_in_scope": NaN,
+   "sites_in_scope": NaN,
+   "pairs_forbidden": 0,
+   "note": "lines filled to at most 85% of their capacity"
   },
   {
    "constraint_id": "C008",
@@ -152,7 +174,7 @@
    "type": "max_closures",
    "status": "disabled",
    "applied": false,
-   "description": "No limit on the number of site closures for now",
+   "description": "Limit on the number of site closures — set per scenario in config/scenarios.yaml (now / opti / bold)",
    "products_in_scope": NaN,
    "sites_in_scope": NaN,
    "pairs_forbidden": 0,

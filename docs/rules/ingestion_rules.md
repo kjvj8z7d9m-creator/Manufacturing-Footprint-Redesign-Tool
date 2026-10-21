@@ -35,7 +35,7 @@
 | A17 | `liquid_type` absent | Derived from category for Whisky and Cognac (aged), Vodka and Gin (clear) only | VALIDATION_LOG (assumption) |
 | A18 | Liquid type written "gold" / "crystal" | Read as aged / clear (vocabulary) | — |
 | A19 | Decisions typed in VALIDATION_LOG | Saved in `config/validation_decisions.csv` before the Excel is regenerated, re-applied at each run | QA_summary lists decisions whose item disappeared |
-| A20 | Same field given by two client files (e.g. round-1 file and the client's round-2 answers) | Within the same source type, the source declared **first** in `config/mapping.yaml` wins; the round-2 answers are declared before the round-1 files. **Added in P4 (2026-10-21) — to be validated by Andoni.** | `_conflicts`, VALIDATION_LOG (conflict) if the values differ |
+| A20 | Same field given by two client files (e.g. round-1 file and the client's round-2 answers) | Within the same source type, the source declared **first** in `config/mapping.yaml` wins; the round-2 answers are declared before the round-1 files. Added in P4, **validated by Andoni on 2026-10-21**. | `_conflicts`, VALIDATION_LOG (conflict) if the values differ |
 
 ---
 

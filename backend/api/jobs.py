@@ -1,0 +1,90 @@
+"""Background jobs launched from the dashboard: pipeline steps and optimisation runs.
+
+Each job runs the same commands as the terminal (`python -m backend.…`) in a subprocess, one job at a time,
+and keeps its log so the dashboard can show progress. Nothing here bypasses the gate of the optimisation.
+"""
+from __future__ import annotations
+
+import os
+import subprocess
+import sys
+import threading
+import uuid
+from dataclasses import dataclass, field
+from datetime import datetime
+from pathlib import Path
+
+PIPELINE = [["backend.ingestion.run"], ["backend.quality.run"], ["backend.model.run"]]
+DEMO_DATA = [["demo_data_generator.messy"], ["demo_data_generator.client_answers"]]
+
+
+def commands(kind: str, scenario: str | None = None, allow_not_ready: bool = False) -> list[list[str]]:
+    if kind == "pipeline":
+        return PIPELINE
+    if kind == "demo_data":
+        return DEMO_DATA + PIPELINE
+    if kind == "optimise":
+        args = ["backend.optimization.run"] + (["--all"] if scenario in (None, "", "all") else ["--scenario", scenario])
+        return [args + (["--allow-not-ready"] if allow_not_ready else [])]
+    raise ValueError(f"unknown job kind '{kind}' (pipeline, demo_data, optimise)")
+
+
+@dataclass
+class Job:
+    id: str
+    kind: str
+    scenario: str | None
+    steps: list[list[str]]
+    status: str = "queued"          # queued | running | done | failed
+    started_at: str = ""
+    finished_at: str = ""
+    current_step: str = ""
+    return_code: int | None = None
+    log: list[str] = field(default_factory=list)
+
+    def view(self, tail: int = 200) -> dict:
+        return dict(id=self.id, kind=self.kind, scenario=self.scenario, status=self.status,
+                    started_at=self.started_at, finished_at=self.finished_at, current_step=self.current_step,
+                    return_code=self.return_code, steps=[" ".join(s) for s in self.steps], log=self.log[-tail:])
+
+
+class JobManager:
+    def __init__(self, root: Path):
+        self.root = root
+        self.jobs: dict[str, Job] = {}
+        self._lock = threading.Lock()
+
+    def running(self) -> Job | None:
+        return next((j for j in self.jobs.values() if j.status in ("queued", "running")), None)
+
+    def start(self, kind: str, scenario: str | None = None, allow_not_ready: bool = False) -> Job:
+        with self._lock:
+            busy = self.running()
+            if busy:
+                raise RuntimeError(f"A job is already running ({busy.kind}, {busy.id})")
+            job = Job(uuid.uuid4().hex[:8], kind, scenario, commands(kind, scenario, allow_not_ready))
+            self.jobs[job.id] = job
+        threading.Thread(target=self._run, args=(job,), daemon=True).start()
+        return job
+
+    def _run(self, job: Job):
+        job.status, job.started_at = "running", datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        env = {**os.environ, "PYTHONPATH": str(self.root), "PYTHONUNBUFFERED": "1"}
+        try:
+            for step in job.steps:
+                job.current_step = " ".join(step)
+                job.log.append(f"$ python -m {job.current_step}")
+                proc = subprocess.Popen([sys.executable, "-m", *step], cwd=self.root, env=env, text=True,
+                                        stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=1)
+                for line in proc.stdout:
+                    job.log.append(line.rstrip("\n"))
+                job.return_code = proc.wait()
+                if job.return_code != 0:
+                    job.status = "failed"
+                    break
+            else:
+                job.status = "done"
+        except Exception as e:  # noqa: BLE001 — reported to the dashboard
+            job.log.append(f"ERROR: {e}")
+            job.status = "failed"
+        job.finished_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")

@@ -167,3 +167,15 @@ def test_clean_data_raises_no_blocking_finding():
         tables[name] = df
     rep = run_quality(Consolidated(tables, {}))
     assert (rep.findings.severity != "blocking").all(), rep.findings[rep.findings.severity == "blocking"].head()
+
+
+def test_assumption_values_not_merged_across_types():
+    """1.0 (complexity) and True (is_active) must stay distinct values in the validation log."""
+    from backend.quality.validation import build_validation_log
+    lin = pd.DataFrame([dict(table="lines", key="L1", field="is_active", value=True, source_type="assumption",
+                             source_id="assumptions.yaml:lines.is_active", ref=""),
+                        dict(table="products", key="P1", field="complexity_coef", value=1.0, source_type="assumption",
+                             source_id="assumptions.yaml:products.complexity_coef", ref="")])
+    log = build_validation_log(pd.DataFrame(columns=["check_id", "severity", "table", "key", "field", "message",
+                                                     "value", "action"]), lin, {})
+    assert set(log.current_value) == {"True", "1.0"}

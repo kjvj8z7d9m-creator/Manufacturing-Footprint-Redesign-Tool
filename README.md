@@ -14,7 +14,7 @@ Training version — **100% fictional data** (invented group "Maison Arventis Sp
 - [x] P2 — Data quality + validation log
 - [x] P3 — Constraints, assumptions, cost model
 - [x] P4 — Optimisation
-- [ ] P5 — API + dashboard
+- [x] P5 — API + dashboard
 - [ ] P6 — Chatbot
 
 ## Setup (once)
@@ -32,17 +32,31 @@ python -m demo_data_generator.client_answers  # round 2: the client's answers to
 python -m backend.ingestion.run               # builds data/consolidated/consolidated.xlsx
 python -m backend.quality.run                 # adds VALIDATION_LOG, QA_summary, QA_findings + qa_report.json
 python -m backend.model.run                   # constraint register + cost model → data/model/model_review.xlsx
-python -m backend.optimization.run            # optimisation (2–3 min) → data/scenarios/base/results.xlsx
-python -m pytest                              # checks that everything works (about 6 min)
+python -m backend.optimization.run --all      # scenarios now / opti / bold (about 10 min) → data/scenarios/<name>/
+python -m pytest                              # checks that everything works (about 8 min)
 ```
 Round-1 view only (before the client's answers): `python -m backend.ingestion.run --exclude-delivery round2`.
 
-Other scenarios: `python -m backend.optimization.run --scenario <name> --constraints <register.yaml>`.
+One scenario: `python -m backend.optimization.run --scenario opti` (scenarios are defined in `config/scenarios.yaml`;
+each also searches up to 2 near-optimal alternatives — other footprints within 1 % of the best).
 The optimisation refuses to run while READINESS = NO; `--allow-not-ready` is for demos only (results stamped
 NOT VALIDATED DATA).
 
 Guided tour: open `notebooks/01_ingestion.ipynb`, `02_quality.ipynb`, `03_constraints_and_costs.ipynb`, then
 `04_optimisation.ipynb` in VS Code.
+
+## Dashboard (P5)
+Build the dashboard once (needs Node.js 20+), then start the server:
+```bash
+cd frontend && npm install && npm run build && cd ..
+python -m backend.api.run                     # open http://127.0.0.1:8000
+```
+Pages: **Overview** (readiness, run the pipeline / the optimisation), **Data** (tables + where each value comes
+from), **Quality** (validation log, decisions saved to `config/validation_decisions.csv`), **Assumptions**,
+**Constraints** (change a status or a value, propose a new rule — it starts as *proposed*), **Results & map**
+(now / opti / bold, near-optimal alternatives, savings by lever, sites, transfers, map of sites and flows).
+For front-end development: `python -m backend.api.run` in one terminal, `cd frontend && npm run dev` in another
+(http://localhost:5173). The API documentation is at http://127.0.0.1:8000/docs. No LLM key needed.
 
 ## What to validate
 Open the consolidated Excel, sheet **VALIDATION_LOG**: every missing value, assumption, conflict and
@@ -64,7 +78,9 @@ Your decisions are kept in `config/validation_decisions.csv` and re-applied at e
 | `backend/ingestion/` | Reading, normalisation, merging of sources, traceability |
 | `backend/quality/` | Quality checks, validation log and decisions |
 | `backend/model/constraints.py`, `costs.py` | Constraint register compiler; cost model (fixed-cost absorption) |
-| `backend/optimization/` | The MILP (Pyomo + HiGHS), baseline check, scenario results |
+| `backend/optimization/` | The MILP (Pyomo + HiGHS), baseline check, scenarios, near-optimal alternatives |
+| `backend/api/` | FastAPI for the dashboard (reads the pipeline outputs; writes decisions and the register; launches runs) |
+| `frontend/` | React + Vite + TypeScript dashboard (map: react-leaflet, charts: recharts) |
 | `demo_data_generator/` | Fictional data generation ("truth", a "messy" round 1, then the client's round-2 answers) |
 | `data/raw`, `data/templates` | What the client sends |
 | `data/consolidated` | The consolidated Excel |

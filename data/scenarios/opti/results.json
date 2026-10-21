@@ -12,7 +12,7 @@
   },
   {
    "item": "Run at",
-   "value": "2026-10-21 21:12",
+   "value": "2026-10-21 21:46",
    "note": ""
   },
   {
@@ -142,12 +142,12 @@
   },
   {
    "item": "Solve time (s)",
-   "value": 39.6,
+   "value": 37.8,
    "note": "time limit 300 s"
   },
   {
    "item": "Total run time (s)",
-   "value": 124.0,
+   "value": 118.7,
    "note": ""
   },
   {
@@ -35241,20 +35241,6 @@
   {
    "rank": 1,
    "name": "alt_1",
-   "annual_cost_eur": 1306175759.3999887,
-   "delta_vs_best_eur": 1564676.7321977615,
-   "delta_vs_best_pct": 0.0011993434311459044,
-   "sites_closed": 8,
-   "closed_sites": "BTL_003, BTL_004, BTL_006, BTL_008, BTL_024, BTL_025, BTL_030, BTL_032",
-   "also_closed_vs_best": "BTL_008",
-   "kept_open_vs_best": "BTL_012",
-   "solver_status": "optimal",
-   "mip_gap": 0.0034148969283153115,
-   "folder": "alternatives/alt_1"
-  },
-  {
-   "rank": 2,
-   "name": "alt_2",
    "annual_cost_eur": 1304828938.1620438,
    "delta_vs_best_eur": 217855.49425292015,
    "delta_vs_best_pct": 0.00016698884222831286,
@@ -35264,6 +35250,20 @@
    "kept_open_vs_best": "BTL_025",
    "solver_status": "optimal",
    "mip_gap": 0.0023862760889029003,
+   "folder": "alternatives/alt_1"
+  },
+  {
+   "rank": 2,
+   "name": "alt_2",
+   "annual_cost_eur": 1306175759.3999887,
+   "delta_vs_best_eur": 1564676.7321977615,
+   "delta_vs_best_pct": 0.0011993434311459044,
+   "sites_closed": 8,
+   "closed_sites": "BTL_003, BTL_004, BTL_006, BTL_008, BTL_024, BTL_025, BTL_030, BTL_032",
+   "also_closed_vs_best": "BTL_008",
+   "kept_open_vs_best": "BTL_012",
+   "solver_status": "optimal",
+   "mip_gap": 0.0034148969283153115,
    "folder": "alternatives/alt_2"
   }
  ],
@@ -35272,5 +35272,5 @@
  "scenario_label": "Opti — targeted closures",
  "scenario_description": "At most 8 site closures (value proposed by Claude — to confirm).",
  "variant": "best",
- "run_at": "2026-10-21 21:12"
+ "run_at": "2026-10-21 21:46"
 }

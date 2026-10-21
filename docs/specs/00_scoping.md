@@ -328,6 +328,27 @@ Each assumption is stored in `config/assumptions.yaml` with its value, rationale
 
 ---
 
+## 7bis. Dashboard (P5)
+
+`python -m backend.api.run` serves the API (`/api`, FastAPI, docs at `/docs`) and the built dashboard
+(`frontend/dist`, React + Vite + TypeScript). The API **reads** what the pipeline wrote (consolidated Excel,
+`qa_report.json`, `model_review.json`, `data/scenarios/*/results.json`) and **writes** only:
+- validation decisions → `config/validation_decisions.csv` (re-applied at every quality run);
+- the constraint register → `config/constraints.yaml`, edited in place (comments kept), each change checked with
+  the solver's own model before writing and stamped in `last_change`; a constraint created from the dashboard
+  always starts as `proposed`;
+- jobs: the same commands as the terminal (`demo_data`, `pipeline`, `optimise` one scenario or all), one at a
+  time, with their log. The optimisation keeps its gate.
+
+| Page | Content |
+|---|---|
+| Overview | quality status, READINESS, items to validate, scenarios; run buttons and job log |
+| Data | tables with row counts, quality score and source mix; table viewer with search; lineage of a row |
+| Quality | scores by table, findings by check, validation log with filters; decision editor |
+| Assumptions | every assumption (data completion, cost model, parameters) with owner and status |
+| Constraints | register with status, effect and checks; editor (status, value, share); "propose a constraint" form |
+| Results & map | scenario cards (now / opti / bold), variant tabs (best / alternatives), KPIs, alternatives table, map (sites open / closed sized by volume, DCs, largest flows), cost by lever chart and table, sites (absorption), largest transfers, constraints applied, scenario comparison |
+
 ## 8. Architecture and phases
 
 ```
@@ -360,6 +381,6 @@ manufacturing-footprint-redesign-tool/
 | P2 | Quality checks + validation log | Every deliberate defect detected; everything to validate listed |
 | P3 | Constraint register + assumptions + cost model | Baseline cost recomputed and consistent |
 | P4 | Optimisation — **done** | Run < 5 min, feasible solution, savings explained by lever |
-| P5 | API + dashboard (Data, Quality, Assumptions, Constraints, Results / map pages) | Run launched from the UI |
+| P5 | API + dashboard (Data, Quality, Assumptions, Constraints, Results / map pages) — **done** | Run launched from the UI |
 | P6 | Chatbot (optional, can be disabled) | Proposes constraints, applies nothing without validation |
 | P7 | DC / hub extension, customs duties, multi-period | — |

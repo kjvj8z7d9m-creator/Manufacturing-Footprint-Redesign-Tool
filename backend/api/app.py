@@ -1,0 +1,284 @@
+"""Dashboard API (P5): FastAPI over the files produced by the pipeline.
+
+Pages served: Overview, Data, Quality, Assumptions, Constraints, Results (map). The API reads what the
+pipeline wrote; it writes only (a) validation decisions (config/validation_decisions.csv), (b) the constraint
+register (config/constraints.yaml) and (c) launches pipeline / optimisation jobs. It works without any LLM.
+
+Run:  python -m backend.api.run   → http://127.0.0.1:8000 (API under /api, built dashboard at /)
+"""
+from __future__ import annotations
+
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+import pandas as pd
+import yaml
+from fastapi import FastAPI, HTTPException, Query
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+from backend.model.constraints import CONSTRAINT_TYPES, PRODUCT_KEYS, SITE_KEYS
+from backend.model.schemas import TABLES
+from backend.quality import decisions as dec
+
+from . import register
+from .jobs import JobManager
+from .store import Paths, Store, clean, records
+
+ROOT = Path(__file__).resolve().parents[2]
+DECISION_STATUSES = ("to_validate", "validated", "rejected", "for_information")
+
+
+class DecisionIn(BaseModel):
+    status: str
+    decision: str = ""
+    validated_by: str = ""
+
+
+class ConstraintChange(BaseModel):
+    status: str | None = None
+    value: Any = None
+    min_share: float | None = None
+    max_share: float | None = None
+    description: str | None = None
+    rationale: str | None = None
+    author: str = "dashboard"
+
+
+class ConstraintNew(BaseModel):
+    type: str
+    description: str = ""
+    scope: dict[str, Any] | None = None
+    distill_in: dict[str, Any] | None = None
+    bottle_in: dict[str, Any] | None = None
+    min_share: float | None = None
+    max_share: float | None = None
+    value: Any = None
+    rationale: str = ""
+    author: str = "dashboard"
+
+
+class JobIn(BaseModel):
+    kind: str                       # pipeline | demo_data | optimise
+    scenario: str | None = None     # optimise: a scenario name or "all"
+    allow_not_ready: bool = False
+
+
+def create_app(root: Path | str = ROOT) -> FastAPI:
+    paths = Paths(Path(root))
+    store = Store(paths)
+    jobs = JobManager(paths.root)
+    app = FastAPI(title="Manufacturing footprint redesign tool", version="0.5")
+    app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+                       allow_methods=["*"], allow_headers=["*"])
+
+    def need(v, what: str):
+        if v is None:
+            raise HTTPException(404, f"{what} not found — run the pipeline first")
+        return v
+
+    # ------------------------------------------------------------------ overview
+    @app.get("/api/health")
+    def health():
+        return {"ok": True, "time": datetime.now().isoformat(timespec="seconds")}
+
+    @app.get("/api/overview")
+    def overview():
+        qa, rv = store.qa(), store.review()
+        log = pd.DataFrame((qa or {}).get("validation_log", []))
+        log = _with_decisions(log, paths) if len(log) else log
+        return clean(dict(
+            quality_status=(qa or {}).get("status"), quality_generated_at=(qa or {}).get("generated_at"),
+            ready=(rv or {}).get("ready"), readiness=(rv or {}).get("readiness", []),
+            baseline_totals=(rv or {}).get("baseline_totals", []),
+            to_validate=int((log.status == "to_validate").sum()) if len(log) else 0,
+            blocking=int((log.severity == "blocking").sum()) if len(log) else 0,
+            scenarios=_scenario_list(store, paths), running_job=(jobs.running().view(20) if jobs.running() else None)))
+
+    # ------------------------------------------------------------------ data
+    @app.get("/api/data/tables")
+    def data_tables():
+        data = need(store.consolidated(), "consolidated Excel")
+        by_table = {r["table"]: r for r in (store.qa() or {}).get("by_table", [])}
+        return [clean(dict(name=n, description=s.description, key=list(s.key), rows=len(data[n]),
+                           incomplete=int((data[n]["comment"] != "").sum()), **{k: v for k, v in by_table.get(n, {}).items()
+                                                                                if k.startswith(("score", "pct_"))}))
+                for n, s in TABLES.items()]
+
+    @app.get("/api/data/tables/{name}")
+    def data_table(name: str, offset: int = 0, limit: int = Query(100, le=1000), q: str = ""):
+        if name not in TABLES:
+            raise HTTPException(404, f"unknown table {name}")
+        df = need(store.consolidated(), "consolidated Excel")[name]
+        if q:
+            mask = df.astype(str).apply(lambda c: c.str.contains(q, case=False, regex=False)).any(axis=1)
+            df = df[mask]
+        return dict(total=len(df), key=list(TABLES[name].key), columns=list(df.columns),
+                    rows=records(df.iloc[offset:offset + limit]))
+
+    @app.get("/api/data/lineage")
+    def lineage(table: str, key: str):
+        data = need(store.consolidated(), "consolidated Excel")
+        lin = data.controls.get("_lineage", pd.DataFrame())
+        if lin.empty:
+            return []
+        return records(lin[(lin.table == table) & (lin.key.astype(str) == key)])
+
+    # ------------------------------------------------------------------ quality
+    @app.get("/api/quality")
+    def quality():
+        qa = need(store.qa(), "quality report")
+        return clean({k: qa.get(k) for k in ("status", "generated_at", "by_table", "by_check")})
+
+    @app.get("/api/quality/validation-log")
+    def validation_log(category: str = "", status: str = "", severity: str = "", owner: str = ""):
+        log = pd.DataFrame(need(store.qa(), "quality report").get("validation_log", []))
+        if log.empty:
+            return []
+        log = _with_decisions(log, paths)
+        for col, v in (("category", category), ("status", status), ("severity", severity), ("owner", owner)):
+            if v:
+                log = log[log[col] == v]
+        return records(log)
+
+    @app.put("/api/quality/validation-log/{item_id}")
+    def save_decision(item_id: str, body: DecisionIn):
+        if body.status not in DECISION_STATUSES:
+            raise HTTPException(422, f"status must be one of {DECISION_STATUSES}")
+        log = pd.DataFrame(need(store.qa(), "quality report").get("validation_log", []))
+        if log.empty or item_id not in set(log.item_id):
+            raise HTTPException(404, f"item {item_id} not in the validation log")
+        d = dec.load(paths.decisions)
+        now = datetime.now()
+        row = dict(item_id=item_id, status=body.status, decision=body.decision, validated_by=body.validated_by,
+                   validation_date=now.strftime("%Y-%m-%d"),
+                   description=str(log.set_index("item_id").at[item_id, "description"]),
+                   recorded_at=now.strftime("%Y-%m-%d %H:%M"))
+        d = pd.concat([d[d.item_id != item_id], pd.DataFrame([row])], ignore_index=True)
+        dec.save(d, paths.decisions)
+        return row
+
+    # ------------------------------------------------------------------ assumptions
+    @app.get("/api/assumptions")
+    def assumptions():
+        rv = need(store.review(), "model review")
+        return clean(rv.get("assumptions", []))
+
+    # ------------------------------------------------------------------ constraints
+    @app.get("/api/constraints")
+    def constraints():
+        rv = store.review() or {}
+        impact = {r["constraint_id"]: r for r in rv.get("constraints", [])}
+        checks = rv.get("constraint_checks", [])
+        items = []
+        for c in register.read(paths.constraints):
+            imp = impact.get(c["id"], {})
+            items.append(dict(c, products_in_scope=imp.get("products_in_scope"), sites_in_scope=imp.get("sites_in_scope"),
+                              pairs_forbidden=imp.get("pairs_forbidden"), note=imp.get("note"),
+                              checks=[x for x in checks if x.get("constraint_id") == c["id"]]))
+        return clean(dict(constraints=items, types=sorted(CONSTRAINT_TYPES), product_keys=sorted(PRODUCT_KEYS),
+                          site_keys=sorted(SITE_KEYS), statuses=list(register.STATUSES),
+                          note="Changes take effect at the next model review / optimisation run."))
+
+    @app.put("/api/constraints/{cid}")
+    def change_constraint(cid: str, body: ConstraintChange):
+        changes = body.model_dump(exclude_unset=True)
+        author = changes.pop("author", "dashboard")
+        try:
+            return register.update(paths.constraints, cid, changes, author)
+        except KeyError:
+            raise HTTPException(404, f"constraint {cid} not found")
+        except register.RegisterError as e:
+            raise HTTPException(422, str(e))
+
+    @app.post("/api/constraints", status_code=201)
+    def new_constraint(body: ConstraintNew):
+        entry = body.model_dump(exclude_none=True)
+        author = entry.pop("author", "dashboard")
+        try:
+            return register.create(paths.constraints, entry, author)
+        except register.RegisterError as e:
+            raise HTTPException(422, str(e))
+
+    # ------------------------------------------------------------------ scenarios / results
+    @app.get("/api/scenarios")
+    def scenarios():
+        return _scenario_list(store, paths)
+
+    @app.get("/api/scenarios/{name}")
+    def scenario(name: str, variant: str = "best"):
+        return clean(need(store.scenario_result(name, variant), f"scenario {name} / {variant}"))
+
+    # ------------------------------------------------------------------ jobs
+    @app.post("/api/jobs", status_code=202)
+    def start_job(body: JobIn):
+        try:
+            return jobs.start(body.kind, body.scenario, body.allow_not_ready).view()
+        except ValueError as e:
+            raise HTTPException(422, str(e))
+        except RuntimeError as e:
+            raise HTTPException(409, str(e))
+
+    @app.get("/api/jobs")
+    def list_jobs():
+        return [j.view(5) for j in jobs.jobs.values()]
+
+    @app.get("/api/jobs/{job_id}")
+    def job(job_id: str):
+        j = jobs.jobs.get(job_id)
+        if j is None:
+            raise HTTPException(404, "job not found")
+        return j.view()
+
+    # ------------------------------------------------------------------ built dashboard
+    dist = paths.root / "frontend" / "dist"
+    if (dist / "index.html").exists():
+        app.mount("/assets", StaticFiles(directory=dist / "assets"), name="assets")
+
+        @app.get("/{path:path}", include_in_schema=False)
+        def spa(path: str):
+            f = dist / path
+            return FileResponse(f if path and f.is_file() and f.resolve().is_relative_to(dist.resolve())
+                                else dist / "index.html")
+
+    app.state.jobs, app.state.store = jobs, store
+    return app
+
+
+def _with_decisions(log: pd.DataFrame, paths: Paths) -> pd.DataFrame:
+    """Decisions saved from the dashboard are shown at once (they are re-applied at every quality run too)."""
+    out, _ = dec.apply(log, paths.decisions)
+    return out
+
+
+def _summary_value(summary: list[dict], item: str):
+    return next((r["value"] for r in summary if r.get("item") == item), None)
+
+
+def _scenario_list(store: Store, paths: Paths) -> list[dict]:
+    defs = {}
+    if paths.scenarios_cfg.exists():
+        defs = (yaml.safe_load(paths.scenarios_cfg.read_text(encoding="utf-8")) or {}).get("scenarios", {})
+    order = list(defs)
+    out = []
+    for d in store.scenario_dirs():
+        js = store.json(d / "results.json") or {}
+        s = js.get("summary", [])
+        variants = ["best"] + sorted(p.name for p in (d / "alternatives").iterdir()
+                                     if (p / "results.json").exists()) if (d / "alternatives").exists() else ["best"]
+        out.append(clean(dict(
+            name=d.name, label=js.get("scenario_label") or defs.get(d.name, {}).get("label", d.name),
+            description=js.get("scenario_description") or defs.get(d.name, {}).get("description", ""),
+            run_at=js.get("run_at"), stamp=js.get("stamp"), variants=variants,
+            baseline_cost=_summary_value(s, "Baseline annual cost (EUR)"),
+            cost=_summary_value(s, "Optimised annual cost (EUR)"),
+            savings=_summary_value(s, "Annual savings (EUR)"), savings_pct=_summary_value(s, "Annual savings (%)"),
+            one_off=_summary_value(s, "One-off total (EUR)"), payback_years=_summary_value(s, "Simple payback (years)"),
+            sites_open=_summary_value(s, "Bottling sites open (before → after)"),
+            sites_closed=_summary_value(s, "Sites closed"),
+            lines_active=_summary_value(s, "Lines active (before → after)"),
+            solver_status=_summary_value(s, "Solver status"), mip_gap=_summary_value(s, "MIP gap"))))
+    return sorted(out, key=lambda x: (order.index(x["name"]) if x["name"] in order else len(order), x["name"]))

@@ -72,6 +72,8 @@ def build_validation_log(findings: pd.DataFrame, lineage: pd.DataFrame, quality_
     # 2) assumptions applied during ingestion: one item per (rule, value)
     lin = lineage[lineage.source_type == "assumption"] if len(lineage) else lineage
     fill = (assumptions_cfg or {}).get("fill", {}) or {}
+    # values as text: 1.0 and True hash alike in Python, so a mixed column would merge them into one group
+    lin = lin.assign(value=lin["value"].map(lambda v: "" if v is None else str(v))) if len(lin) else lin
     for (table, field, value, source_id), g in lin.groupby(["table", "field", "value", "source_id"], sort=True):
         target = str(source_id).split(":", 1)[-1]
         rule = fill.get(target, {})

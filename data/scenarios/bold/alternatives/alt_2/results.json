@@ -12,7 +12,7 @@
   },
   {
    "item": "Run at",
-   "value": "2026-10-21 21:18",
+   "value": "2026-10-21 21:39",
    "note": ""
   },
   {
@@ -142,12 +142,12 @@
   },
   {
    "item": "Solve time (s)",
-   "value": 121.0,
+   "value": 125.3,
    "note": "time limit 300 s"
   },
   {
    "item": "Total run time (s)",
-   "value": 399.8,
+   "value": 407.5,
    "note": ""
   },
   {
@@ -32919,41 +32919,41 @@
   {
    "rank": 0,
    "name": "best",
-   "annual_cost_eur": 1293372444.8313928,
+   "annual_cost_eur": 1293003631.7331777,
    "delta_vs_best_eur": 0.0,
    "delta_vs_best_pct": 0.0,
    "sites_closed": 13,
-   "closed_sites": "BTL_003, BTL_004, BTL_006, BTL_008, BTL_012, BTL_022, BTL_024, BTL_025, BTL_029, BTL_031, BTL_032, BTL_033, BTL_035",
+   "closed_sites": "BTL_003, BTL_004, BTL_006, BTL_008, BTL_012, BTL_022, BTL_024, BTL_025, BTL_029, BTL_030, BTL_032, BTL_033, BTL_035",
    "also_closed_vs_best": "-",
    "kept_open_vs_best": "-",
    "solver_status": "optimal",
-   "mip_gap": 0.0013154736386662464,
+   "mip_gap": 0.0007291937448770929,
    "folder": "."
   },
   {
    "rank": 1,
    "name": "alt_1",
-   "annual_cost_eur": 1293003631.7331777,
-   "delta_vs_best_eur": -368813.09821510315,
-   "delta_vs_best_pct": -0.0002851561432972871,
+   "annual_cost_eur": 1293372444.8313928,
+   "delta_vs_best_eur": 368813.09821510315,
+   "delta_vs_best_pct": 0.0002852374805171552,
    "sites_closed": 13,
-   "closed_sites": "BTL_003, BTL_004, BTL_006, BTL_008, BTL_012, BTL_022, BTL_024, BTL_025, BTL_029, BTL_030, BTL_032, BTL_033, BTL_035",
-   "also_closed_vs_best": "BTL_030",
-   "kept_open_vs_best": "BTL_031",
+   "closed_sites": "BTL_003, BTL_004, BTL_006, BTL_008, BTL_012, BTL_022, BTL_024, BTL_025, BTL_029, BTL_031, BTL_032, BTL_033, BTL_035",
+   "also_closed_vs_best": "BTL_031",
+   "kept_open_vs_best": "BTL_030",
    "solver_status": "optimal",
-   "mip_gap": 0.0007291937448770929,
+   "mip_gap": 0.0013154736386662464,
    "folder": "alternatives/alt_1"
   },
   {
    "rank": 2,
    "name": "alt_2",
    "annual_cost_eur": 1293997457.9994395,
-   "delta_vs_best_eur": 625013.1680467129,
-   "delta_vs_best_pct": 0.00048324299048151684,
+   "delta_vs_best_eur": 993826.266261816,
+   "delta_vs_best_pct": 0.0007686183100117545,
    "sites_closed": 14,
    "closed_sites": "BTL_003, BTL_004, BTL_006, BTL_008, BTL_012, BTL_022, BTL_024, BTL_025, BTL_029, BTL_030, BTL_032, BTL_033, BTL_034, BTL_035",
-   "also_closed_vs_best": "BTL_030, BTL_034",
-   "kept_open_vs_best": "BTL_031",
+   "also_closed_vs_best": "BTL_034",
+   "kept_open_vs_best": "-",
    "solver_status": "optimal",
    "mip_gap": 0.0018467589083092843,
    "folder": "alternatives/alt_2"
@@ -32964,5 +32964,5 @@
  "scenario_label": "Bold — free footprint",
  "scenario_description": "No limit on closures: the cheapest footprint under the validated rules.",
  "variant": "alt_2",
- "run_at": "2026-10-21 21:18"
+ "run_at": "2026-10-21 21:39"
 }

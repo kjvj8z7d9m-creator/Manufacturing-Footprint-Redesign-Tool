@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api } from "../api";
 import { useApi } from "../hooks";
-import { ErrorBox, Panel, Status, Table } from "../components/ui";
+import { ErrorBox, Panel, Status, Table, PageHead } from "../components/ui";
 
 function Editor({ c, statuses, onSaved }: { c: any; statuses: string[]; onSaved: () => void }) {
   const [status, setStatus] = useState(c.status);
@@ -82,10 +82,7 @@ export default function Constraints() {
   const current = data?.constraints.find((c: any) => c.id === sel);
   return (
     <>
-      <div className="page-head">
-        <h1>Constraints</h1>
-        <p>The constraint register (config/constraints.yaml). {data?.note}</p>
-      </div>
+      <PageHead overline="Business rules" title="Constraint register">The rules the optimisation must respect. Only validated rules are applied, at the next run.</PageHead>
       <ErrorBox error={error} />
       <Panel title="Register">
         <Table rows={data?.constraints ?? []} onRowClick={(r) => setSel(r.id)} rowKey={(r) => r.id} cols={[

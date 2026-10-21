@@ -5,24 +5,42 @@ export function Badge({ kind, children }: { kind: string; children: ReactNode })
   return <span className={`badge badge-${kind}`}>{children}</span>;
 }
 
-/** Status shown with a word and a symbol, never colour alone. */
-export function Status({ value }: { value: string | null | undefined }) {
+/** Status shown with a word and a coloured dot, never colour alone. */
+export function Status({ value, label }: { value: string | null | undefined; label?: string }) {
   const v = (value ?? "").toLowerCase();
-  const map: Record<string, [string, string]> = {
-    blocking: ["critical", "✕"], critical: ["critical", "✕"], closed: ["critical", "✕"], failed: ["critical", "✕"],
-    rejected: ["critical", "✕"], no: ["critical", "✕"],
-    warning: ["warning", "!"], to_validate: ["warning", "!"], proposed: ["warning", "!"], running: ["warning", "…"],
-    queued: ["warning", "…"],
-    ok: ["good", "✓"], yes: ["good", "✓"], validated: ["good", "✓"], open: ["good", "✓"], done: ["good", "✓"],
-    optimal: ["good", "✓"], pass: ["good", "✓"],
-    info: ["neutral", "i"], for_information: ["neutral", "i"], disabled: ["neutral", "–"],
+  const map: Record<string, string> = {
+    blocking: "critical", critical: "critical", closed: "critical", failed: "critical", rejected: "critical", no: "critical",
+    "not validated": "critical",
+    warning: "warning", to_validate: "warning", proposed: "warning", running: "warning", queued: "warning",
+    ok: "good", yes: "good", validated: "good", open: "good", done: "good", optimal: "good", pass: "good",
+    info: "neutral", for_information: "neutral", disabled: "neutral",
   };
-  const [kind, sym] = map[v] ?? ["neutral", "•"];
+  const kind = map[v] ?? "neutral";
   return (
     <Badge kind={kind}>
-      <span aria-hidden>{sym}</span> {value ?? "–"}
+      <span className="dot" aria-hidden />
+      {label ?? (value ?? "–").replace(/_/g, " ")}
     </Badge>
   );
+}
+
+export function PageHead({ overline, title, children, actions }: {
+  overline: string; title: ReactNode; children?: ReactNode; actions?: ReactNode;
+}) {
+  return (
+    <div className="page-head">
+      <div className="lead">
+        <div className="overline">{overline}</div>
+        <h1>{title}</h1>
+        {children && <p>{children}</p>}
+      </div>
+      {actions}
+    </div>
+  );
+}
+
+export function Insight({ children }: { children: ReactNode }) {
+  return <div className="insight"><p>{children}</p></div>;
 }
 
 export function Kpi({ label, value, sub }: { label: string; value: ReactNode; sub?: ReactNode }) {

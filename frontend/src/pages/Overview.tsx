@@ -1,21 +1,26 @@
 import { fmt } from "../api";
 import { useApi } from "../hooks";
 import { JobRunner } from "../components/Jobs";
-import { ErrorBox, Kpi, Panel, Status, Table } from "../components/ui";
+import { ErrorBox, Kpi, Panel, Status, Table, PageHead, Insight } from "../components/ui";
 
 export default function Overview() {
   const { data, error, reload } = useApi<any>("/overview");
   const total = data?.baseline_totals?.find((r: any) => r.component === "TOTAL")?.eur_known_sites;
   return (
     <>
-      <div className="page-head">
-        <h1>Overview</h1>
-        <p>From the client's files to a validated footprint: data → quality → constraints → optimisation.</p>
-      </div>
+      <PageHead overline="Control tower" title="Programme overview">From the client's files to a validated footprint: data → quality → rules → optimisation.</PageHead>
       <ErrorBox error={error} />
       {data && (
+        <Insight>
+          {data.ready
+            ? <>The data is <b>ready to optimise</b>: no blocking point, {data.to_validate} item{data.to_validate === 1 ? "" : "s"} still to confirm.</>
+            : <>The data is <b>not ready</b>: {data.blocking} blocking point{data.blocking === 1 ? "" : "s"} to resolve before any optimisation.</>}
+          {data.scenarios.length > 0 && <> {data.scenarios.length} scenarios computed — best saving {fmt.pct(Math.max(...data.scenarios.map((x: any) => x.savings_pct ?? 0)))} a year.</>}
+        </Insight>
+      )}
+      {data && (
         <div className="kpis">
-          <Kpi label="Data quality" value={<Status value={data.quality_status} />} sub={data.quality_generated_at} />
+          <Kpi label="Data quality" value={<Status value={data.quality_status} />} sub={`checked ${data.quality_generated_at}`} />
           <Kpi label="Ready to optimise" value={<Status value={data.ready ? "YES" : "NO"} />} sub="model review" />
           <Kpi label="Items to validate" value={fmt.num(data.to_validate)} sub={`${data.blocking} blocking`} />
           <Kpi label="Baseline annual cost" value={fmt.meur(total, 0)} sub="today's footprint" />

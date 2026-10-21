@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api } from "../api";
 import { useApi } from "../hooks";
-import { ErrorBox, Panel, Status, Table } from "../components/ui";
+import { ErrorBox, Panel, Status, Table, PageHead } from "../components/ui";
 
 const STATUSES = ["to_validate", "validated", "rejected", "for_information"];
 
@@ -44,11 +44,7 @@ export default function Quality() {
   const set = (k: string) => (e: any) => setFilters({ ...filters, [k]: e.target.value });
   return (
     <>
-      <div className="page-head">
-        <h1>Quality</h1>
-        {q.data && <Status value={q.data.status} />}
-        <p>Checks on the consolidated data and the validation log (everything a human must confirm).</p>
-      </div>
+      <PageHead overline="Validation" title="Data quality" actions={q.data && <Status value={q.data.status} label={`Status: ${q.data.status}`} />}>Checks on the consolidated data, and the validation log: everything a human must confirm before the numbers are trusted.</PageHead>
       <ErrorBox error={q.error} />
       <div className="grid two">
         <Panel title="Score by table">

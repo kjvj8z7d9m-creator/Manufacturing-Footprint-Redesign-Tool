@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { cell, fmt } from "../api";
 import { useApi } from "../hooks";
-import { ErrorBox, Panel, Table } from "../components/ui";
+import { ErrorBox, Panel, Table, PageHead } from "../components/ui";
 
 export default function Data() {
   const tables = useApi<any[]>("/data/tables");
@@ -15,10 +15,7 @@ export default function Data() {
 
   return (
     <>
-      <div className="page-head">
-        <h1>Data</h1>
-        <p>The consolidated Excel, table by table. Click a row to see where each value comes from.</p>
-      </div>
+      <PageHead overline="Consolidated data" title="Data">The consolidated Excel, table by table. Click a row to see where each value comes from — file, sheet and row.</PageHead>
       <ErrorBox error={tables.error} />
       <Panel title="Tables">
         <Table rows={tables.data ?? []} onRowClick={(r) => { setName(r.name); setOffset(0); setQ(""); setSel(null); }}

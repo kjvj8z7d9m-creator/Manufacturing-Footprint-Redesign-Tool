@@ -12,7 +12,7 @@
   },
   {
    "item": "Run at",
-   "value": "2026-10-21 21:30",
+   "value": "2026-10-21 22:31",
    "note": ""
   },
   {
@@ -147,7 +147,7 @@
   },
   {
    "item": "Total run time (s)",
-   "value": 18.7,
+   "value": 23.6,
    "note": ""
   },
   {
@@ -164,6 +164,31 @@
    "item": "Near-optimal alternatives",
    "value": 0,
    "note": "other footprints within 1% of the best — see ALTERNATIVES"
+  },
+  {
+   "item": "Reproducible",
+   "value": "yes",
+   "note": "stopped on the MIP gap: same data + model + settings ⇒ same result"
+  },
+  {
+   "item": "Data fingerprint",
+   "value": "0bb048309aef8d2d0ce6dbc688a1126c7ed445dc1660b17207543aa6a1afb4d2",
+   "note": "SHA-256 of the consolidated tables"
+  },
+  {
+   "item": "Model fingerprint",
+   "value": "20169ce0bc457f02fb97f375b2adbb8d5a3bb7ee31c2793e518c4de6d7477ba3",
+   "note": "SHA-256 of model.lp (equations sent to the solver)"
+  },
+  {
+   "item": "Register fingerprint",
+   "value": "36eeb48455d570ef6e28e6a36dffba966dc8b9509891b5578ffe0a76d6e88291",
+   "note": "SHA-256 of constraints_snapshot.yaml"
+  },
+  {
+   "item": "Solver",
+   "value": "HiGHS 1.15.1, random_seed 0, threads default",
+   "note": ""
   },
   {
    "item": "Max line utilisation",
@@ -37134,6 +37159,120 @@
    "note": "value = False"
   }
  ],
+ "model": [
+  {
+   "block": "x",
+   "kind": "variable",
+   "meaning": "bottles of product p on line l (only allowed pairs exist)",
+   "count": 16386,
+   "fixed": 0.0,
+   "origin": "products × lines, minus C001–C005"
+  },
+  {
+   "block": "y",
+   "kind": "variable",
+   "meaning": "finished-goods flow of p from site s to DC k",
+   "count": 104367,
+   "fixed": 0.0,
+   "origin": "demand by DC (markets → DC)"
+  },
+  {
+   "block": "o",
+   "kind": "variable (0/1)",
+   "meaning": "site s open",
+   "count": 35,
+   "fixed": 3.0,
+   "origin": "bottling sites; fixed to 1 by site_lock_open (C006)"
+  },
+  {
+   "block": "u",
+   "kind": "variable (0/1)",
+   "meaning": "line l active",
+   "count": 103,
+   "fixed": 0.0,
+   "origin": "bottling lines"
+  },
+  {
+   "block": "t",
+   "kind": "variable",
+   "meaning": "bottles of p transferred out of its current site s",
+   "count": 404,
+   "fixed": 0.0,
+   "origin": "baseline allocation"
+  },
+  {
+   "block": "demand",
+   "kind": "constraint",
+   "meaning": "Σ_s y[p,s,k] = demand[p,k]",
+   "count": 4465,
+   "fixed": null,
+   "origin": "demand table"
+  },
+  {
+   "block": "conservation",
+   "kind": "constraint",
+   "meaning": "Σ_k y[p,s,k] = Σ_{l∈s} x[p,l]",
+   "count": 9021,
+   "fixed": null,
+   "origin": "structure"
+  },
+  {
+   "block": "capacity",
+   "kind": "constraint",
+   "meaning": "Σ_p x[p,l] ≤ max utilisation × capacity[l] × u[l]",
+   "count": 103,
+   "fixed": null,
+   "origin": "lines.capacity_bottles, C014"
+  },
+  {
+   "block": "line_site",
+   "kind": "constraint",
+   "meaning": "u[l] ≤ o[site of l]",
+   "count": 103,
+   "fixed": null,
+   "origin": "structure"
+  },
+  {
+   "block": "transfer",
+   "kind": "constraint",
+   "meaning": "t[p,s] ≥ baseline[p,s] − Σ_{l∈s} x[p,l]",
+   "count": 404,
+   "fixed": null,
+   "origin": "baseline allocation"
+  },
+  {
+   "block": "bounds",
+   "kind": "constraint",
+   "meaning": "Σ x[p,l] over the sites ≥ min (or ≤ max)",
+   "count": 1,
+   "fixed": null,
+   "origin": "min_production / max_production (C007)"
+  },
+  {
+   "block": "site_volume",
+   "kind": "constraint",
+   "meaning": "Σ_{p,l∈s} x[p,l] ≥ share × current volume of s",
+   "count": 3,
+   "fixed": null,
+   "origin": "min_site_volume (C013)"
+  },
+  {
+   "block": "max_closures",
+   "kind": "constraint",
+   "meaning": "Σ_s (1 − o[s]) ≤ limit",
+   "count": 1,
+   "fixed": null,
+   "origin": "max_closures (C009, per scenario)"
+  },
+  {
+   "block": "(no variable)",
+   "kind": "excluded pairs",
+   "meaning": "product × line pairs with no x variable",
+   "count": 3317,
+   "fixed": null,
+   "origin": "forbidden by validated constraints (C001–C005…)"
+  }
+ ],
  "alternatives": [
   {
    "rank": 0,
@@ -37155,5 +37294,5 @@
  "scenario_label": "Now — quick wins",
  "scenario_description": "Keep every site open; re-allocate volumes between sites and stop under-used lines.",
  "variant": "best",
- "run_at": "2026-10-21 21:30"
+ "run_at": "2026-10-21 22:31"
 }

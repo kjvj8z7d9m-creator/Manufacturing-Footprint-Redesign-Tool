@@ -345,6 +345,13 @@ Each assumption is stored in `config/assumptions.yaml` with its value, rationale
 - jobs: the same commands as the terminal (`demo_data`, `pipeline`, `optimise` one scenario or all), one at a
   time, with their log. The optimisation keeps its gate.
 
+**Design** (2026-10-21): editorial "premium spirits" look for the fictional Maison Arventis — cream paper, ink
+navy header, copper accent, serif display font (Fraunces) with Inter for text; fonts are bundled (no call to an
+external font service). Light and dark themes. Map: muted base map, sites coloured by role (closed, receives
+volume, gives volume, stable — palette checked for colour-blind readers, roles always also named in the legend,
+tooltips and tables), site-to-site transfer arcs or finished-goods flows, quick views (World, Europe, Americas,
+Asia & Africa). Results: one-sentence insight, savings waterfall from today's cost to the scenario's.
+
 | Page | Content |
 |---|---|
 | Overview | quality status, READINESS, items to validate, scenarios; run buttons and job log |
@@ -352,7 +359,7 @@ Each assumption is stored in `config/assumptions.yaml` with its value, rationale
 | Quality | scores by table, findings by check, validation log with filters; decision editor |
 | Assumptions | every assumption (data completion, cost model, parameters) with owner and status |
 | Constraints | register with status, effect and checks; editor (status, value, share); "propose a constraint" form |
-| Results & map | scenario cards (now / opti / bold), variant tabs (best / alternatives), KPIs, alternatives table, map (sites open / closed sized by volume, DCs, largest flows), cost by lever chart and table, sites (absorption), largest transfers, constraints applied, scenario comparison |
+| Scenarios & map | scenario cards (now / opti / bold), insight sentence, variant tabs (best / alternatives), KPIs, network map (site roles, transfers or flows), savings waterfall and table, near-optimal footprints, sites (role, utilisation, absorption), largest site-to-site transfers, rules applied, scenario comparison |
 
 ## 8. Architecture and phases
 

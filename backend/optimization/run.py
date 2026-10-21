@@ -20,6 +20,7 @@ Steps
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import shutil
 import time
@@ -33,7 +34,10 @@ from backend.model.constraints import DEFAULT_PATH as DEFAULT_REGISTER
 from backend.model.io import ROOT
 from backend.model.run import run as model_review
 
-from .model import Solution, baseline_solution, build_instance, build_model, exclude_footprint, solve
+from backend.model.schemas import TABLES
+
+from .model import (Solution, baseline_solution, build_instance, build_model, exclude_footprint, model_card, solve,
+                    write_lp)
 from .results import NOT_VALIDATED, write_results
 
 DEFAULT_XLSX = ROOT / "data" / "consolidated" / "consolidated.xlsx"
@@ -67,6 +71,24 @@ def not_ready_reasons(review: dict, xlsx: Path) -> list[str]:
         for _, r in cf.head(5).iterrows():
             reasons.append(f"  - {r.constraint_id} {r.key}: {r.message}")
     return reasons
+
+
+def data_fingerprint(data) -> str:
+    """SHA-256 of the consolidated tables (values only): same fingerprint ⇒ same input data."""
+    h = hashlib.sha256()
+    for name in TABLES:
+        df = data[name].drop(columns=["comment"], errors="ignore")
+        h.update(name.encode())
+        h.update(df.to_csv(index=False).encode())
+    return h.hexdigest()
+
+
+def solver_version() -> str:
+    try:
+        import highspy
+        return f"HiGHS {highspy.Highs().version()}"
+    except Exception:  # noqa: BLE001
+        return "HiGHS (version unknown)"
 
 
 def load_scenarios(path: Path | str = DEFAULT_SCENARIOS) -> dict:
@@ -159,6 +181,8 @@ def run(scenario: str | None = None, xlsx: Path | str = DEFAULT_XLSX, register_p
 
     # 4. optimisation, then near-optimal alternatives (a different set of open sites, within x % of the best)
     m = build_model(inst, capex_counts=tuple(cfg.get("max_capex_counts", ("closures", "transfers", "options"))))
+    card = model_card(m, inst)
+    model_hash = write_lp(m, out_dir / "model.lp.gz")        # the exact equations sent to the solver
     sol = solve(m, inst, cfg.get("solver", {}), zero)
     alt_cfg = cfg.get("alternatives", {}) or {}
     n_alt = int(alt_cfg.get("max", 0) if alternatives is None else alternatives)
@@ -187,7 +211,9 @@ def run(scenario: str | None = None, xlsx: Path | str = DEFAULT_XLSX, register_p
                   scenario_description=(defs.get(scenario) or {}).get("description", ""),
                   run_at=datetime.now().strftime("%Y-%m-%d %H:%M"), stamp=stamp, data=data, instance=inst,
                   baseline=base, baseline_check=check, solver_cfg=cfg.get("solver", {}), constraints=comp.impact,
-                  register_path=register, alternatives_within=within)
+                  register_path=register, alternatives_within=within, model_card=card,
+                  fingerprints=dict(data=data_fingerprint(data), model=model_hash, solver=solver_version(),
+                                    register=hashlib.sha256(register.read_bytes()).hexdigest()))
     alt_table = _alternatives_table(sol, alts)
     shutil.rmtree(out_dir / "alternatives", ignore_errors=True)
     for i, a in enumerate(alts, start=1):

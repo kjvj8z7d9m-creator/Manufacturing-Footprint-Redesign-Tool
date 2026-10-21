@@ -324,8 +324,10 @@ def solve(m: pyo.ConcreteModel, inst: Instance, solver_cfg: dict | None = None, 
     opt.config.mip_gap = float(cfg.get("mip_gap", 0.005))
     opt.config.stream_solver = bool(cfg.get("log", False))
     opt.config.load_solution = False
+    # fixed seed (HiGHS default is 0, set explicitly so the run is reproducible by construction)
+    opt.highs_options = {"random_seed": int(cfg.get("random_seed", 0))}
     if cfg.get("threads"):
-        opt.highs_options = {"threads": int(cfg["threads"])}
+        opt.highs_options["threads"] = int(cfg["threads"])
     t0 = time.time()
     res = opt.solve(m)
     secs = time.time() - t0
@@ -340,6 +342,65 @@ def solve(m: pyo.ConcreteModel, inst: Instance, solver_cfg: dict | None = None, 
     obj, bound = float(res.best_feasible_objective), float(res.best_objective_bound)
     gap = abs(obj - bound) / max(abs(obj), 1e-9)
     return _read(m, inst, status, obj, bound, gap, secs, zero)
+
+
+# --------------------------------------------------------------------------- #
+# Transparency: what the model contains, and a fingerprint of it
+# --------------------------------------------------------------------------- #
+BLOCKS = [  # (component, kind, meaning, where it comes from)
+    ("x", "variable", "bottles of product p on line l (only allowed pairs exist)", "products × lines, minus C001–C005"),
+    ("y", "variable", "finished-goods flow of p from site s to DC k", "demand by DC (markets → DC)"),
+    ("o", "variable (0/1)", "site s open", "bottling sites; fixed to 1 by site_lock_open (C006)"),
+    ("u", "variable (0/1)", "line l active", "bottling lines"),
+    ("t", "variable", "bottles of p transferred out of its current site s", "baseline allocation"),
+    ("demand", "constraint", "Σ_s y[p,s,k] = demand[p,k]", "demand table"),
+    ("conservation", "constraint", "Σ_k y[p,s,k] = Σ_{l∈s} x[p,l]", "structure"),
+    ("capacity", "constraint", "Σ_p x[p,l] ≤ max utilisation × capacity[l] × u[l]", "lines.capacity_bottles, C014"),
+    ("line_site", "constraint", "u[l] ≤ o[site of l]", "structure"),
+    ("transfer", "constraint", "t[p,s] ≥ baseline[p,s] − Σ_{l∈s} x[p,l]", "baseline allocation"),
+    ("bounds", "constraint", "Σ x[p,l] over the sites ≥ min (or ≤ max)", "min_production / max_production (C007)"),
+    ("site_volume", "constraint", "Σ_{p,l∈s} x[p,l] ≥ share × current volume of s", "min_site_volume (C013)"),
+    ("max_closures", "constraint", "Σ_s (1 − o[s]) ≤ limit", "max_closures (C009, per scenario)"),
+    ("max_capex", "constraint", "one-off costs ≤ limit", "max_capex (C008)"),
+    ("footprint_cuts", "constraint", "the next solution must open / close a different set of sites", "near-optimal alternatives"),
+]
+
+
+def model_card(m: pyo.ConcreteModel, inst: Instance) -> pd.DataFrame:
+    """One row per block of the model: what it means, how many variables / equations it holds, where it comes from."""
+    rows = []
+    for name, kind, meaning, origin in BLOCKS:
+        comp = getattr(m, name, None)
+        if comp is None:
+            continue
+        n = len(comp) if hasattr(comp, "__len__") else 1
+        fixed = sum(1 for v in comp.values() if v.fixed) if kind.startswith("variable") else None
+        rows.append(dict(block=name, kind=kind, meaning=meaning, count=n, fixed=fixed, origin=origin))
+    n_forb = int((~inst.pairs.allowed).sum())
+    rows.append(dict(block="(no variable)", kind="excluded pairs", meaning="product × line pairs with no x variable",
+                     count=n_forb, fixed=None, origin="forbidden by validated constraints (C001–C005…)"))
+    return pd.DataFrame(rows)
+
+
+def write_lp(m: pyo.ConcreteModel, path) -> str:
+    """Writes the model as a readable LP file (names like x(PRD_0001,BTL_005_L3)) and returns its SHA-256.
+    Same data + same register + same settings ⇒ same file ⇒ same fingerprint."""
+    import gzip
+    import hashlib
+    import tempfile
+    from pathlib import Path
+
+    with tempfile.TemporaryDirectory() as tmp:
+        lp = Path(tmp) / "model.lp"
+        m.write(str(lp), io_options={"symbolic_solver_labels": True})
+        text = lp.read_bytes()
+    digest = hashlib.sha256(text).hexdigest()
+    if path is not None:
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with open(path, "wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb", mtime=0) as f:
+            f.write(text)
+    return digest
 
 
 def exclude_footprint(m: pyo.ConcreteModel, open_sites: pd.Series) -> bool:

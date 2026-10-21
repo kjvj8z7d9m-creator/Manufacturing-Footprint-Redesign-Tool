@@ -211,6 +211,11 @@ site open and line active; its objective must equal `costs.baseline_cost()` with
 | ALLOCATION | product × site bottles before / after, volume transferred out |
 | FLOWS | site → DC flows with the coordinates of both ends (map, P5) |
 | CONSTRAINTS | snapshot of the register used (all statuses, applied flag) |
+| MODEL | blocks of the model (variables, equations), their size and origin; the equations themselves are in `model.lp.gz` |
+| ALTERNATIVES | best and near-optimal footprints compared |
+
+Every SUMMARY carries fingerprints (data, register, model = SHA-256 of the LP file, solver version and seed) and a
+"Reproducible" flag (yes when the solver stopped on the MIP gap). See `docs/guide/how_the_tool_works.md`.
 
 Simple payback = one-off costs / recurring savings (savings before annualised one-offs).
 

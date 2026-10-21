@@ -8,6 +8,7 @@ solver:
   time_limit_s: 300        # the run stops after this time and keeps the best solution found
   mip_gap: 0.005           # relative gap between the solution and the best possible bound (0.005 = 0.5 %)
   threads: null            # null = HiGHS default
+  random_seed: 0           # fixed seed: same data + same model + same settings ⇒ same result
   log: false               # print the HiGHS log
 
 scenario:

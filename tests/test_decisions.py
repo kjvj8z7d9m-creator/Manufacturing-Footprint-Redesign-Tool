@@ -62,3 +62,17 @@ def test_orphan_decisions_are_reported():
     finally:
         if tmp_dec.exists():
             tmp_dec.unlink()
+
+
+def test_dashboard_decision_not_overwritten_by_an_older_excel(tmp_path):
+    """A decision saved after the Excel was written (dashboard) survives the next harvest of that Excel."""
+    import os
+    xlsx = tmp_path / "c.xlsx"
+    dec_path = tmp_path / "d.csv"
+    pd.DataFrame([dict(item_id="V-1", status="rejected", decision="old", validated_by="", validation_date="",
+                       description="x")]).to_excel(xlsx, sheet_name="VALIDATION_LOG", index=False)
+    os.utime(xlsx, (0, 0))   # the Excel is old
+    decisions.save(pd.DataFrame([dict(item_id="V-1", status="validated", decision="new", validated_by="Andoni",
+                                      validation_date="", description="x", recorded_at="2026-10-21 10:00")]), dec_path)
+    assert decisions.harvest(xlsx, dec_path) == 0
+    assert decisions.load(dec_path).set_index("item_id").at["V-1", "status"] == "validated"

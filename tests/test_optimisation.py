@@ -250,3 +250,48 @@ def test_scenario_overrides_only_status_and_value(tmp_path):
         effective_register(DEFAULT_PATH, {"C009": {"scope": {"country": "FR"}}}, tmp_path / "r2.yaml")
     with pytest.raises(ValueError):
         effective_register(DEFAULT_PATH, {"C999": {"status": "validated"}}, tmp_path / "r3.yaml")
+
+
+# --------------------------------------------------------------------------- #
+# Determinism: same data + same register + same settings ⇒ same model ⇒ same result
+# --------------------------------------------------------------------------- #
+_BUILD = """
+from tests._truth import truth
+from backend.model.constraints import compile_constraints
+from backend.model.costs import unit_costs
+from backend.optimization.model import build_instance, build_model, write_lp
+d = truth()
+print(write_lp(build_model(build_instance(d, compile_constraints(d), unit_costs(d))), None))
+"""
+
+
+def test_model_identical_across_processes():
+    """The model is rebuilt in two separate Python processes with different hash seeds (which change the
+    iteration order of Python sets): the equations written for the solver must be byte-identical."""
+    import os
+    import subprocess
+    import sys
+    from tests._truth import ROOT
+    out = []
+    for seed in ("1", "12345"):
+        env = {**os.environ, "PYTHONHASHSEED": seed, "PYTHONPATH": str(ROOT)}
+        r = subprocess.run([sys.executable, "-c", _BUILD], cwd=ROOT, env=env, capture_output=True, text=True, check=True)
+        out.append(r.stdout.strip().splitlines()[-1])
+    assert out[0] == out[1] and len(out[0]) == 64
+
+
+def test_same_model_same_solution():
+    inst = tiny()
+    a, b = solve(build_model(inst), inst, EXACT), solve(build_model(inst), inst, EXACT)
+    assert a.objective == b.objective
+    pd.testing.assert_frame_equal(a.x, b.x)
+    assert a.o.equals(b.o) and a.u.equals(b.u)
+
+
+def test_model_card_and_fingerprints_in_results(result):
+    card = result["tables"]["MODEL"].set_index("block")
+    assert {"x", "y", "o", "u", "t", "demand", "capacity", "site_volume", "max_closures"} <= set(card.index)
+    assert card.at["o", "fixed"] == 3                                  # the French sites (C006)
+    s = result["tables"]["SUMMARY"].set_index("item").value
+    assert len(s["Model fingerprint"]) == 64 and len(s["Data fingerprint"]) == 64
+    assert (result["out_dir"] / "model.lp.gz").exists()

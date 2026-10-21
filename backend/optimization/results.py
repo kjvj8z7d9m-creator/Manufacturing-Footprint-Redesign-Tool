@@ -170,6 +170,14 @@ def summary_table(ctx: dict) -> pd.DataFrame:
         ("Items left out of the model", len(inst.exclusions), "see EXCLUSIONS" if len(inst.exclusions) else ""),
         ("Near-optimal alternatives", max(len(ctx.get("alternatives", [])) - 1, 0),
          f"other footprints within {ctx.get('alternatives_within', 0.01):.0%} of the best — see ALTERNATIVES"),
+        ("Reproducible", "yes" if scen.status in ("optimal", "evaluated") else "NOT GUARANTEED",
+         "stopped on the MIP gap: same data + model + settings ⇒ same result" if scen.status in ("optimal", "evaluated")
+         else "stopped by the time limit: the result depends on the machine's speed — raise time_limit_s"),
+        ("Data fingerprint", ctx.get("fingerprints", {}).get("data", ""), "SHA-256 of the consolidated tables"),
+        ("Model fingerprint", ctx.get("fingerprints", {}).get("model", ""), "SHA-256 of model.lp (equations sent to the solver)"),
+        ("Register fingerprint", ctx.get("fingerprints", {}).get("register", ""), "SHA-256 of constraints_snapshot.yaml"),
+        ("Solver", f"{ctx.get('fingerprints', {}).get('solver', '')}, random_seed "
+                   f"{ctx['solver_cfg'].get('random_seed', 0)}, threads {ctx['solver_cfg'].get('threads') or 'default'}", ""),
         ("Max line utilisation", inst.max_utilisation, "validated max_line_utilisation (C014)"
          if inst.limits.get("max_line_utilisation") is not None else "no limit validated"),
     ]
@@ -205,6 +213,8 @@ def write_results(ctx: dict, out_dir: Path) -> dict:
         "FLOWS": flow_table(scen, inst, data),
         "CONSTRAINTS": ctx["constraints"],
     }
+    if ctx.get("model_card") is not None:
+        tables["MODEL"] = ctx["model_card"]
     if ctx.get("alternatives") is not None and len(ctx["alternatives"]):
         tables["ALTERNATIVES"] = ctx["alternatives"]
     if len(inst.exclusions):

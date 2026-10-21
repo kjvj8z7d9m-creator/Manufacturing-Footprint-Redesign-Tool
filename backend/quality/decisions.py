@@ -62,8 +62,12 @@ def harvest(xlsx_path: Path | str, path: Path | str = DEFAULT_PATH) -> int:
         return 0
     stored = load(path).set_index("item_id")
     now = datetime.now().strftime("%Y-%m-%d %H:%M")
+    # a decision recorded after the Excel was last saved (e.g. from the dashboard) is newer: the sheet does not win
+    sheet_saved = datetime.fromtimestamp(xlsx_path.stat().st_mtime).strftime("%Y-%m-%d %H:%M")
     n = 0
     for _, r in typed.iterrows():
+        if r.item_id in stored.index and str(stored.at[r.item_id, "recorded_at"]) > sheet_saved:
+            continue
         new = dict(status=r.status.strip(), decision=r.decision.strip(), validated_by=r.validated_by.strip(),
                    validation_date=r.validation_date.strip(), description=r.description.strip())
         old = stored.loc[r.item_id].to_dict() if r.item_id in stored.index else None

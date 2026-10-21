@@ -11,6 +11,9 @@ from backend.model.schemas import TABLES
 from demo_data_generator.messy import generate
 
 ROOT = Path(__file__).resolve().parents[1]
+# Sources to leave out to rebuild the round-1 view (the client's first, deliberately incomplete delivery).
+# The P1–P3 tests check how ingestion and quality cope with that messy first delivery.
+ROUND1 = ("round2",)
 
 
 @lru_cache

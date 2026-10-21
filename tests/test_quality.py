@@ -6,6 +6,7 @@ Every finding and every assumption must also appear in the validation log.
 """
 from __future__ import annotations
 
+import tempfile
 from functools import lru_cache
 from pathlib import Path
 
@@ -17,15 +18,16 @@ from backend.model.io import Consolidated, load_consolidated
 from backend.model.schemas import TABLES
 from backend.quality.report import run_quality, write_report
 from demo_data_generator.messy import generate
+from tests._truth import ROUND1
 
 ROOT = Path(__file__).resolve().parents[1]
-XLSX = ROOT / "data" / "consolidated" / "consolidated.xlsx"
+XLSX = Path(tempfile.mkdtemp(prefix="qa_round1_")) / "consolidated.xlsx"   # never the repo's Excel
 
 
 @lru_cache
 def ctx():
     manifest = generate()
-    write_consolidated(run(), XLSX)
+    write_consolidated(run(exclude_deliveries=ROUND1), XLSX)
     data = load_consolidated(XLSX)
     rep = run_quality(data)
     write_report(rep, XLSX, XLSX.with_name("qa_report.json"))
@@ -87,6 +89,18 @@ def test_incomplete_lines_detected():
     for f in ("liquid_type", "variable_conversion_cost_eur_per_bottle"):
         assert _missing(data, "lines", ["line_id"], f) <= flagged
     assert set(man["template"]["lines_missing_conversion_cost"]) <= flagged
+
+
+def test_missing_closure_and_line_fixed_costs_detected():
+    """C04: costs the optimisation needs (closure of a bottling site, line fixed cost) are flagged when missing."""
+    data, rep, man = ctx()
+    s = data["sites"]
+    assert _missing(data, "lines", ["line_id"], "fixed_cost_eur") <= _flagged(rep, "lines")
+    assert set(s.site_id[(s.site_type == "bottling") & s.closure_cost_eur.isna()]) <= _flagged(rep, "sites")
+    blank = set(man["capacities"]["blank_fixed_cost"])
+    assert blank & _missing(data, "lines", ["line_id"], "fixed_cost_eur")   # the injected defect is not absorbed
+    log = rep.validation_log
+    assert (log[log.description.str.startswith("[C04]")].category == "missing_data").all()
 
 
 def test_missing_regional_costs_detected():

@@ -15,6 +15,7 @@ import yaml
 from backend.ingestion.engine import run
 from backend.model.schemas import TABLES
 from demo_data_generator.messy import generate
+from tests._truth import ROUND1
 
 ROOT = Path(__file__).resolve().parents[1]
 TOL = 0.005
@@ -23,7 +24,7 @@ TOL = 0.005
 @lru_cache
 def ctx():
     manifest = generate()
-    res = run()
+    res = run(exclude_deliveries=ROUND1)
     truth = {n: pd.read_csv(ROOT / "data" / "truth" / f"{n}.csv", keep_default_na=False, na_values=[""])
              for n in TABLES}
     return res, truth, manifest
@@ -65,7 +66,7 @@ def test_without_alias_table_the_code_is_flagged(tmp_path=None):
     tmp.write_text(yaml.safe_dump(mapping), encoding="utf-8")
     try:
         ctx()
-        res = run(tmp)
+        res = run(tmp, exclude_deliveries=ROUND1)
     finally:
         tmp.unlink()
     assert set(res.issues[res.issues.kind == "site_unresolved"].value) == {"KMK"}

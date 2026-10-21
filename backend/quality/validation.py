@@ -31,7 +31,7 @@ LABEL_KINDS = {"site_unresolved", "country_unresolved", "product_unresolved", "v
 
 def _category(row: pd.Series) -> str:
     cid = row.check_id
-    if cid in ("C01", "C02", "C03", "R01"):
+    if cid in ("C01", "C02", "C03", "C04", "R01"):
         return "missing_data"
     if cid == "S01":
         return "conflict"

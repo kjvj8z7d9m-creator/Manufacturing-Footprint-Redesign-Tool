@@ -358,10 +358,15 @@ def _finalize(spec: TableSpec, df: pd.DataFrame) -> pd.DataFrame:
 
 
 # --------------------------------------------------------------------------- #
-def run(mapping_path: Path | str = ROOT / "config" / "mapping.yaml", root: Path | str = ROOT) -> IngestionResult:
+def run(mapping_path: Path | str = ROOT / "config" / "mapping.yaml", root: Path | str = ROOT,
+        exclude_deliveries: tuple[str, ...] | list[str] = ()) -> IngestionResult:
+    """`exclude_deliveries` leaves out the sources tagged with one of these `delivery` values in the mapping
+    (e.g. ("round2",) to rebuild the view the consultant had before the client's second delivery)."""
     root = Path(root)
     ld = lambda p: yaml.safe_load(Path(p).read_text(encoding="utf-8")) or {}
     mapping = ld(mapping_path)
+    if exclude_deliveries:
+        mapping["sources"] = [s for s in mapping["sources"] if s.get("delivery") not in set(exclude_deliveries)]
     aliases_path = root / mapping.get("paths", {}).get("site_aliases", "config/site_aliases.csv")
     ctx = _Ctx(root=root, mapping=mapping, assumptions=ld(root / "config" / "assumptions.yaml"),
                aliases=nz.load_site_aliases(aliases_path))

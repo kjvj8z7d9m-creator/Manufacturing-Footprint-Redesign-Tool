@@ -84,9 +84,9 @@ def _write(xw, name: str, df: pd.DataFrame, status_col: str | None = None, width
 
 
 def run(xlsx: Path | str = ROOT / "data" / "consolidated" / "consolidated.xlsx",
-        out_dir: Path | str = ROOT / "data" / "model") -> dict:
+        out_dir: Path | str = ROOT / "data" / "model", register_path: Path | str | None = None) -> dict:
     data = load_consolidated(xlsx)
-    reg = load_register()
+    reg = load_register(register_path) if register_path else load_register()
     comp = compile_constraints(data, reg)
     uc = unit_costs(data)
     base = baseline_cost(data, uc)
@@ -132,7 +132,8 @@ def run(xlsx: Path | str = ROOT / "data" / "consolidated" / "consolidated.xlsx",
                    baseline_by_site=base.by_site.to_dict("records"))
     (out_dir / "model_review.json").write_text(json.dumps(summary, ensure_ascii=False, indent=1, default=str),
                                                 encoding="utf-8")
-    return dict(path=path, ready=ready, readiness=readiness, compiled=comp, baseline=base, unit_costs=uc)
+    return dict(path=path, ready=ready, readiness=readiness, compiled=comp, baseline=base, unit_costs=uc, data=data,
+                quality_status=qa_status)
 
 
 def main(argv=None):

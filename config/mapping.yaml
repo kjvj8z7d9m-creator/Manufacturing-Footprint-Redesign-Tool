@@ -16,7 +16,8 @@
 #   line_label      builds line_id = <site_id>_L<n> from a label ("Line 2")
 #   const           constant value
 #
-# Priority between sources (field by field): the first non-empty source wins.
+# Priority between sources (field by field): the first non-empty source wins — by source type (`priority`),
+# then, within the same source type, in the order the sources are declared below (rule A20).
 # Every contradiction between sources is recorded in _conflicts, never settled silently.
 
 priority:
@@ -42,6 +43,23 @@ sources:
   - {id: tpl_transport_rates, source_type: template, table: transport_rates, file: "{template}", sheet: transport_rates, columns: identity}
 
   # ------------------------------------------------------------------ client files
+  # ------------------------------------------------------------------ client answers, round 2
+  # 08_Client_answers_round2.xlsx = the client's answers to the VALIDATION_LOG of round 1 (missing data and
+  # conflicts). Within the same source type, the source declared FIRST wins (rule A20 of
+  # docs/rules/ingestion_rules.md): each round-2 sheet is therefore declared just before the round-1 file
+  # feeding the same table. Every remaining gap with the other sources is still logged in _conflicts.
+  # `delivery: round2` lets demo_data_generator.client_answers rebuild the round-1 view without these sources.
+  - id: r2_sites
+    source_type: client_raw
+    delivery: round2
+    table: sites
+    file: "{raw}/08_Client_answers_round2.xlsx"
+    sheet: Sites
+    columns:
+      site_id: {from: Site, resolve: site, site_type: bottling}
+      fixed_cost_eur: {from: Fixed costs FY25 (EUR), parse: float, abs: true}
+      closure_cost_eur: {from: Closure cost estimate (EUR), parse: float, abs: true}
+
   - id: raw_pnl
     source_type: client_raw
     table: sites
@@ -51,6 +69,22 @@ sources:
     columns:
       site_id: {from: Site, resolve: site, site_type: bottling}
       fixed_cost_eur: {from: Fixed costs, parse: float, scale_by_sheet: true, abs: true}
+
+  - id: r2_products
+    source_type: client_raw
+    delivery: round2
+    table: products
+    file: "{raw}/08_Client_answers_round2.xlsx"
+    sheet: Products
+    columns:
+      product_id: {from: Item code, resolve: product}
+      brand: {from: Brand, parse: str}
+      quality: {from: Quality, resolve: "vocab:quality"}
+      category: {from: Category, resolve: "vocab:category"}
+      liquid_type: {from: Liquid type, resolve: "vocab:liquid_type"}
+      distillery_id: {from: Distillery, resolve: site, site_type: distillery}
+      liters_per_bottle: {from: Avg bottle size, parse: liters}
+      origin_tag: {from: Origin tag, parse: str}
 
   - id: raw_product_master
     source_type: client_raw
@@ -67,6 +101,20 @@ sources:
       liters_per_bottle: {from: Avg bottle size, parse: liters}
       origin_tag: {from: Origin tag, parse: str}
 
+  - id: r2_lines
+    source_type: client_raw
+    delivery: round2
+    table: lines
+    file: "{raw}/08_Client_answers_round2.xlsx"
+    sheet: Lines
+    columns:
+      site_id: {from: Site, resolve: site, site_type: bottling}
+      line_id: {line_label: Line}
+      liquid_type: {from: Liquid type, resolve: "vocab:liquid_type"}
+      capacity_bottles: {from: Annual capacity (btl), parse: float}
+      fixed_cost_eur: {from: Line fixed cost (EUR), parse: float}
+      variable_conversion_cost_eur_per_bottle: {from: Variable conversion cost (EUR/btl), parse: float}
+
   - id: raw_capacities
     source_type: client_raw
     table: lines
@@ -78,6 +126,20 @@ sources:
       liquid_type: {from: Liquid type, resolve: "vocab:liquid_type"}
       capacity_bottles: {compute: capacity, annual: Annual capacity (btl), rate: Speed (btl/h), hours: Hours/year}
       fixed_cost_eur: {from: Line fixed cost (kEUR), parse: float, multiply: 1000}
+
+  - id: r2_dry_goods
+    source_type: client_raw
+    delivery: round2
+    table: dry_goods_cost
+    file: "{raw}/08_Client_answers_round2.xlsx"
+    sheet: Dry goods
+    columns:
+      region: {from: Region, parse: str}
+      quality: {from: Quality, resolve: "vocab:quality"}
+      glass_eur: {from: Glass, parse: float}
+      carton_eur: {from: Carton, parse: float}
+      closure_eur: {from: Closure, parse: float}
+      label_eur: {from: Label, parse: float}
 
   - id: raw_dry_goods
     source_type: client_raw
@@ -91,6 +153,18 @@ sources:
       carton_eur: {from: Carton, parse: float}
       closure_eur: {from: Closure, parse: float}
       label_eur: {from: Label, parse: float}
+
+  - id: r2_transport_rates
+    source_type: client_raw
+    delivery: round2
+    table: transport_rates
+    file: "{raw}/08_Client_answers_round2.xlsx"
+    sheet: Transport rates
+    columns:
+      region: {from: Region, parse: str}
+      flow_type: {from: Flow, resolve: "vocab:flow_type"}
+      cost_per_km_per_unit: {from: Rate, unit_from: Unit, convert: rate}
+      unit: {from: Unit, convert_unit_label: rate}
 
   - id: raw_transport_rates
     source_type: client_raw
@@ -115,6 +189,17 @@ sources:
       cost_per_unit: {from: Unit cost (EUR/btl), parse: float}
       unit: {const: EUR/bottle}
 
+  - id: r2_sales
+    source_type: client_raw
+    delivery: round2
+    table: demand
+    file: "{raw}/08_Client_answers_round2.xlsx"
+    sheet: Sales
+    columns:
+      product_id: {from: Item code, resolve: product}
+      market_id: {from: Country, resolve: market}
+      bottles: {from: Volume, unit_from: Unit, convert: volume_to_bottles}
+
   - id: raw_sales
     source_type: client_raw
     table: demand
@@ -125,6 +210,17 @@ sources:
     columns:
       product_id: {from: Item, resolve: product}
       market_id: {from: Country, resolve: market}
+      bottles: {from: Volume, unit_from: Unit, convert: volume_to_bottles}
+
+  - id: r2_volumes
+    source_type: client_raw
+    delivery: round2
+    table: baseline_allocation
+    file: "{raw}/08_Client_answers_round2.xlsx"
+    sheet: Volumes
+    columns:
+      site_id: {from: Site, resolve: site, site_type: bottling}
+      product_id: {from: Item code, resolve: product}
       bottles: {from: Volume, unit_from: Unit, convert: volume_to_bottles}
 
   - id: raw_volumes

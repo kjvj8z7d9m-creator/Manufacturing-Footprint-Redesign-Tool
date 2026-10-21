@@ -9,14 +9,14 @@ from backend.ingestion.export import write_consolidated
 from backend.model.io import load_consolidated
 from backend.quality import decisions
 from backend.quality.report import run_quality, write_report
-from tests._truth import ROOT
+from tests._truth import ROOT, ROUND1
 
 
 def test_decisions_are_harvested_and_reapplied():
     tmp_xlsx = ROOT / "data" / "_tmp_consolidated.xlsx"
     tmp_dec = ROOT / "data" / "_tmp_decisions.csv"
     try:
-        write_consolidated(run(), tmp_xlsx)
+        write_consolidated(run(exclude_deliveries=ROUND1), tmp_xlsx)
         rep = run_quality(load_consolidated(tmp_xlsx), decisions_path=tmp_dec)
         write_report(rep, tmp_xlsx)
         # a human types two decisions in the VALIDATION_LOG sheet
@@ -32,7 +32,7 @@ def test_decisions_are_harvested_and_reapplied():
 
         assert decisions.harvest(tmp_xlsx, tmp_dec) == 2
         # the Excel is regenerated from scratch: decisions come back from the decisions file
-        write_consolidated(run(), tmp_xlsx)
+        write_consolidated(run(exclude_deliveries=ROUND1), tmp_xlsx)
         rep2 = run_quality(load_consolidated(tmp_xlsx), decisions_path=tmp_dec)
         log = rep2.validation_log.set_index("item_id")
         assert log.loc[ids[0], "status"] == "validated"

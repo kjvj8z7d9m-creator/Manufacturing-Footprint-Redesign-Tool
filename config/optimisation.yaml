@@ -1,0 +1,28 @@
+# Optimisation settings (P4)
+# =====================================================================
+# Read by backend/optimization/run.py. Business rules are NOT here: they live in config/constraints.yaml
+# (only status: validated constraints are applied) and the cost rules in config/cost_model.yaml.
+
+solver:
+  name: highs              # HiGHS, open source (through Pyomo's appsi interface)
+  time_limit_s: 300        # the run stops after this time and keeps the best solution found
+  mip_gap: 0.005           # relative gap between the solution and the best possible bound (0.005 = 0.5 %)
+  threads: null            # null = HiGHS default
+  log: false               # print the HiGHS log
+
+scenario:
+  default_name: base       # results go to data/scenarios/<name>/
+  output_dir: data/scenarios
+
+# One-off costs counted against a validated `max_capex` constraint (C008, disabled today).
+# closures  = closure cost of every site closed
+# transfers = transfer cost per bottle moved out of its current site
+# options   = capex of the options (greenfield lines, co-packing set-up, line conversion) — not available in V1
+max_capex_counts: [closures, transfers, options]
+
+# Consistency check: the "baseline" scenario (production fixed to today's allocation) is costed with the
+# optimisation's own objective; it must match backend/model/costs.baseline_cost() within this tolerance.
+baseline_check_tolerance: 0.01
+
+# Volumes below this (bottles) are treated as zero in the outputs (solver noise).
+zero_tolerance_bottles: 1.0

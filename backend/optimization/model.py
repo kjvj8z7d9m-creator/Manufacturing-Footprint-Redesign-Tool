@@ -1,0 +1,374 @@
+"""Footprint optimisation (P4): the MILP of docs/specs/00_scoping.md, section 4 — Pyomo + HiGHS, single year.
+
+Sets
+    P products with demand, L active bottling lines, S active bottling sites, K distribution centres.
+Variables
+    x[p,l] ≥ 0   bottles of p bottled on line l (created ONLY for allowed pairs: same liquid type, not
+                 forbidden by a validated constraint of the register)
+    y[p,s,k] ≥ 0 finished-goods flow of p from site s to DC k (created only towards DCs where p has demand)
+    o[s] ∈ {0,1} site s is open
+    u[l] ∈ {0,1} line l is active
+    t[p,s] ≥ 0   volume of p transferred out of its baseline site s
+Constraints
+    demand        Σ_s y[p,s,k] = d[p,k]
+    conservation  Σ_k y[p,s,k] = Σ_{l∈L_s} x[p,l]
+    capacity      Σ_p x[p,l] ≤ cap[l] · u[l]
+    line ⇒ site   u[l] ≤ o[s(l)]
+    locks         o[s] = 1 (site_lock_open) / o[s] = 0 (site_force_close)
+    bounds        Σ_{l∈sites} x[p,l] ≥ min / ≤ max (validated min_production / max_production)
+    transfers     t[p,s] ≥ baseline[p,s] − Σ_{l∈L_s} x[p,l]
+    limits        Σ_s (1 − o[s]) ≤ max_closures ; one-off costs ≤ max_capex (only when validated)
+Objective (annual EUR)
+      Σ_s F[s]·o[s]                       site fixed costs
+    + Σ_s A·Cclose[s]·(1 − o[s])          closure cost, annualised
+    + Σ_l G[l]·u[l]                       line fixed costs
+    + Σ_{p,l} c[l]·κ[p]·x[p,l]            variable conversion (line variable cost × product complexity)
+    + Σ_{p,l} dg[p,s(l)]·x[p,l]           dry goods
+    + Σ_{p,l} b[p,s(l)]·x[p,l]            bulk transport distillery → site
+    + Σ_{p,s,k} τ[s,k]·y[p,s,k]           finished-goods transport site → DC
+    + Σ_{p,s} A·TC·t[p,s]                 transfer cost, annualised
+
+Fixed-cost absorption. A site's fixed cost F[s] and a line's fixed cost G[l] are paid once, as soon as the
+site is open / the line is active, whatever the volume. Concentrating volume on fewer sites and lines
+therefore spreads the same fixed costs over more bottles: the conversion cost per bottle
+((F + ΣG) / volume + variable) falls as utilisation rises. Paying the fixed costs through the binaries o and u,
+instead of a cost per bottle, is exactly what lets the solver see that trade-off (close a site, fill the others).
+
+Every unit cost comes from backend.model.costs.unit_costs(): no cost is recomputed here.
+Options (greenfield, co-packing, line conversion) are hooks: they are off unless validated in the register,
+and V1 refuses to run if one is switched on (their costs are not modelled yet).
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+import numpy as np
+import pandas as pd
+import pyomo.environ as pyo
+
+from backend.model.constraints import Compiled
+from backend.model.costs import UnitCosts
+from backend.model.io import Consolidated
+
+COST_COMPONENTS = ["site_fixed", "line_fixed", "variable_conversion", "dry_goods", "bulk_transport", "fg_transport",
+                   "closure_annualised", "transfer_annualised"]
+
+
+class OptionNotAvailable(RuntimeError):
+    """An option was validated in the register but is not modelled in V1."""
+
+
+@dataclass
+class Instance:
+    """Solver-ready data, built from the consolidated data, the compiled register and the unit costs."""
+    sites: pd.DataFrame          # site_id, fixed_cost_eur, closure_cost_eur, closure_annualised_eur, locked_open, forced_closed
+    lines: pd.DataFrame          # line_id, site_id, liquid_type, capacity_bottles, fixed_cost_eur
+    pairs: pd.DataFrame          # product_id, line_id, site_id, variable_conversion, dry_goods, bulk, allowed
+    demand: pd.DataFrame         # product_id, dc_id, bottles
+    fg: pd.DataFrame             # site_id, dc_id, fg_eur_per_bottle
+    baseline: pd.DataFrame       # product_id, site_id, bottles
+    transfer_cost_per_bottle: float
+    annualisation: float
+    bounds: pd.DataFrame         # applied production bounds: constraint_id, kind, product_id, site_ids, bottles
+    limits: dict
+    options: dict
+    applied_constraints: list[str]
+    exclusions: pd.DataFrame = field(default_factory=lambda: pd.DataFrame(columns=["item", "key", "reason"]))
+
+    @property
+    def allowed_pairs(self) -> pd.DataFrame:
+        return self.pairs[self.pairs.allowed]
+
+
+def _capex(data: Consolidated, capex_type: str) -> float:
+    c = data["capex_catalog"].set_index("capex_type").value_eur
+    v = c.get(capex_type)
+    return float(v) if v is not None and pd.notna(v) else np.nan
+
+
+def build_instance(data: Consolidated, comp: Compiled, uc: UnitCosts) -> Instance:
+    """Collects everything the MILP needs. Nothing is filled in: an input that is missing is dropped from the
+    model and listed in `exclusions` (the run refuses to go on with exclusions unless --allow-not-ready)."""
+    for opt, on in comp.options.items():
+        if on:
+            raise OptionNotAvailable(
+                f"Option '{opt}' is validated in config/constraints.yaml but is not modelled in V1 "
+                f"(its costs are not in backend/model/costs.py yet). Set it back to proposed/false, or extend the model.")
+    excl: list[dict] = []
+
+    def exclude(item, key, reason):
+        excl.append(dict(item=item, key=str(key), reason=reason))
+
+    sites = uc.sites[["site_id", "fixed_cost_eur", "closure_cost_eur", "closure_annualised_eur"]].copy()
+    for c in ("fixed_cost_eur", "closure_cost_eur"):
+        for sid in sites.site_id[sites[c].isna()]:
+            exclude("site cost", sid, f"{c} unknown: counted as 0 (NOT VALIDATED)")
+    sites = sites.fillna({"fixed_cost_eur": 0.0, "closure_cost_eur": 0.0, "closure_annualised_eur": 0.0})
+    sites["locked_open"] = sites.site_id.isin(comp.locked_open)
+    sites["forced_closed"] = sites.site_id.isin(comp.forced_closed)
+
+    lines = uc.lines[["line_id", "site_id", "liquid_type", "capacity_bottles", "fixed_cost_eur"]].copy()
+    bad = lines.liquid_type.isna() | lines.capacity_bottles.isna()
+    for lid in lines.line_id[bad]:
+        exclude("line", lid, "liquid type or capacity unknown: line left out")
+    lines = lines[~bad]
+    for lid in lines.line_id[lines.fixed_cost_eur.isna()]:
+        exclude("line cost", lid, "fixed_cost_eur unknown: counted as 0 (NOT VALIDATED)")
+    lines = lines.fillna({"fixed_cost_eur": 0.0}).reset_index(drop=True)
+
+    # product × line pairs with their unit costs (variable conversion, dry goods, bulk) — from unit_costs()
+    pairs = uc.conversion.rename(columns={"variable_conversion_eur_per_bottle": "variable_conversion"})
+    pairs = pairs[pairs.line_id.isin(lines.line_id)]
+    pairs = pairs.merge(uc.dry_goods.rename(columns={"dry_goods_eur_per_bottle": "dry_goods"}),
+                        on=["product_id", "site_id"], how="left")
+    pairs = pairs.merge(uc.bulk[["product_id", "site_id", "bulk_eur_per_bottle"]].rename(
+        columns={"bulk_eur_per_bottle": "bulk"}), on=["product_id", "site_id"], how="left")
+    forb = set(map(tuple, comp.forbidden[["product_id", "line_id"]].values)) if len(comp.forbidden) else set()
+    pairs["allowed"] = [(p, l) not in forb for p, l in zip(pairs.product_id, pairs.line_id)]
+    unknown = pairs[["variable_conversion", "dry_goods", "bulk"]].isna().any(axis=1)
+    for pid, g in pairs[unknown & pairs.allowed].groupby("product_id"):
+        miss = sorted({c for c in ("variable_conversion", "dry_goods", "bulk") if g[c].isna().any()})
+        exclude("product × line", pid, f"{len(g)} allowed line(s) left out: unit cost unknown ({', '.join(miss)})")
+    pairs = pairs[~unknown].reset_index(drop=True)
+
+    demand = uc.dc_demand[uc.dc_demand.bottles.notna() & (uc.dc_demand.bottles > 0) & uc.dc_demand.dc_id.notna()]
+    possible = set(pairs.product_id[pairs.allowed])
+    for pid, g in demand[~demand.product_id.isin(possible)].groupby("product_id"):
+        exclude("demand", pid, f"{g.bottles.sum() / 1e6:.2f} M btl left out: no allowed line with a known cost")
+    demand = demand[demand.product_id.isin(possible)].reset_index(drop=True)
+
+    fg = uc.fg[["site_id", "dc_id", "fg_eur_per_bottle"]]
+    for sid, g in fg[fg.fg_eur_per_bottle.isna()].groupby("site_id"):
+        exclude("finished-goods lane", sid, f"{len(g)} lane(s) to DCs left out: transport cost unknown")
+    fg = fg[fg.fg_eur_per_bottle.notna()].reset_index(drop=True)
+
+    base = data["baseline_allocation"]
+    base = base[base.site_id.isin(sites.site_id) & base.bottles.notna() & (base.bottles > 0)]
+    base = base.groupby(["product_id", "site_id"], as_index=False).bottles.sum()
+
+    tc = _capex(data, "transfer_cost_per_bottle")
+    if np.isnan(tc):
+        exclude("capex", "transfer_cost_per_bottle", "unknown: transfers counted as 0 (NOT VALIDATED)")
+        tc = 0.0
+
+    bounds = comp.production_bounds[comp.production_bounds.applied.astype(bool)] \
+        if len(comp.production_bounds) else comp.production_bounds
+    applied = [c.id for c in comp.register.constraints if c.is_applied]
+    return Instance(sites=sites.reset_index(drop=True), lines=lines, pairs=pairs, demand=demand, fg=fg, baseline=base,
+                    transfer_cost_per_bottle=tc, annualisation=uc.annualisation, bounds=bounds.reset_index(drop=True),
+                    limits=dict(comp.limits), options=dict(comp.options), applied_constraints=applied,
+                    exclusions=pd.DataFrame(excl, columns=["item", "key", "reason"]))
+
+
+# --------------------------------------------------------------------------- #
+# Model
+# --------------------------------------------------------------------------- #
+def build_model(inst: Instance, capex_counts: tuple[str, ...] = ("closures", "transfers", "options"),
+                x_index: pd.DataFrame | None = None, y_index: pd.DataFrame | None = None,
+                with_constraints: bool = True) -> pyo.ConcreteModel:
+    """Builds the MILP. `x_index` / `y_index` override the variable index (used to cost a fixed allocation,
+    e.g. the baseline); by default x covers the allowed pairs and y the useful site → DC lanes."""
+    pairs = (inst.allowed_pairs if x_index is None else x_index).reset_index(drop=True)
+    pairs = pairs.assign(unit=pairs.variable_conversion + pairs.dry_goods + pairs.bulk)
+    site_of_line = dict(zip(inst.lines.line_id, inst.lines.site_id))
+    fg_cost = {(s, k): c for s, k, c in zip(inst.fg.site_id, inst.fg.dc_id, inst.fg.fg_eur_per_bottle)}
+
+    if y_index is None:
+        ps = pairs[["product_id", "site_id"]].drop_duplicates()
+        y_index = ps.merge(inst.demand[["product_id", "dc_id"]], on="product_id")
+        y_index = y_index[[(s, k) in fg_cost for s, k in zip(y_index.site_id, y_index.dc_id)]]
+    y_keys = list(zip(y_index.product_id, y_index.site_id, y_index.dc_id))
+    x_keys = list(zip(pairs.product_id, pairs.line_id))
+
+    m = pyo.ConcreteModel(name="footprint")
+    m.S = pyo.Set(initialize=list(inst.sites.site_id), ordered=True)
+    m.L = pyo.Set(initialize=list(inst.lines.line_id), ordered=True)
+    m.X = pyo.Set(initialize=x_keys, dimen=2, ordered=True)
+    m.Y = pyo.Set(initialize=y_keys, dimen=3, ordered=True)
+    m.T = pyo.Set(initialize=list(zip(inst.baseline.product_id, inst.baseline.site_id)), dimen=2, ordered=True)
+    m.x = pyo.Var(m.X, within=pyo.NonNegativeReals)
+    m.y = pyo.Var(m.Y, within=pyo.NonNegativeReals)
+    m.o = pyo.Var(m.S, within=pyo.Binary)
+    m.u = pyo.Var(m.L, within=pyo.Binary)
+    m.t = pyo.Var(m.T, within=pyo.NonNegativeReals)
+
+    sites = inst.sites.set_index("site_id")
+    lines = inst.lines.set_index("line_id")
+    A = inst.annualisation
+    unit = dict(zip(x_keys, pairs.unit))
+    col = {c: dict(zip(x_keys, pairs[c])) for c in ("variable_conversion", "dry_goods", "bulk")}
+
+    # ---- cost components (named, so the results can explain the savings lever by lever)
+    q = pyo.quicksum
+    m.cost = pyo.Expression(COST_COMPONENTS, rule=lambda m, c: {
+        "site_fixed": lambda: q(sites.at[s, "fixed_cost_eur"] * m.o[s] for s in m.S),
+        "closure_annualised": lambda: q(sites.at[s, "closure_annualised_eur"] * (1 - m.o[s]) for s in m.S),
+        "line_fixed": lambda: q(lines.at[l, "fixed_cost_eur"] * m.u[l] for l in m.L),
+        "variable_conversion": lambda: q(col["variable_conversion"][k] * m.x[k] for k in m.X),
+        "dry_goods": lambda: q(col["dry_goods"][k] * m.x[k] for k in m.X),
+        "bulk_transport": lambda: q(col["bulk"][k] * m.x[k] for k in m.X),
+        "fg_transport": lambda: q(fg_cost[(s, k)] * m.y[p, s, k] for p, s, k in m.Y),
+        "transfer_annualised": lambda: q(A * inst.transfer_cost_per_bottle * m.t[k] for k in m.T),
+    }[c]())
+    m.obj = pyo.Objective(expr=q(m.cost[c] for c in COST_COMPONENTS), sense=pyo.minimize)
+    m.one_off = pyo.Expression(expr=q(sites.at[s, "closure_cost_eur"] * (1 - m.o[s]) for s in m.S)
+                               + q(inst.transfer_cost_per_bottle * m.t[k] for k in m.T))
+    if not with_constraints:
+        return m
+
+    # ---- index helpers
+    x_by_line: dict[str, list] = {}
+    x_by_ps: dict[tuple, list] = {}
+    for p, l in x_keys:
+        x_by_line.setdefault(l, []).append((p, l))
+        x_by_ps.setdefault((p, site_of_line[l]), []).append((p, l))
+    y_by_pk: dict[tuple, list] = {}
+    y_by_ps: dict[tuple, list] = {}
+    for p, s, k in y_keys:
+        y_by_pk.setdefault((p, k), []).append((p, s, k))
+        y_by_ps.setdefault((p, s), []).append((p, s, k))
+
+    dem = {(p, k): b for p, k, b in zip(inst.demand.product_id, inst.demand.dc_id, inst.demand.bottles)}
+    unreachable = [pk for pk in dem if pk not in y_by_pk]
+    if unreachable:
+        raise RuntimeError(f"{len(unreachable)} (product, DC) demands cannot be served by any allowed site, "
+                           f"e.g. {unreachable[:5]}")
+    m.demand = pyo.Constraint(list(dem), rule=lambda m, p, k: q(m.y[i] for i in y_by_pk[(p, k)]) == dem[(p, k)])
+    ps_keys = sorted(set(x_by_ps) | set(y_by_ps))
+    m.conservation = pyo.Constraint(ps_keys, rule=lambda m, p, s: (
+        q(m.y[i] for i in y_by_ps.get((p, s), [])) == q(m.x[i] for i in x_by_ps.get((p, s), []))))
+    m.capacity = pyo.Constraint(m.L, rule=lambda m, l: (
+        q(m.x[i] for i in x_by_line.get(l, [])) <= lines.at[l, "capacity_bottles"] * m.u[l]))
+    m.line_site = pyo.Constraint(m.L, rule=lambda m, l: m.u[l] <= m.o[lines.at[l, "site_id"]])
+    base = {(p, s): b for p, s, b in zip(inst.baseline.product_id, inst.baseline.site_id, inst.baseline.bottles)}
+    m.transfer = pyo.Constraint(m.T, rule=lambda m, p, s: (
+        m.t[p, s] >= base[(p, s)] - q(m.x[i] for i in x_by_ps.get((p, s), []))))
+
+    for s in sites.index[sites.locked_open]:
+        m.o[s].fix(1)
+    for s in sites.index[sites.forced_closed]:
+        m.o[s].fix(0)
+
+    m.bounds = pyo.ConstraintList()
+    for _, b in inst.bounds.iterrows():
+        sids = [s for s in str(b.site_ids).split(";") if s]
+        terms = [m.x[i] for s in sids for i in x_by_ps.get((b.product_id, s), [])]
+        lhs = q(terms) if terms else 0
+        if b.kind == "min":
+            if not terms and b.bottles > 0:
+                raise RuntimeError(f"{b.constraint_id}: minimum production of {b.product_id} on {sids} "
+                                   f"but no allowed line there")
+            m.bounds.add(lhs >= b.bottles)
+        elif terms:
+            m.bounds.add(lhs <= b.bottles)
+
+    if inst.limits.get("max_closures") is not None:
+        m.max_closures = pyo.Constraint(expr=q(1 - m.o[s] for s in m.S) <= float(inst.limits["max_closures"]))
+    if inst.limits.get("max_capex") is not None:
+        parts = []
+        if "closures" in capex_counts:
+            parts.append(q(sites.at[s, "closure_cost_eur"] * (1 - m.o[s]) for s in m.S))
+        if "transfers" in capex_counts:
+            parts.append(q(inst.transfer_cost_per_bottle * m.t[k] for k in m.T))
+        m.max_capex = pyo.Constraint(expr=q(parts) <= float(inst.limits["max_capex"]))
+    return m
+
+
+# --------------------------------------------------------------------------- #
+# Solve and read the solution
+# --------------------------------------------------------------------------- #
+@dataclass
+class Solution:
+    status: str                  # optimal | time_limit | infeasible | …
+    objective: float
+    bound: float
+    gap: float
+    seconds: float
+    costs: dict[str, float]
+    one_off: float
+    x: pd.DataFrame              # product_id, line_id, site_id, bottles
+    y: pd.DataFrame              # product_id, site_id, dc_id, bottles
+    o: pd.Series                 # site_id → 0/1
+    u: pd.Series                 # line_id → 0/1
+    t: pd.DataFrame              # product_id, site_id, bottles
+
+
+def solve(m: pyo.ConcreteModel, inst: Instance, solver_cfg: dict | None = None, zero: float = 1.0) -> Solution:
+    import time
+
+    from pyomo.contrib.appsi.base import TerminationCondition
+    from pyomo.contrib.appsi.solvers import Highs
+
+    cfg = solver_cfg or {}
+    opt = Highs()
+    opt.config.time_limit = float(cfg.get("time_limit_s", 300))
+    opt.config.mip_gap = float(cfg.get("mip_gap", 0.005))
+    opt.config.stream_solver = bool(cfg.get("log", False))
+    opt.config.load_solution = False
+    if cfg.get("threads"):
+        opt.highs_options = {"threads": int(cfg["threads"])}
+    t0 = time.time()
+    res = opt.solve(m)
+    secs = time.time() - t0
+    tc = res.termination_condition
+    status = {TerminationCondition.optimal: "optimal", TerminationCondition.maxTimeLimit: "time_limit",
+              TerminationCondition.infeasible: "infeasible",
+              TerminationCondition.infeasibleOrUnbounded: "infeasible"}.get(tc, str(tc))
+    if res.best_feasible_objective is None:
+        raise RuntimeError(f"No feasible solution found (solver status: {status}). "
+                           "Check the validated constraints (capacity of the allowed zones, locks, bounds).")
+    res.solution_loader.load_vars()
+    obj, bound = float(res.best_feasible_objective), float(res.best_objective_bound)
+    gap = abs(obj - bound) / max(abs(obj), 1e-9)
+    return _read(m, inst, status, obj, bound, gap, secs, zero)
+
+
+def evaluate(m: pyo.ConcreteModel, inst: Instance, zero: float = 1.0) -> Solution:
+    """Reads a model whose variables are all fixed (e.g. the baseline allocation): no solver needed."""
+    obj = float(pyo.value(m.obj))
+    return _read(m, inst, "evaluated", obj, obj, 0.0, 0.0, zero)
+
+
+def _read(m, inst, status, obj, bound, gap, secs, zero) -> Solution:
+    site_of_line = dict(zip(inst.lines.line_id, inst.lines.site_id))
+    x = pd.DataFrame([(p, l, site_of_line[l], m.x[p, l].value or 0.0) for p, l in m.X],
+                     columns=["product_id", "line_id", "site_id", "bottles"])
+    y = pd.DataFrame([(p, s, k, m.y[p, s, k].value or 0.0) for p, s, k in m.Y],
+                     columns=["product_id", "site_id", "dc_id", "bottles"])
+    t = pd.DataFrame([(p, s, m.t[p, s].value or 0.0) for p, s in m.T], columns=["product_id", "site_id", "bottles"])
+    o = pd.Series({s: int(round(m.o[s].value or 0)) for s in m.S}, name="open")
+    u = pd.Series({l: int(round(m.u[l].value or 0)) for l in m.L}, name="active")
+    costs = {c: float(pyo.value(m.cost[c])) for c in COST_COMPONENTS}
+    return Solution(status, obj, bound, gap, secs, costs, float(pyo.value(m.one_off)),
+                    x[x.bottles > zero].reset_index(drop=True), y[y.bottles > zero].reset_index(drop=True),
+                    o, u, t[t.bottles > zero].reset_index(drop=True))
+
+
+# --------------------------------------------------------------------------- #
+# Baseline scenario: today's allocation costed with the optimisation's objective
+# --------------------------------------------------------------------------- #
+def baseline_solution(inst: Instance, fg_flows: pd.DataFrame, zero: float = 1.0) -> Solution:
+    """Production fixed to the baseline allocation, split across the site's lines of the product's liquid type
+    in proportion to their capacity (same rule as backend/model/costs.py), finished-goods flows fixed to the
+    baseline flows of costs.baseline_cost(), every site open and every line active, no transfer.
+    Pairs forbidden by today's register are kept: this is the as-is, not a feasible plan."""
+    split = inst.baseline.merge(inst.pairs[["product_id", "line_id", "site_id", "variable_conversion",
+                                            "dry_goods", "bulk"]], on=["product_id", "site_id"], how="inner")
+    split = split.merge(inst.lines[["line_id", "capacity_bottles"]], on="line_id")
+    split["share"] = split.capacity_bottles / split.groupby(["product_id", "site_id"]).capacity_bottles.transform("sum")
+    split["bottles_fixed"] = split.bottles * split.share
+    flows = fg_flows[fg_flows.bottles.notna() & (fg_flows.bottles > 0)]
+    # lanes without a known cost only exist on incomplete (not validated) data: they are left out
+    flows = flows.merge(inst.fg[["site_id", "dc_id"]], on=["site_id", "dc_id"])
+    m = build_model(inst, x_index=split, y_index=flows[["product_id", "site_id", "dc_id"]], with_constraints=False)
+    for (p, l), v in zip(zip(split.product_id, split.line_id), split.bottles_fixed):
+        m.x[p, l].fix(v)
+    for (p, s, k), v in zip(zip(flows.product_id, flows.site_id, flows.dc_id), flows.bottles):
+        m.y[p, s, k].fix(v)
+    for s in m.S:
+        m.o[s].fix(1)
+    for l in m.L:
+        m.u[l].fix(1)
+    for k in m.T:
+        m.t[k].fix(0)
+    return evaluate(m, inst, zero)

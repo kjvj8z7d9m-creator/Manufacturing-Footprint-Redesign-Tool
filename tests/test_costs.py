@@ -5,8 +5,10 @@ import numpy as np
 import pandas as pd
 
 from backend.model.costs import COMPONENTS, annualisation_factor, baseline_cost, haversine_km, unit_costs
+from backend.ingestion.engine import run as ingest
+from backend.ingestion.export import write_consolidated
 from backend.model.io import load_consolidated
-from tests._truth import copy_of, truth
+from tests._truth import ROUND1, copy_of, truth
 
 
 def test_annualisation_factor():
@@ -101,7 +103,9 @@ def test_missing_inputs_are_reported_not_filled():
     assert pd.isna(site.loc[au, "dry_goods"])
 
 
-def test_runs_on_messy_consolidated_data():
-    b = baseline_cost(load_consolidated())
+def test_runs_on_messy_consolidated_data(tmp_path):
+    """Round 1 (first, incomplete client delivery): some site costs are unknown and left empty."""
+    xlsx = write_consolidated(ingest(exclude_deliveries=ROUND1), tmp_path / "round1.xlsx")
+    b = baseline_cost(load_consolidated(xlsx))
     assert len(b.by_site) > 0
-    assert (~b.by_site.complete).any()  # the messy data is incomplete: some site costs are unknown
+    assert (~b.by_site.complete).any()

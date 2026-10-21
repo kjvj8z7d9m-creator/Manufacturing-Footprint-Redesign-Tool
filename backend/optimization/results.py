@@ -1,0 +1,218 @@
+"""Scenario outputs (P4): tables built from the baseline and the optimised solutions, written to Excel + JSON.
+
+Every figure is read from the two `Solution` objects (same objective, same unit costs), so the
+baseline column and the scenario column are always comparable.
+"""
+from __future__ import annotations
+
+import json
+import shutil
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+from openpyxl.styles import Font, PatternFill
+from openpyxl.utils import get_column_letter
+
+from .model import COST_COMPONENTS, Instance, Solution
+
+HEADER_FILL = PatternFill("solid", fgColor="1F3864")
+LEVER_LABELS = {
+    "site_fixed": "Site fixed costs",
+    "line_fixed": "Line fixed costs",
+    "variable_conversion": "Variable conversion (line variable × complexity)",
+    "dry_goods": "Dry goods",
+    "bulk_transport": "Bulk transport distillery → site",
+    "fg_transport": "Finished-goods transport site → DC",
+    "closure_annualised": "Closure costs (annualised one-off)",
+    "transfer_annualised": "Transfer costs (annualised one-off)",
+}
+NOT_VALIDATED = "NOT VALIDATED DATA"
+
+
+def _div(a, b):
+    a, b = np.asarray(a, dtype=float), np.asarray(b, dtype=float)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        return np.where(b > 0, a / b, np.nan)
+
+
+def _line_view(sol: Solution, inst: Instance) -> pd.DataFrame:
+    var = inst.pairs.set_index(["product_id", "line_id"]).variable_conversion
+    x = sol.x.copy()
+    x["variable_eur"] = x.bottles * var.reindex(list(zip(x.product_id, x.line_id))).to_numpy()
+    lv = x.groupby("line_id").agg(volume=("bottles", "sum"), variable_eur=("variable_eur", "sum"))
+    ln = inst.lines.set_index("line_id").join(lv).fillna({"volume": 0.0, "variable_eur": 0.0})
+    ln["active"] = sol.u.reindex(ln.index).fillna(0).astype(int)
+    return ln
+
+
+def site_table(base: Solution, scen: Solution, inst: Instance, data) -> pd.DataFrame:
+    s_master = data["sites"].set_index("site_id")
+    out = inst.sites.set_index("site_id")[["fixed_cost_eur", "closure_cost_eur", "locked_open", "forced_closed"]].copy()
+    out = s_master[["name", "country", "zone", "lat", "lon"]].reindex(out.index).join(out)
+    for tag, sol in (("before", base), ("after", scen)):
+        ln = _line_view(sol, inst)
+        ln["fixed_paid"] = ln.fixed_cost_eur * ln.active
+        ln["cap_active"] = ln.capacity_bottles * ln.active
+        g = ln.groupby("site_id").agg(volume=("volume", "sum"), variable=("variable_eur", "sum"),
+                                     line_fixed=("fixed_paid", "sum"), capacity=("cap_active", "sum"),
+                                     lines_active=("active", "sum"))
+        out[f"open_{tag}"] = sol.o.reindex(out.index).fillna(0).astype(int)
+        out = out.join(g.add_suffix(f"_{tag}"))
+        out[f"site_fixed_{tag}"] = out.fixed_cost_eur * out[f"open_{tag}"]
+        out[f"utilisation_{tag}"] = _div(out[f"volume_{tag}"], out[f"capacity_{tag}"])
+        fixed = out[f"site_fixed_{tag}"] + out[f"line_fixed_{tag}"]
+        out[f"fixed_eur_per_bottle_{tag}"] = _div(fixed, out[f"volume_{tag}"])
+        out[f"conversion_eur_per_bottle_{tag}"] = _div(fixed + out[f"variable_{tag}"], out[f"volume_{tag}"])
+    out["status"] = np.where(out.open_after == 1, "open", "CLOSED")
+    out["closure_one_off_eur"] = np.where(out.open_after == 0, out.closure_cost_eur, 0.0)
+    cols = ["name", "country", "zone", "lat", "lon", "status", "locked_open", "volume_before", "volume_after",
+            "capacity_before", "capacity_after", "utilisation_before", "utilisation_after", "lines_active_before",
+            "lines_active_after", "site_fixed_before", "site_fixed_after", "line_fixed_before", "line_fixed_after",
+            "variable_before", "variable_after", "fixed_eur_per_bottle_before", "fixed_eur_per_bottle_after",
+            "conversion_eur_per_bottle_before", "conversion_eur_per_bottle_after", "closure_one_off_eur"]
+    return out[cols].rename(columns={"variable_before": "variable_conversion_before",
+                                     "variable_after": "variable_conversion_after"}).reset_index()
+
+
+def line_table(base: Solution, scen: Solution, inst: Instance) -> pd.DataFrame:
+    b, a = _line_view(base, inst), _line_view(scen, inst)
+    out = inst.lines.set_index("line_id")[["site_id", "liquid_type", "capacity_bottles", "fixed_cost_eur"]].copy()
+    out["active_before"], out["active_after"] = b.active, a.active
+    out["volume_before"], out["volume_after"] = b.volume, a.volume
+    out["utilisation_before"] = _div(out.volume_before, out.capacity_bottles)
+    out["utilisation_after"] = _div(out.volume_after, out.capacity_bottles)
+    return out.reset_index()
+
+
+def allocation_table(base: Solution, scen: Solution, inst: Instance, data) -> pd.DataFrame:
+    before = base.x.groupby(["product_id", "site_id"]).bottles.sum().rename("bottles_before")
+    after = scen.x.groupby(["product_id", "site_id"]).bottles.sum().rename("bottles_after")
+    tr = scen.t.set_index(["product_id", "site_id"]).bottles.rename("transferred_out")
+    out = pd.concat([before, after, tr], axis=1).fillna(0.0).reset_index()
+    out["change"] = out.bottles_after - out.bottles_before
+    p = data["products"].set_index("product_id")[["brand", "quality", "category", "liquid_type", "origin_tag"]]
+    out = out.join(p, on="product_id")
+    return out[["product_id", "brand", "quality", "category", "liquid_type", "origin_tag", "site_id",
+                "bottles_before", "bottles_after", "change", "transferred_out"]].sort_values(["product_id", "site_id"])
+
+
+def flow_table(sol: Solution, inst: Instance, data) -> pd.DataFrame:
+    fg = inst.fg.set_index(["site_id", "dc_id"]).fg_eur_per_bottle
+    f = sol.y.groupby(["site_id", "dc_id"]).agg(bottles=("bottles", "sum"), products=("product_id", "nunique"))
+    f = f.reset_index()
+    f["fg_eur_per_bottle"] = fg.reindex(list(zip(f.site_id, f.dc_id))).to_numpy()
+    f["fg_eur"] = f.bottles * f.fg_eur_per_bottle
+    loc = data["sites"].set_index("site_id")[["name", "lat", "lon"]]
+    f = f.join(loc.add_prefix("site_"), on="site_id").join(loc.add_prefix("dc_"), on="dc_id")
+    return f[["site_id", "site_name", "site_lat", "site_lon", "dc_id", "dc_name", "dc_lat", "dc_lon", "bottles",
+              "products", "fg_eur_per_bottle", "fg_eur"]]
+
+
+def savings_table(base: Solution, scen: Solution) -> pd.DataFrame:
+    rows = [dict(lever=c, label=LEVER_LABELS[c], baseline_eur=base.costs[c], scenario_eur=scen.costs[c])
+            for c in COST_COMPONENTS]
+    rows.append(dict(lever="TOTAL", label="Total annual cost", baseline_eur=base.objective, scenario_eur=scen.objective))
+    df = pd.DataFrame(rows)
+    df["savings_eur"] = df.baseline_eur - df.scenario_eur
+    df["savings_pct_of_baseline_total"] = df.savings_eur / base.objective
+    return df
+
+
+def summary_table(ctx: dict) -> pd.DataFrame:
+    base, scen, inst = ctx["baseline"], ctx["solution"], ctx["instance"]
+    closures = float((inst.sites.set_index("site_id").closure_cost_eur * (1 - scen.o)).sum())
+    transfers = float(inst.transfer_cost_per_bottle * scen.t.bottles.sum())
+    one_off = closures + transfers
+    recurring_base = base.objective - base.costs["closure_annualised"] - base.costs["transfer_annualised"]
+    recurring_scen = scen.objective - scen.costs["closure_annualised"] - scen.costs["transfer_annualised"]
+    recurring_savings = recurring_base - recurring_scen
+    closed = sorted(scen.o.index[scen.o == 0])
+    check = ctx["baseline_check"]
+    rows = [
+        ("Scenario", ctx["scenario"], ""),
+        ("Run at", ctx["run_at"], ""),
+        ("Data readiness", ctx["stamp"], "READINESS sheet of data/model/model_review.xlsx"),
+        ("Constraints applied (validated)", ", ".join(inst.applied_constraints), "snapshot: CONSTRAINTS sheet"),
+        ("Options", ", ".join(f"{k}={v}" for k, v in inst.options.items()), ""),
+        ("", "", ""),
+        ("Baseline annual cost (EUR)", base.objective, "today's allocation, costed with the optimisation's objective"),
+        ("Optimised annual cost (EUR)", scen.objective, "including annualised one-off costs"),
+        ("Annual savings (EUR)", base.objective - scen.objective, "net of annualised one-off costs"),
+        ("Annual savings (%)", (base.objective - scen.objective) / base.objective, ""),
+        ("Recurring savings before one-offs (EUR/year)", recurring_savings, "operating costs only"),
+        ("One-off: closures (EUR)", closures, ""),
+        ("One-off: transfers (EUR)", transfers, f"{inst.transfer_cost_per_bottle:g} EUR per bottle moved"),
+        ("One-off: capex for options (EUR)", 0.0, "no option enabled in V1"),
+        ("One-off total (EUR)", one_off, ""),
+        ("Simple payback (years)", one_off / recurring_savings if recurring_savings > 0 else None,
+         "one-off total / recurring savings"),
+        ("", "", ""),
+        ("Bottling sites open (before → after)", f"{int(base.o.sum())} → {int(scen.o.sum())}", ""),
+        ("Sites closed", ", ".join(closed) or "-", ""),
+        ("Lines active (before → after)", f"{int(base.u.sum())} → {int(scen.u.sum())}", ""),
+        ("Volume transferred (bottles)", float(scen.t.bottles.sum()),
+         f"{scen.t.bottles.sum() / max(base.x.bottles.sum(), 1):.1%} of baseline production"),
+        ("Volume bottled — baseline (bottles)", float(base.x.bottles.sum()), "client's current production"),
+        ("Volume bottled — scenario (bottles)", float(scen.x.bottles.sum()), "= demand served"),
+        ("", "", ""),
+        ("Solver status", scen.status, ""),
+        ("MIP gap", scen.gap, f"target ≤ {ctx['solver_cfg'].get('mip_gap')}"),
+        ("Best bound (EUR)", scen.bound, "no solution can cost less than this"),
+        ("Solve time (s)", round(scen.seconds, 1), f"time limit {ctx['solver_cfg'].get('time_limit_s')} s"),
+        ("Total run time (s)", round(ctx["run_seconds"], 1), ""),
+        ("Baseline check", check["result"],
+         f"model baseline {check['model']:,.0f} vs costs.baseline_cost() {check['reference']:,.0f} EUR "
+         f"({check['rel_diff']:+.3%}, tolerance {check['tolerance']:.0%})"
+         if check["reference"] == check["reference"] else "baseline_cost() incomplete: not checkable"),
+        ("Items left out of the model", len(inst.exclusions), "see EXCLUSIONS" if len(inst.exclusions) else ""),
+    ]
+    return pd.DataFrame(rows, columns=["item", "value", "note"])
+
+
+def _write(xw, name: str, df: pd.DataFrame, widths: dict | None = None):
+    df.to_excel(xw, sheet_name=name, index=False)
+    ws = xw.sheets[name]
+    for c in ws[1]:
+        c.font = Font(bold=True, color="FFFFFF")
+        c.fill = HEADER_FILL
+    for j, col in enumerate(df.columns, start=1):
+        w = (widths or {}).get(col)
+        if w is None:
+            sample = df[col].astype(str).head(100)
+            w = min(60, max(len(str(col)), *(sample.str.len().tolist() or [0])) + 2)
+        ws.column_dimensions[get_column_letter(j)].width = w
+    ws.freeze_panes = "B2"
+    ws.auto_filter.ref = ws.dimensions
+
+
+def write_results(ctx: dict, out_dir: Path) -> dict:
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    base, scen, inst, data = ctx["baseline"], ctx["solution"], ctx["instance"], ctx["data"]
+    tables = {
+        "SUMMARY": summary_table(ctx),
+        "SAVINGS_BY_LEVER": savings_table(base, scen),
+        "SITES": site_table(base, scen, inst, data),
+        "LINES": line_table(base, scen, inst),
+        "ALLOCATION": allocation_table(base, scen, inst, data),
+        "FLOWS": flow_table(scen, inst, data),
+        "CONSTRAINTS": ctx["constraints"],
+    }
+    if len(inst.exclusions):
+        tables["EXCLUSIONS"] = inst.exclusions
+    xlsx = out_dir / "results.xlsx"
+    with pd.ExcelWriter(xlsx, engine="openpyxl") as xw:
+        for name, df in tables.items():
+            _write(xw, name, df, widths={"item": 46, "value": 60, "note": 80} if name == "SUMMARY" else None)
+        if ctx["stamp"] == NOT_VALIDATED:
+            ws = xw.sheets["SUMMARY"]
+            ws.insert_rows(1)
+            ws["A1"] = f"{NOT_VALIDATED} — results for demonstration only (run with --allow-not-ready)"
+            ws["A1"].font = Font(bold=True, color="C00000", size=14)
+    if ctx.get("register_path"):
+        shutil.copyfile(ctx["register_path"], out_dir / "constraints_snapshot.yaml")
+    js = {name.lower(): df.replace({np.nan: None}).to_dict("records") for name, df in tables.items()}
+    js["scenario"], js["stamp"] = ctx["scenario"], ctx["stamp"]
+    (out_dir / "results.json").write_text(json.dumps(js, ensure_ascii=False, indent=1, default=str), encoding="utf-8")
+    return dict(xlsx=xlsx, json=out_dir / "results.json", tables=tables)

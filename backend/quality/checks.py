@@ -116,6 +116,23 @@ def bottling_without_fixed_cost(d: Consolidated, cfg: dict) -> list[Finding]:
                     action="Get the site P&L") for _, r in bad.iterrows()]
 
 
+@check("C04", "completeness", "Bottling costs missing (closure, line fixed)")
+def missing_optimisation_costs(d: Consolidated, cfg: dict) -> list[Finding]:
+    """Costs the optimisation uses that the schema does not mark as required for every site type:
+    closure cost of a bottling site, fixed cost of a line. Severity from `missing_field_severity`."""
+    sev_map = cfg.get("missing_field_severity", {})
+    s, ln = d["sites"], d["lines"]
+    out = [Finding("C04", "completeness", sev_map.get("sites.closure_cost_eur", "blocking"), "sites", r.site_id,
+                   "closure_cost_eur missing: closing the site would look free of one-off costs",
+                   field="closure_cost_eur", action="Ask the client for the closure cost estimate")
+           for _, r in s[(s.site_type == "bottling") & s.closure_cost_eur.isna()].iterrows()]
+    out += [Finding("C04", "completeness", sev_map.get("lines.fixed_cost_eur", "blocking"), "lines", r.line_id,
+                    "fixed_cost_eur missing: stopping the line would show no saving", field="fixed_cost_eur",
+                    action="Ask the client for the line fixed cost")
+            for _, r in ln[ln.fixed_cost_eur.isna()].iterrows()]
+    return out
+
+
 # =========================================================================== #
 # Master data
 # =========================================================================== #

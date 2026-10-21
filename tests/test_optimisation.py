@@ -1,0 +1,191 @@
+"""P4 tests: the MILP on a hand-made instance with a known optimum, then on the round-2 data."""
+from __future__ import annotations
+
+import pandas as pd
+import pytest
+
+from backend.model.constraints import compile_constraints
+from backend.model.costs import unit_costs
+from backend.optimization.model import Instance, OptionNotAvailable, build_instance, build_model, solve
+from backend.optimization.run import NotReady, load_config
+from backend.optimization.run import run as optimise
+
+EXACT = {"time_limit_s": 60, "mip_gap": 1e-9}
+
+
+# --------------------------------------------------------------------------- #
+# Tiny instance: 2 sites, 3 lines, 3 products, 2 DCs
+# --------------------------------------------------------------------------- #
+def tiny(**over) -> Instance:
+    """Site A has the only aged line, so it must stay open. Closing B and moving P1 to A costs
+    100 (A fixed) + 10 (B closure, annualised) + 20 (lines A1, A2) + 80 (variable: 30 + 30 + 20)
+    + 55 (FG: 15 + 30 + 10) + 6 (transfer 30 btl × 1 EUR × 0.2) = 271.
+    Keeping B open costs 410 (an extra 100 site fixed + 10 line fixed + dearer B1 line)."""
+    sites = pd.DataFrame(dict(site_id=["A", "B"], fixed_cost_eur=[100.0, 100.0], closure_cost_eur=[50.0, 50.0],
+                              closure_annualised_eur=[10.0, 10.0], locked_open=[False, False],
+                              forced_closed=[False, False]))
+    lines = pd.DataFrame(dict(line_id=["A1", "A2", "B1"], site_id=["A", "A", "B"], liquid_type=["clear", "aged", "clear"],
+                              capacity_bottles=[100.0, 100.0, 100.0], fixed_cost_eur=[10.0, 10.0, 10.0]))
+    pairs = pd.DataFrame(dict(product_id=["P1", "P1", "P2", "P2", "P3"], line_id=["A1", "B1", "A1", "B1", "A2"],
+                              site_id=["A", "B", "A", "B", "A"], variable_conversion=[1.0, 2.0, 1.0, 2.0, 1.0],
+                              dry_goods=[0.0] * 5, bulk=[0.0] * 5, allowed=[True] * 5))
+    demand = pd.DataFrame(dict(product_id=["P1", "P2", "P3"], dc_id=["K1", "K2", "K1"], bottles=[30.0, 30.0, 20.0]))
+    fg = pd.DataFrame(dict(site_id=["A", "A", "B", "B"], dc_id=["K1", "K2", "K1", "K2"],
+                           fg_eur_per_bottle=[0.5, 1.0, 1.0, 0.5]))
+    baseline = pd.DataFrame(dict(product_id=["P1", "P2", "P3"], site_id=["B", "A", "A"], bottles=[30.0, 30.0, 20.0]))
+    kw = dict(sites=sites, lines=lines, pairs=pairs, demand=demand, fg=fg, baseline=baseline,
+              transfer_cost_per_bottle=1.0, annualisation=0.2,
+              bounds=pd.DataFrame(columns=["constraint_id", "kind", "product_id", "site_ids", "bottles"]),
+              limits={"max_capex": None, "max_closures": None},
+              options={"greenfield": False, "copacking": False, "line_conversion": False}, applied_constraints=[])
+    kw.update(over)
+    return Instance(**kw)
+
+
+def test_tiny_instance_known_optimum():
+    inst = tiny()
+    sol = solve(build_model(inst), inst, EXACT)
+    assert sol.status == "optimal"
+    assert sol.objective == pytest.approx(271.0, abs=1e-6)
+    assert sol.o.to_dict() == {"A": 1, "B": 0}
+    assert sol.u.to_dict() == {"A1": 1, "A2": 1, "B1": 0}
+    assert sol.t.set_index(["product_id", "site_id"]).bottles.to_dict() == pytest.approx({("P1", "B"): 30.0})
+    assert sol.costs["site_fixed"] == pytest.approx(100) and sol.costs["closure_annualised"] == pytest.approx(10)
+    assert sol.costs["fg_transport"] == pytest.approx(55) and sol.costs["transfer_annualised"] == pytest.approx(6)
+
+
+def test_tiny_instance_lock_keeps_site_open():
+    inst = tiny()
+    inst.sites.loc[inst.sites.site_id == "B", "locked_open"] = True
+    sol = solve(build_model(inst), inst, EXACT)
+    assert sol.o["B"] == 1
+    # B is open anyway: P1 still moves to the cheaper line A1, B1 is stopped (saves its fixed cost)
+    assert sol.objective == pytest.approx(100 + 100 + 20 + 80 + 55 + 6)
+
+
+def test_tiny_instance_min_production_and_max_closures():
+    bounds = pd.DataFrame([dict(constraint_id="X", kind="min", product_id="P1", site_ids="B", bottles=30.0)])
+    sol = solve(build_model(tiny(bounds=bounds)), tiny(bounds=bounds), EXACT)
+    assert sol.o["B"] == 1 and sol.x.set_index("line_id").bottles.get("B1", 0) == pytest.approx(30)
+    inst = tiny(limits={"max_capex": None, "max_closures": 0})
+    assert solve(build_model(inst), inst, EXACT).o.sum() == 2
+
+
+def test_tiny_instance_capacity_forces_second_site():
+    inst = tiny()
+    inst.lines.loc[inst.lines.line_id == "A1", "capacity_bottles"] = 40.0   # A1 cannot take P1 + P2 (60)
+    sol = solve(build_model(inst), inst, EXACT)
+    assert sol.o["B"] == 1
+    vol = sol.x.groupby("line_id").bottles.sum()
+    assert vol["A1"] <= 40 + 1e-6
+
+
+def test_validated_option_is_refused():
+    from tests._truth import truth
+    d = truth()
+    comp = compile_constraints(d)
+    comp.options["line_conversion"] = True
+    with pytest.raises(OptionNotAvailable):
+        build_instance(d, comp, unit_costs(d))
+
+
+# --------------------------------------------------------------------------- #
+# Round-2 data (READINESS = YES)
+# --------------------------------------------------------------------------- #
+@pytest.fixture(scope="module")
+def result(round2):
+    cfg = load_config()
+    cfg["solver"] = {**cfg.get("solver", {}), "mip_gap": 0.01, "log": False}
+    return optimise("test", xlsx=round2["xlsx"], cfg=cfg, out_root=round2["dir"] / "scenarios",
+                    model_dir=round2["dir"] / "model")
+
+
+def test_run_ready_and_solved(result):
+    assert result["stamp"].startswith("VALIDATED")
+    assert result["solution"].status in ("optimal", "time_limit")
+    assert result["solution"].gap <= 0.01 + 1e-9
+    assert result["run_seconds"] < 300
+
+
+def test_no_forbidden_pair_used(result, round2):
+    comp = compile_constraints(round2["data"])
+    used = result["solution"].x.merge(comp.forbidden, on=["product_id", "line_id"])
+    assert used.empty, used.head()
+
+
+def test_french_sites_open(result, round2):
+    s = round2["data"]["sites"]
+    fr = s[(s.country == "FR") & (s.site_type == "bottling")].site_id
+    assert len(fr) and (result["solution"].o[fr] == 1).all()
+
+
+@pytest.mark.parametrize("tag,where", [("single_malt_scotch", ("zone", "Scotland")), ("cognac", ("zone", "Cognac")),
+                                       ("agave_100", ("country", "MX"))])
+def test_origin_products_bottled_in_their_zone(result, round2, tag, where):
+    d = round2["data"]
+    p = d["products"]
+    pids = set(p.product_id[p.origin_tag.fillna("").str.contains(tag)])
+    s = d["sites"].set_index("site_id")
+    x = result["solution"].x
+    sites_used = set(x.site_id[x.product_id.isin(pids)])
+    assert pids and sites_used
+    assert all(s.at[sid, where[0]] == where[1] for sid in sites_used), sites_used
+
+
+def test_gold_and_crystal_never_share_a_line(result, round2):
+    lt = round2["data"]["products"].set_index("product_id").liquid_type
+    x = result["solution"].x.assign(product_lt=lambda d: d.product_id.map(lt))
+    per_line = x.groupby("line_id").product_lt.nunique()
+    assert (per_line == 1).all()
+    line_lt = result["instance"].lines.set_index("line_id").liquid_type
+    assert (x["product_lt"] == x.line_id.map(line_lt)).all()
+
+
+def test_capacities_respected(result):
+    vol = result["solution"].x.groupby("line_id").bottles.sum()
+    cap = result["instance"].lines.set_index("line_id").capacity_bottles
+    assert (vol <= cap.reindex(vol.index) * (1 + 1e-6)).all()
+    active = result["solution"].u
+    assert set(vol.index) <= set(active.index[active == 1])
+
+
+def test_demand_met(result):
+    served = result["solution"].y.groupby(["product_id", "dc_id"]).bottles.sum()
+    dem = result["instance"].demand.set_index(["product_id", "dc_id"]).bottles
+    gap = (served.reindex(dem.index).fillna(0) - dem).abs()
+    assert (gap <= 1e-3 * dem + 2).all()          # solver tolerance; volumes < 1 bottle are dropped
+
+
+def test_baseline_scenario_matches_baseline_cost(result):
+    c = result["baseline_check"]
+    assert c["result"] == "PASS"
+    assert abs(c["rel_diff"]) < 0.01
+
+
+def test_optimised_cost_not_above_baseline(result):
+    assert result["solution"].objective <= result["baseline"].objective
+
+
+def test_outputs_written(result):
+    sheets = set(pd.ExcelFile(result["xlsx"]).sheet_names)
+    assert {"SUMMARY", "SAVINGS_BY_LEVER", "SITES", "LINES", "ALLOCATION", "FLOWS", "CONSTRAINTS"} <= sheets
+    assert result["json"].exists() and (result["out_dir"] / "constraints_snapshot.yaml").exists()
+    flows = result["tables"]["FLOWS"]
+    assert flows[["site_lat", "site_lon", "dc_lat", "dc_lon"]].notna().all().all()
+    lever = result["tables"]["SAVINGS_BY_LEVER"].set_index("lever")
+    parts = lever.drop("TOTAL")
+    assert parts.savings_eur.sum() == pytest.approx(lever.at["TOTAL", "savings_eur"], rel=1e-9)
+
+
+def test_gate_refuses_when_not_ready(tmp_path):
+    from backend.ingestion.engine import run as ingest
+    from backend.ingestion.export import write_consolidated
+    from backend.model.io import load_consolidated
+    from backend.quality.report import run_quality, write_report
+    from tests._truth import ROUND1
+
+    xlsx = write_consolidated(ingest(exclude_deliveries=ROUND1), tmp_path / "round1.xlsx")
+    write_report(run_quality(load_consolidated(xlsx), decisions_path=None), xlsx, xlsx.with_name("qa_report.json"))
+    with pytest.raises(NotReady, match="READINESS = NO"):
+        optimise("refused", xlsx=xlsx, out_root=tmp_path / "scenarios", model_dir=tmp_path / "model")
+    assert not (tmp_path / "scenarios" / "refused").exists()

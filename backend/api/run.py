@@ -40,7 +40,8 @@ def main(argv=None):
     print(f"Dashboard: {url}   (API docs: {url}/docs)   — keep this terminal open, Ctrl+C to stop")
     if not args.no_browser:
         threading.Timer(1.5, lambda: webbrowser.open(url)).start()
-    uvicorn.run(create_app(), host=args.host, port=args.port, log_level="warning")
+    # stop quickly on Ctrl+C even if the browser keeps a connection open (polling of a running job)
+    uvicorn.run(create_app(), host=args.host, port=args.port, log_level="warning", timeout_graceful_shutdown=2)
 
 
 if __name__ == "__main__":

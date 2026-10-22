@@ -295,3 +295,22 @@ def test_model_card_and_fingerprints_in_results(result):
     s = result["tables"]["SUMMARY"].set_index("item").value
     assert len(s["Model fingerprint"]) == 64 and len(s["Data fingerprint"]) == 64
     assert (result["out_dir"] / "model.lp.gz").exists()
+
+
+def test_reproducible_flag_counts_every_solve():
+    """One solve stopped by the clock (best or alternative) makes the whole scenario not reproducible."""
+    from backend.optimization.results import _reproducible_row
+    inst = tiny()
+    sol = solve(build_model(inst), inst, EXACT)
+    ok = pd.DataFrame(dict(solver_status=["optimal", "node_limit"]))
+    bad = pd.DataFrame(dict(solver_status=["optimal", "time_limit", "optimal"]))
+    assert _reproducible_row({"alternatives": ok}, sol)[1] == "yes"
+    row = _reproducible_row({"alternatives": bad}, sol)
+    assert row[1] == "NOT GUARANTEED" and "1 of 3" in row[2]
+
+
+def test_node_limit_is_passed_to_the_solver():
+    inst = tiny()
+    sol = solve(build_model(inst), inst, {**EXACT, "max_nodes": 1})
+    assert sol.status in ("optimal", "node_limit")     # the tiny model is solved at the root node
+    assert sol.objective == pytest.approx(271.0)

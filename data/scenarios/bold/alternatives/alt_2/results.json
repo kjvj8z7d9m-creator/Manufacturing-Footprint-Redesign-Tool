@@ -12,7 +12,7 @@
   },
   {
    "item": "Run at",
-   "value": "2026-10-21 22:40",
+   "value": "2026-10-22 08:28",
    "note": ""
   },
   {
@@ -142,12 +142,12 @@
   },
   {
    "item": "Solve time (s)",
-   "value": 116.0,
-   "note": "time limit 300 s"
+   "value": 133.0,
+   "note": "time limit 1800 s"
   },
   {
    "item": "Total run time (s)",
-   "value": 394.5,
+   "value": 430.1,
    "note": ""
   },
   {
@@ -168,7 +168,7 @@
   {
    "item": "Reproducible",
    "value": "yes",
-   "note": "stopped on the MIP gap: same data + model + settings ⇒ same result"
+   "note": "every solve stopped on the MIP gap or the node limit (not on the clock): same data + model + settings + solver version ⇒ same result"
   },
   {
    "item": "Data fingerprint",
@@ -33059,6 +33059,7 @@
    "kept_open_vs_best": "-",
    "solver_status": "optimal",
    "mip_gap": 0.0007291937448770929,
+   "reproducible": true,
    "folder": "."
   },
   {
@@ -33073,6 +33074,7 @@
    "kept_open_vs_best": "BTL_030",
    "solver_status": "optimal",
    "mip_gap": 0.0013154736386662464,
+   "reproducible": true,
    "folder": "alternatives/alt_1"
   },
   {
@@ -33087,6 +33089,7 @@
    "kept_open_vs_best": "-",
    "solver_status": "optimal",
    "mip_gap": 0.0018467589083092843,
+   "reproducible": true,
    "folder": "alternatives/alt_2"
   }
  ],
@@ -33095,5 +33098,5 @@
  "scenario_label": "Bold — free footprint",
  "scenario_description": "No limit on closures: the cheapest footprint under the validated rules.",
  "variant": "alt_2",
- "run_at": "2026-10-21 22:40"
+ "run_at": "2026-10-22 08:28"
 }

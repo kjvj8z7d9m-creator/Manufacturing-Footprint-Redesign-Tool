@@ -3,7 +3,7 @@ import { fmt } from "../api";
 import { useApi } from "../hooks";
 import FootprintMap, { ROLE_LABEL, siteRole, siteTransfers } from "../components/FootprintMap";
 import SavingsBridge from "../components/SavingsBridge";
-import { Badge, ErrorBox, Insight, Kpi, PageHead, Panel, Table } from "../components/ui";
+import { Badge, ErrorBox, Insight, Kpi, PageHead, Panel, Status, Table } from "../components/ui";
 
 const val = (summary: any[], item: string) => summary.find((r) => r.item === item)?.value;
 const ROLE_KIND = { closure: "critical", receiving: "good", losing: "warning", none: "neutral" } as const;
@@ -47,6 +47,9 @@ export default function Results() {
         ))}
       </div>
 
+      {r && val(s, "Reproducible") && val(s, "Reproducible") !== "yes" && (
+        <div className="error">⚠ This result is <b>not guaranteed to be reproducible</b>: {s.find((x: any) => x.item === "Reproducible")?.note}</div>
+      )}
       {r && (
         <Insight>
           <b>{meta?.label?.split(" — ")[0]}</b>{closed.length
@@ -69,7 +72,9 @@ export default function Results() {
           {r?.stamp?.startsWith("NOT") && <span className="stamp-bad">✕ {r.stamp} — demo only</span>}
           <span className="spacer" />
           <span className="small muted">Run {r?.run_at} · solver {val(s, "Solver status")} · gap {fmt.pct(val(s, "MIP gap"), 2)}
-            {" "}· baseline check {val(s, "Baseline check")} · reproducible {val(s, "Reproducible") ?? "–"}</span>
+            {" "}· baseline check {val(s, "Baseline check")}</span>
+          {val(s, "Reproducible") === "yes" ? <Status value="yes" label="Reproducible" />
+            : <Status value="no" label="Reproducibility not guaranteed" />}
         </div>
       )}
 
@@ -113,6 +118,8 @@ export default function Results() {
                 { key: "delta_vs_best_eur", label: "vs best", align: "right",
                   render: (a) => a.rank === 0 ? "–" : `+${fmt.meur(a.delta_vs_best_eur, 1)} (${fmt.pct(a.delta_vs_best_pct, 2)})` },
                 { key: "sites_closed", label: "Closures", align: "right" },
+                { key: "solver_status", label: "Stopped on", render: (a) => a.solver_status === "time_limit"
+                  ? <Status value="no" label="time limit ⚠" /> : a.solver_status === "node_limit" ? "node limit" : "MIP gap" },
                 { key: "also_closed_vs_best", label: "Also closes", render: (a) => a.also_closed_vs_best?.split(", ").map((x: string) => siteName.get(x) ?? x).join(", ") },
                 { key: "kept_open_vs_best", label: "Keeps open", render: (a) => a.kept_open_vs_best?.split(", ").map((x: string) => siteName.get(x) ?? x).join(", ") },
               ]} />

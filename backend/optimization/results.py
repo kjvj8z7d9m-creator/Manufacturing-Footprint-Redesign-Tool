@@ -119,6 +119,20 @@ def savings_table(base: Solution, scen: Solution) -> pd.DataFrame:
     return df
 
 
+def _reproducible_row(ctx: dict, scen: Solution) -> tuple:
+    """Every solve of the scenario counts (best + alternatives): one solve stopped by the clock is enough to make
+    the set of results — and the choice of the best — depend on the machine's speed."""
+    alt = ctx.get("alternatives")
+    statuses = list(alt.solver_status) if alt is not None and len(alt) else [scen.status]
+    clocked = [s for s in statuses if s == "time_limit"]
+    if not clocked:
+        return ("Reproducible", "yes", "every solve stopped on the MIP gap or the node limit (not on the clock): "
+                                       "same data + model + settings + solver version ⇒ same result")
+    return ("Reproducible", "NOT GUARANTEED",
+            f"{len(clocked)} of {len(statuses)} solve(s) stopped by the time limit: the result depends on the "
+            "machine's speed — raise solver.time_limit_s or lower solver.max_nodes in config/optimisation.yaml")
+
+
 def summary_table(ctx: dict) -> pd.DataFrame:
     base, scen, inst = ctx["baseline"], ctx["solution"], ctx["instance"]
     closures = float((inst.sites.set_index("site_id").closure_cost_eur * (1 - scen.o)).sum())
@@ -170,9 +184,7 @@ def summary_table(ctx: dict) -> pd.DataFrame:
         ("Items left out of the model", len(inst.exclusions), "see EXCLUSIONS" if len(inst.exclusions) else ""),
         ("Near-optimal alternatives", max(len(ctx.get("alternatives", [])) - 1, 0),
          f"other footprints within {ctx.get('alternatives_within', 0.01):.0%} of the best — see ALTERNATIVES"),
-        ("Reproducible", "yes" if scen.status in ("optimal", "evaluated") else "NOT GUARANTEED",
-         "stopped on the MIP gap: same data + model + settings ⇒ same result" if scen.status in ("optimal", "evaluated")
-         else "stopped by the time limit: the result depends on the machine's speed — raise time_limit_s"),
+        _reproducible_row(ctx, scen),
         ("Data fingerprint", ctx.get("fingerprints", {}).get("data", ""), "SHA-256 of the consolidated tables"),
         ("Model fingerprint", ctx.get("fingerprints", {}).get("model", ""), "SHA-256 of model.lp (equations sent to the solver)"),
         ("Register fingerprint", ctx.get("fingerprints", {}).get("register", ""), "SHA-256 of constraints_snapshot.yaml"),

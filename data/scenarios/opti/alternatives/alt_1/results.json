@@ -12,7 +12,7 @@
   },
   {
    "item": "Run at",
-   "value": "2026-10-21 22:33",
+   "value": "2026-10-22 08:21",
    "note": ""
   },
   {
@@ -142,12 +142,12 @@
   },
   {
    "item": "Solve time (s)",
-   "value": 37.3,
-   "note": "time limit 300 s"
+   "value": 42.7,
+   "note": "time limit 1800 s"
   },
   {
    "item": "Total run time (s)",
-   "value": 124.0,
+   "value": 141.3,
    "note": ""
   },
   {
@@ -168,7 +168,7 @@
   {
    "item": "Reproducible",
    "value": "yes",
-   "note": "stopped on the MIP gap: same data + model + settings ⇒ same result"
+   "note": "every solve stopped on the MIP gap or the node limit (not on the clock): same data + model + settings + solver version ⇒ same result"
   },
   {
    "item": "Data fingerprint",
@@ -34451,6 +34451,7 @@
    "kept_open_vs_best": "-",
    "solver_status": "optimal",
    "mip_gap": 0.0022196491313684224,
+   "reproducible": true,
    "folder": "."
   },
   {
@@ -34465,6 +34466,7 @@
    "kept_open_vs_best": "BTL_025",
    "solver_status": "optimal",
    "mip_gap": 0.0023862760889029003,
+   "reproducible": true,
    "folder": "alternatives/alt_1"
   },
   {
@@ -34479,6 +34481,7 @@
    "kept_open_vs_best": "BTL_012",
    "solver_status": "optimal",
    "mip_gap": 0.0034148969283153115,
+   "reproducible": true,
    "folder": "alternatives/alt_2"
   }
  ],
@@ -34487,5 +34490,5 @@
  "scenario_label": "Opti — targeted closures",
  "scenario_description": "At most 8 site closures (value proposed by Claude — to confirm).",
  "variant": "alt_1",
- "run_at": "2026-10-21 22:33"
+ "run_at": "2026-10-22 08:21"
 }

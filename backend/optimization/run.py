@@ -36,7 +36,7 @@ from backend.model.run import run as model_review
 
 from backend.model.schemas import TABLES
 
-from .model import (Solution, baseline_solution, build_instance, build_model, exclude_footprint, model_card, solve,
+from .model import (Solution, is_reproducible, baseline_solution, build_instance, build_model, exclude_footprint, model_card, solve,
                     write_lp)
 from .results import NOT_VALIDATED, write_results
 
@@ -125,7 +125,7 @@ def _alternatives_table(best: Solution, alts: list[Solution]) -> pd.DataFrame:
                          sites_closed=len(closed), closed_sites=", ".join(sorted(closed)),
                          also_closed_vs_best=", ".join(sorted(closed - best_closed)) or "-",
                          kept_open_vs_best=", ".join(sorted(best_closed - closed)) or "-",
-                         solver_status=sol.status, mip_gap=sol.gap,
+                         solver_status=sol.status, mip_gap=sol.gap, reproducible=is_reproducible(sol),
                          folder="." if i == 0 else f"alternatives/alt_{i}"))
     return pd.DataFrame(rows)
 

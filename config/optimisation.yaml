@@ -5,8 +5,12 @@
 
 solver:
   name: highs              # HiGHS, open source (through Pyomo's appsi interface)
-  time_limit_s: 300        # the run stops after this time and keeps the best solution found
   mip_gap: 0.005           # relative gap between the solution and the best possible bound (0.005 = 0.5 %)
+  # Stopping rules. The search stops on the MIP gap (normal case) or after max_nodes branch-and-bound nodes:
+  # both give the same result on every run. The time limit is only a safety net: a run stopped by the clock
+  # depends on the machine's speed and is flagged "Reproducible: NOT GUARANTEED".
+  max_nodes: 2000          # deterministic budget (the fictional data needs < 100 nodes per solve)
+  time_limit_s: 1800       # safety net, per solve (30 min)
   threads: null            # null = HiGHS default
   random_seed: 0           # fixed seed: same data + same model + same settings ⇒ same result
   log: false               # print the HiGHS log

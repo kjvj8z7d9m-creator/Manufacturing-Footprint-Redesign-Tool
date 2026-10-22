@@ -328,12 +328,16 @@ def solve(m: pyo.ConcreteModel, inst: Instance, solver_cfg: dict | None = None, 
     opt.highs_options = {"random_seed": int(cfg.get("random_seed", 0))}
     if cfg.get("threads"):
         opt.highs_options["threads"] = int(cfg["threads"])
+    # deterministic budget: a node limit stops the search at the same point on every machine,
+    # unlike the time limit (kept only as a safety net)
+    if cfg.get("max_nodes"):
+        opt.highs_options["mip_max_nodes"] = int(cfg["max_nodes"])
     t0 = time.time()
     res = opt.solve(m)
     secs = time.time() - t0
     tc = res.termination_condition
     status = {TerminationCondition.optimal: "optimal", TerminationCondition.maxTimeLimit: "time_limit",
-              TerminationCondition.infeasible: "infeasible",
+              TerminationCondition.maxIterations: "node_limit", TerminationCondition.infeasible: "infeasible",
               TerminationCondition.infeasibleOrUnbounded: "infeasible"}.get(tc, str(tc))
     if res.best_feasible_objective is None:
         raise RuntimeError(f"No feasible solution found (solver status: {status}). "
@@ -401,6 +405,14 @@ def write_lp(m: pyo.ConcreteModel, path) -> str:
         with open(path, "wb") as raw, gzip.GzipFile(fileobj=raw, mode="wb", mtime=0) as f:
             f.write(text)
     return digest
+
+
+REPRODUCIBLE_STATUSES = ("optimal", "node_limit", "evaluated")
+
+
+def is_reproducible(sol: "Solution") -> bool:
+    """Stopped on the MIP gap or on the node limit (both independent of the machine's speed), not on the clock."""
+    return sol.status in REPRODUCIBLE_STATUSES
 
 
 def exclude_footprint(m: pyo.ConcreteModel, open_sites: pd.Series) -> bool:

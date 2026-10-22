@@ -9,12 +9,13 @@ from backend.ingestion.export import write_consolidated
 from backend.model.io import load_consolidated
 from backend.quality import decisions
 from backend.quality.report import run_quality, write_report
-from tests._truth import ROOT, ROUND1
+from tests._truth import ROUND1
 
 
-def test_decisions_are_harvested_and_reapplied():
-    tmp_xlsx = ROOT / "data" / "_tmp_consolidated.xlsx"
-    tmp_dec = ROOT / "data" / "_tmp_decisions.csv"
+def test_decisions_are_harvested_and_reapplied(tmp_path):
+    # temporary folder: a run interrupted mid-test can never leave stale files behind
+    tmp_xlsx = tmp_path / "consolidated.xlsx"
+    tmp_dec = tmp_path / "decisions.csv"
     try:
         write_consolidated(run(exclude_deliveries=ROUND1), tmp_xlsx)
         rep = run_quality(load_consolidated(tmp_xlsx), decisions_path=tmp_dec)
@@ -51,8 +52,8 @@ def test_decisions_are_harvested_and_reapplied():
                 p.unlink()
 
 
-def test_orphan_decisions_are_reported():
-    tmp_dec = ROOT / "data" / "_tmp_decisions2.csv"
+def test_orphan_decisions_are_reported(tmp_path):
+    tmp_dec = tmp_path / "decisions2.csv"
     try:
         row = {"item_id": "V-deadbeef", "status": "validated", "decision": "", "validated_by": "",
                "validation_date": "", "description": "an item whose data has since changed", "recorded_at": ""}

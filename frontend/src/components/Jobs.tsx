@@ -58,6 +58,10 @@ export function JobRunner({ scenarios, onDone }: { scenarios: string[]; onDone?:
           <input type="checkbox" checked={allowNotReady} onChange={(e) => setAllowNotReady(e.target.checked)} />
           allow not ready
         </label>
+        <button className="secondary" disabled={busy || scenario === "all"} onClick={() => start("check", scenario)}
+          title="Runs the selected scenario twice in temporary folders and compares everything (takes twice as long)">
+          Check reproducibility
+        </button>
         <button disabled={busy} onClick={() => start("optimise", scenario)}>Run optimisation</button>
       </div>
       <p className="small muted">

@@ -12,7 +12,7 @@
   },
   {
    "item": "Run at",
-   "value": "2026-10-21 22:31",
+   "value": "2026-10-22 08:18",
    "note": ""
   },
   {
@@ -142,12 +142,12 @@
   },
   {
    "item": "Solve time (s)",
-   "value": 9.9,
-   "note": "time limit 300 s"
+   "value": 10.2,
+   "note": "time limit 1800 s"
   },
   {
    "item": "Total run time (s)",
-   "value": 23.6,
+   "value": 24.5,
    "note": ""
   },
   {
@@ -168,7 +168,7 @@
   {
    "item": "Reproducible",
    "value": "yes",
-   "note": "stopped on the MIP gap: same data + model + settings ⇒ same result"
+   "note": "every solve stopped on the MIP gap or the node limit (not on the clock): same data + model + settings + solver version ⇒ same result"
   },
   {
    "item": "Data fingerprint",
@@ -37286,6 +37286,7 @@
    "kept_open_vs_best": "-",
    "solver_status": "optimal",
    "mip_gap": 0.0049920690943429736,
+   "reproducible": true,
    "folder": "."
   }
  ],
@@ -37294,5 +37295,5 @@
  "scenario_label": "Now — quick wins",
  "scenario_description": "Keep every site open; re-allocate volumes between sites and stop under-used lines.",
  "variant": "best",
- "run_at": "2026-10-21 22:31"
+ "run_at": "2026-10-22 08:18"
 }

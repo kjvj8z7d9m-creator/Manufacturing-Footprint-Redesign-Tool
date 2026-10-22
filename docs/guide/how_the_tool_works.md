@@ -253,11 +253,33 @@ Every result carries its **fingerprints** (SUMMARY sheet):
 - *Solver* — HiGHS version, seed, threads.
 
 Two runs with the same four values give the same model. The result is then the same **provided that**:
-1. the solver stopped on the MIP gap, not on the time limit (SUMMARY "Reproducible: yes"). A run stopped by the
-   time limit depends on the speed of the machine — the row then says "NOT GUARANTEED"; raise `time_limit_s`;
-2. the same HiGHS version is installed (`requirements.txt`; pin the exact version for an engagement:
-   `highspy==1.15.1`);
-3. the settings in `config/optimisation.yaml` are the same (gap, seed, threads).
+1. **no solve stopped on the clock.** The solver stops either on the MIP gap (normal case) or after
+   `max_nodes` branch-and-bound nodes — both happen at exactly the same point on every run. The time limit
+   (`time_limit_s`, 30 min per solve) is only a safety net: a solve stopped by the clock depends on how fast the
+   machine is at that moment, so its result can change from one run to the next. SUMMARY "Reproducible" checks
+   **every** solve of the scenario (best and alternatives) and says "NOT GUARANTEED" if one was stopped by the
+   clock; the dashboard shows it in red.
+   *Seen on 2026-10-22: two runs of "bold" on a laptop gave different results because, with the former
+   5-minute limit, some solves were stopped by the clock (the second run took 15 min = 3 × 5 min). Hence the
+   node budget and the 30-minute safety net.*
+2. the same solver version is installed — `requirements.txt` pins `highspy==1.15.1` and `pyomo==6.10.1`;
+3. the settings in `config/optimisation.yaml` are the same (gap, node budget, seed, threads).
+
+**Same machine vs another machine.** On one machine, conditions 1–3 give identical results. On another
+processor (e.g. a Mac vs a Linux server) the floating-point arithmetic can differ in the last digits, and the
+solver may then pick another of several near-equivalent plans (all within the 0.5 % gap). Both are correct;
+they are not byte-identical. For an engagement: compute the reference numbers on one machine, keep the result
+files with their fingerprints, and re-run on that machine.
+
+**Check it in one command** (or with the "Check reproducibility" button of the dashboard):
+
+```bash
+python -m backend.optimization.check --scenario bold      # runs it twice, compares everything
+```
+
+It runs the scenario twice in temporary folders and compares, for every variant: the fingerprints, the solver
+status, the annual cost, the sites closed and the full production plan (bottles per product and line). It
+answers IDENTICAL or DIFFERENT, with the cause.
 
 What determinism does **not** mean: the solution is proven to be within 0.5 % of the true optimum, not the
 unique optimum. When two footprints cost almost the same (e.g. closing Plainfield or Gimli, +0.02 %), the

@@ -296,5 +296,6 @@ def _scenario_list(store: Store, paths: Paths) -> list[dict]:
             sites_open=_summary_value(s, "Bottling sites open (before → after)"),
             sites_closed=_summary_value(s, "Sites closed"),
             lines_active=_summary_value(s, "Lines active (before → after)"),
-            solver_status=_summary_value(s, "Solver status"), mip_gap=_summary_value(s, "MIP gap"))))
+            solver_status=_summary_value(s, "Solver status"), mip_gap=_summary_value(s, "MIP gap"),
+            reproducible=_summary_value(s, "Reproducible"))))
     return sorted(out, key=lambda x: (order.index(x["name"]) if x["name"] in order else len(order), x["name"]))

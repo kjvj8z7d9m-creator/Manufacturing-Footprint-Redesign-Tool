@@ -50,6 +50,8 @@ export default function Overview() {
             { key: "sites_open", label: "Sites open" },
             { key: "run_at", label: "Run at" },
             { key: "stamp", label: "Data", render: (r) => r.stamp?.startsWith("NOT") ? <Status value="not validated" /> : <Status value="validated" /> },
+            { key: "reproducible", label: "Reproducible", render: (r) => r.reproducible == null ? "–"
+              : r.reproducible === "yes" ? <Status value="yes" /> : <Status value="no" label="not guaranteed" /> },
           ]} />
         </Panel>
       )}

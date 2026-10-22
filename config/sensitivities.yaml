@@ -1,0 +1,26 @@
+# Sensitivity analysis (P5+) — how robust is a scenario's recommendation?
+# =====================================================================
+# Each case re-solves the scenario with ONE assumption changed (everything else as in the reference).
+# Changes are applied in memory to the optimisation's unit costs; the consolidated data is never modified.
+# Today's cost is re-computed with the same change, so the savings stay comparable.
+#
+# Multipliers: transfer_cost_per_bottle, fg_transport, bulk_transport, site_fixed, line_fixed, closure_cost,
+#              variable_conversion, dry_goods   (1.2 = +20 %)
+# Absolute:    max_line_utilisation (share of line capacity)
+#
+# Run:  python -m backend.optimization.sensitivity            (scenario below)
+#       python -m backend.optimization.sensitivity --scenario bold
+# Out:  data/scenarios/<scenario>/sensitivity.xlsx + sensitivity.json
+
+scenario: opti
+
+cases:
+  - {name: "Reference", changes: {}}
+  - {name: "Transfer cost ×10 (0.30 €/btl)", changes: {transfer_cost_per_bottle: 10}}
+  - {name: "Transfer cost ×30 (0.90 €/btl)", changes: {transfer_cost_per_bottle: 30}}
+  - {name: "Line utilisation cap 80 %", changes: {max_line_utilisation: 0.80}}
+  - {name: "Line utilisation cap 90 %", changes: {max_line_utilisation: 0.90}}
+  - {name: "Finished-goods transport −20 %", changes: {fg_transport: 0.8}}
+  - {name: "Finished-goods transport +20 %", changes: {fg_transport: 1.2}}
+  - {name: "Fixed costs −20 %", changes: {site_fixed: 0.8, line_fixed: 0.8}}
+  - {name: "Closure costs +50 %", changes: {closure_cost: 1.5}}

@@ -1,7 +1,0 @@
-key,value,note
-wacc,0.08,Weighted average cost of capital
-amortization_years,7,Annualisation period for capex / one-off costs
-annualization_method,crf,linear or crf
-road_detour_factor,1.3,Road distance / straight-line distance
-currency,EUR,
-base_year,2025,

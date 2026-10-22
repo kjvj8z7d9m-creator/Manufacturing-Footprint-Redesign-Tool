@@ -1,6 +1,0 @@
-capex_type,value_eur,note
-line_transfer,2500000.0,Moving a line between sites
-line_conversion,1200000.0,Converting a line clear <-> aged
-greenfield_line,15000000.0,New line on a greenfield site
-copack_setup,300000.0,Co-packer set-up per product
-transfer_cost_per_bottle,0.03,"Requalification, one-off EUR per transferred bottle"

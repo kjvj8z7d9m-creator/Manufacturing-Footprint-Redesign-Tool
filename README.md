@@ -18,50 +18,43 @@ Training version — **100% fictional data** (invented group "Maison Arventis Sp
 - [x] P5 — API + dashboard
 - [ ] P6 — Chatbot
 
-## Setup (once)
-In the VS Code terminal, at the project root:
+## Start (one command)
+macOS / Linux, in the VS Code terminal at the project root (or double-click `start.command` in Finder):
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
+./start.sh
 ```
+It activates (or creates) the conda environment `footprint` (Python 3.12), stops a dashboard still running, fetches
+the latest version, installs the packages, generates the fictional demo data if there is none, and opens the
+dashboard at http://127.0.0.1:8000. Keep the window open; Ctrl+C stops it. Options: `--no-update`, `--port 8001`.
+Windows: `start.bat` (same steps — not yet tested on Windows).
 
-## Run
+**Data and results are never synchronised with Git** (`data/` is ignored, see `data/README.md`): syncing the code
+never conflicts with your results, and real client files can never be pushed.
+
+## Dashboard
+Pages: **Overview** (readiness; buttons to run the pipeline, the optimisation, the sensitivity analysis, the
+reproducibility check and the PowerPoint pack), **Scenarios & map** (now / opti / bold, near-optimal footprints,
+map, savings bridge, sensitivity, sites, transfers), **Constraints** (change a status or a value, propose a rule),
+**Data quality** (validation log and decisions), **Data** (tables and lineage), **Assumptions**.
+API documentation: http://127.0.0.1:8000/docs. No LLM key needed. To change the dashboard's code (Node.js 20+):
+`python -m backend.api.run` in one terminal, `cd frontend && npm run dev` in another (http://localhost:5173).
+
+## Commands (what the buttons run)
 ```bash
-python -m demo_data_generator.messy           # round 1: fictional client files in data/raw (01–07) and data/templates
+python -m demo_data_generator.messy           # round 1: fictional client files (data/raw 01–07, data/templates)
 python -m demo_data_generator.client_answers  # round 2: the client's answers to the validation log (data/raw/08)
-python -m backend.ingestion.run               # builds data/consolidated/consolidated.xlsx
-python -m backend.quality.run                 # adds VALIDATION_LOG, QA_summary, QA_findings + qa_report.json
-python -m backend.model.run                   # constraint register + cost model → data/model/model_review.xlsx
-python -m backend.optimization.run --all      # scenarios now / opti / bold (about 10 min) → data/scenarios/<name>/
-python -m pytest                              # checks that everything works (about 8 min)
+python -m backend.ingestion.run               # → data/consolidated/consolidated.xlsx
+python -m backend.quality.run                 # + VALIDATION_LOG, QA sheets, qa_report.json
+python -m backend.model.run                   # → data/model/model_review.xlsx (READINESS)
+python -m backend.optimization.run --all      # scenarios now / opti / bold (≈ 10 min) → data/scenarios/<name>/
+python -m backend.optimization.sensitivity --scenario opti   # one assumption changed at a time (config/sensitivities.yaml)
+python -m backend.optimization.check --scenario bold         # runs a scenario twice: IDENTICAL or DIFFERENT
+python -m backend.reporting.deck              # PowerPoint pack of every scenario → data/reports/
+python -m pytest                              # ≈ 100 tests (≈ 5 min)
 ```
 Round-1 view only (before the client's answers): `python -m backend.ingestion.run --exclude-delivery round2`.
-
-One scenario: `python -m backend.optimization.run --scenario opti` (scenarios are defined in `config/scenarios.yaml`;
-each also searches up to 2 near-optimal alternatives — other footprints within 1 % of the best).
 The optimisation refuses to run while READINESS = NO; `--allow-not-ready` is for demos only (results stamped
-NOT VALIDATED DATA).
-
-Guided tour: open `notebooks/01_ingestion.ipynb`, `02_quality.ipynb`, `03_constraints_and_costs.ipynb`, then
-`04_optimisation.ipynb` in VS Code.
-
-## Dashboard (P5)
-In the VS Code terminal, at the project root, with the virtual environment activated
-(`source .venv/bin/activate` — Windows: `.venv\Scripts\activate`):
-```bash
-python -m backend.api.run                     # opens http://127.0.0.1:8000 in your browser
-```
-Keep the terminal open while you use the dashboard (Ctrl+C stops it). The built dashboard is in the repo
-(`frontend/dist`): no Node.js needed. If port 8000 is taken: `python -m backend.api.run --port 8001`.
-If the page says "dashboard not built", sync the repo (or rebuild it: `cd frontend && npm install && npm run build`).
-
-Pages: **Overview** (readiness, run the pipeline / the optimisation), **Data** (tables + where each value comes
-from), **Quality** (validation log, decisions saved to `config/validation_decisions.csv`), **Assumptions**,
-**Constraints** (change a status or a value, propose a new rule — it starts as *proposed*), **Results & map**
-(now / opti / bold, near-optimal alternatives, savings by lever, sites, transfers, map of sites and flows).
-To change the dashboard's code (Node.js 20+): `python -m backend.api.run` in one terminal, `cd frontend && npm run dev` in another
-(http://localhost:5173). The API documentation is at http://127.0.0.1:8000/docs. No LLM key needed.
+NOT VALIDATED DATA). Guided tour: notebooks `01` → `04`. How it all works: `docs/guide/how_the_tool_works.md`.
 
 ## What to validate
 Open the consolidated Excel, sheet **VALIDATION_LOG**: every missing value, assumption, conflict and
@@ -72,7 +65,8 @@ Your decisions are kept in `config/validation_decisions.csv` and re-applied at e
 - Constraints: `config/constraints.yaml` (only `status: validated` ones are applied).
 - Cost model rules: `config/cost_model.yaml`; completion assumptions: `config/assumptions.yaml`.
 - Review: `data/model/model_review.xlsx` — READINESS says whether the optimisation may run.
-- Optimisation settings (time limit, MIP gap): `config/optimisation.yaml`.
+- Optimisation settings (MIP gap, node budget, time limit): `config/optimisation.yaml`; scenarios:
+  `config/scenarios.yaml`; sensitivity cases: `config/sensitivities.yaml`.
 - Results: `data/scenarios/<scenario>/results.xlsx` — SUMMARY, SAVINGS_BY_LEVER, SITES, LINES, ALLOCATION, FLOWS.
 
 ## Layout
@@ -83,14 +77,13 @@ Your decisions are kept in `config/validation_decisions.csv` and re-applied at e
 | `backend/ingestion/` | Reading, normalisation, merging of sources, traceability |
 | `backend/quality/` | Quality checks, validation log and decisions |
 | `backend/model/constraints.py`, `costs.py` | Constraint register compiler; cost model (fixed-cost absorption) |
-| `backend/optimization/` | The MILP (Pyomo + HiGHS), baseline check, scenarios, near-optimal alternatives |
+| `backend/optimization/` | The MILP (Pyomo + HiGHS), baseline check, scenarios, near-optimal alternatives, sensitivity, reproducibility check |
+| `backend/reporting/` | PowerPoint pack of the results (native charts, network map) |
 | `backend/api/` | FastAPI for the dashboard (reads the pipeline outputs; writes decisions and the register; launches runs) |
 | `frontend/` | React + Vite + TypeScript dashboard (map: react-leaflet, charts: recharts) |
 | `demo_data_generator/` | Fictional data generation ("truth", a "messy" round 1, then the client's round-2 answers) |
-| `data/raw`, `data/templates` | What the client sends |
-| `data/consolidated` | The consolidated Excel |
-| `data/scenarios` | Optimisation results, one folder per scenario |
-| `data/truth` | The truth, for tests only |
+| `data/` | **Local only, ignored by Git** — client files, consolidated Excel, model review, scenario results, packs (see `data/README.md`) |
+| `start.sh`, `start.command`, `start.bat` | One-command start (macOS / Linux, Finder double-click, Windows) |
 | `notebooks/` | Step-by-step walkthroughs (the code stays in `backend/`) |
 | `tests/` | Automated tests |
 | `docs/` | Spec and ingestion rules |

@@ -314,3 +314,36 @@ def test_node_limit_is_passed_to_the_solver():
     sol = solve(build_model(inst), inst, {**EXACT, "max_nodes": 1})
     assert sol.status in ("optimal", "node_limit")     # the tiny model is solved at the root node
     assert sol.objective == pytest.approx(271.0)
+
+
+# --------------------------------------------------------------------------- #
+# Sensitivity and PowerPoint pack
+# --------------------------------------------------------------------------- #
+def test_sensitivity_changes_apply_in_memory_only():
+    from backend.optimization.sensitivity import apply_changes
+    inst = tiny()
+    mod = apply_changes(inst, {"transfer_cost_per_bottle": 10, "fg_transport": 1.2, "max_line_utilisation": 0.8,
+                               "site_fixed": 0.5})
+    assert mod.transfer_cost_per_bottle == pytest.approx(10 * inst.transfer_cost_per_bottle)
+    assert list(mod.fg.fg_eur_per_bottle) == pytest.approx(list(inst.fg.fg_eur_per_bottle * 1.2))
+    assert mod.max_utilisation == 0.8 and inst.max_utilisation == 1.0          # the original is untouched
+    assert list(mod.sites.fixed_cost_eur) == [50.0, 50.0] and list(inst.sites.fixed_cost_eur) == [100.0, 100.0]
+    with pytest.raises(ValueError):
+        apply_changes(inst, {"magic": 2})
+    # cheaper transfers can only make the optimum cheaper or equal
+    assert solve(build_model(apply_changes(inst, {"transfer_cost_per_bottle": 0})), inst, EXACT).objective \
+        <= solve(build_model(inst), inst, EXACT).objective + 1e-6
+
+
+def test_powerpoint_pack_from_results(result, tmp_path):
+    from pptx import Presentation
+    from backend.reporting.deck import build, load_results
+    res = load_results(result["out_dir"].parent)
+    assert [r["scenario"] for r in res] == ["opti"]
+    out = build(res, tmp_path / "pack.pptx")
+    prs = Presentation(str(out))
+    texts = " ".join(sh.text_frame.text for s in prs.slides for sh in s.shapes if sh.has_text_frame)
+    assert len(prs.slides) >= 7
+    assert "Opti" in texts and "fictional data" in texts
+    charts = [sh for s in prs.slides for sh in s.shapes if sh.has_chart]
+    assert charts                                                     # native, editable charts

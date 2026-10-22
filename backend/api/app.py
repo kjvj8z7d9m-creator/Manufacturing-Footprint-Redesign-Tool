@@ -224,6 +224,29 @@ def create_app(root: Path | str = ROOT) -> FastAPI:
     def scenario(name: str, variant: str = "best"):
         return clean(need(store.scenario_result(name, variant), f"scenario {name} / {variant}"))
 
+    @app.get("/api/scenarios/{name}/sensitivity")
+    def sensitivity(name: str):
+        path = paths.scenarios_dir / name / "sensitivity.json"
+        if not path.resolve().is_relative_to(paths.scenarios_dir.resolve()):
+            raise HTTPException(404, "not found")
+        return clean(need(store.json(path), f"sensitivity of {name} — run it from the Overview page"))
+
+    # ------------------------------------------------------------------ reports (PowerPoint packs)
+    @app.get("/api/reports")
+    def reports():
+        d = paths.root / "data" / "reports"
+        files = sorted(d.glob("*.pptx"), key=lambda p: p.stat().st_mtime, reverse=True) if d.exists() else []
+        return [dict(name=f.name, size_kb=round(f.stat().st_size / 1024), modified=datetime.fromtimestamp(
+            f.stat().st_mtime).strftime("%Y-%m-%d %H:%M")) for f in files]
+
+    @app.get("/api/reports/{fname}")
+    def report_file(fname: str):
+        f = paths.root / "data" / "reports" / fname
+        if f.suffix != ".pptx" or not f.exists() or not f.resolve().is_relative_to((paths.root / "data" / "reports").resolve()):
+            raise HTTPException(404, "report not found")
+        return FileResponse(f, filename=f.name,
+                            media_type="application/vnd.openxmlformats-officedocument.presentationml.presentation")
+
     # ------------------------------------------------------------------ jobs
     @app.post("/api/jobs", status_code=202)
     def start_job(body: JobIn):

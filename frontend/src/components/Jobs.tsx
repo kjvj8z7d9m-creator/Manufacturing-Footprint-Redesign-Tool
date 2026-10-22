@@ -2,6 +2,18 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import { ErrorBox, Panel, Status } from "./ui";
 
+function Reports({ refresh }: { refresh?: string }) {
+  const [files, setFiles] = useState<any[]>([]);
+  useEffect(() => { api.get<any[]>("/reports").then(setFiles).catch(() => setFiles([])); }, [refresh]);
+  if (!files.length) return <span className="small muted">No pack yet.</span>;
+  return (
+    <span className="small">
+      Latest pack: <a href={`/api/reports/${encodeURIComponent(files[0].name)}`}>{files[0].name}</a>
+      <span className="muted"> ({files[0].modified}, {files[0].size_kb} KB)</span>
+    </span>
+  );
+}
+
 type Job = { id: string; kind: string; scenario?: string; status: string; current_step: string; log: string[];
   started_at: string; finished_at: string };
 
@@ -58,11 +70,20 @@ export function JobRunner({ scenarios, onDone }: { scenarios: string[]; onDone?:
           <input type="checkbox" checked={allowNotReady} onChange={(e) => setAllowNotReady(e.target.checked)} />
           allow not ready
         </label>
+        <button className="secondary" disabled={busy || scenario === "all"} onClick={() => start("sensitivity", scenario)}
+          title="Re-solves the selected scenario with one assumption changed at a time (config/sensitivities.yaml) — about 9 solves">
+          Run sensitivity
+        </button>
         <button className="secondary" disabled={busy || scenario === "all"} onClick={() => start("check", scenario)}
           title="Runs the selected scenario twice in temporary folders and compares everything (takes twice as long)">
           Check reproducibility
         </button>
         <button disabled={busy} onClick={() => start("optimise", scenario)}>Run optimisation</button>
+      </div>
+      <div className="row" style={{ marginTop: 10 }}>
+        <button className="secondary" disabled={busy} onClick={() => start("report")}
+          title="PowerPoint pack of every scenario computed (data/reports)">Build PowerPoint pack</button>
+        <Reports refresh={job?.status} />
       </div>
       <p className="small muted">
         The optimisation takes about 1–3 minutes per scenario (plus the same per near-optimal alternative).

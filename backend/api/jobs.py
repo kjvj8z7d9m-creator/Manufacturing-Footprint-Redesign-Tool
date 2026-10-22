@@ -26,9 +26,13 @@ def commands(kind: str, scenario: str | None = None, allow_not_ready: bool = Fal
     if kind == "optimise":
         args = ["backend.optimization.run"] + (["--all"] if scenario in (None, "", "all") else ["--scenario", scenario])
         return [args + (["--allow-not-ready"] if allow_not_ready else [])]
+    if kind == "sensitivity":
+        return [["backend.optimization.sensitivity", "--scenario", scenario or "opti"]]
+    if kind == "report":
+        return [["backend.reporting.deck"]]
     if kind == "check":
         return [["backend.optimization.check", "--scenario", scenario or "opti"]]
-    raise ValueError(f"unknown job kind '{kind}' (pipeline, demo_data, optimise, check)")
+    raise ValueError(f"unknown job kind '{kind}' (pipeline, demo_data, optimise, check, sensitivity, report)")
 
 
 @dataclass

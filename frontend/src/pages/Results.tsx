@@ -3,6 +3,7 @@ import { fmt } from "../api";
 import { useApi } from "../hooks";
 import FootprintMap, { ROLE_LABEL, siteRole, siteTransfers } from "../components/FootprintMap";
 import SavingsBridge from "../components/SavingsBridge";
+import Sensitivity from "../components/Sensitivity";
 import { Badge, ErrorBox, Insight, Kpi, PageHead, Panel, Status, Table } from "../components/ui";
 
 const val = (summary: any[], item: string) => summary.find((r) => r.item === item)?.value;
@@ -18,6 +19,7 @@ export default function Results() {
   }, [list.data, name]);
   const res = useApi<any>(name ? `/scenarios/${name}?variant=${variant}` : null);
   const meta = list.data?.find((s) => s.name === name);
+  const sens = useApi<any>(name ? `/scenarios/${name}/sensitivity` : null);
   const r = res.data;
   const s = r?.summary ?? [];
   const siteName = useMemo(() => new Map((r?.sites ?? []).map((x: any) => [x.site_id, short(x.name)])), [r]);
@@ -126,6 +128,9 @@ export default function Results() {
               <p className="small muted">Click a row to see that footprint on the map. Differences this small are ties: the choice is a business call.</p>
             </Panel>
           )}
+
+          {sens.data ? <Sensitivity data={sens.data} />
+            : <p className="small muted">No sensitivity analysis for this scenario yet — Overview → select it → Run sensitivity.</p>}
 
           <Panel title="Sites — role, utilisation and fixed-cost absorption">
             <Table rows={r.sites} rowKey={(x) => x.site_id} cols={[

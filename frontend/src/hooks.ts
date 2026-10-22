@@ -15,7 +15,10 @@ export function useApi<T = any>(path: string | null) {
         setData(d);
         setError(null);
       })
-      .catch((e) => setError(e.message))
+      .catch((e) => {
+        setData(null); // never keep another path's data on screen
+        setError(e.message);
+      })
       .finally(() => setLoading(false));
   }, [path]);
   useEffect(load, [load]);

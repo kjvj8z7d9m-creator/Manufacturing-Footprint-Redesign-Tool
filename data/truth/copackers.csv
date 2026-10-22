@@ -1,9 +1,0 @@
-copacker_id,region,country,lat,lon,capacity_bottles,cost_per_bottle,allowed_categories
-CPK_001,Europe East,PL,50.06,19.94,18200000,0.444,Vodka;Gin
-CPK_002,Europe South,ES,41.39,2.17,11900000,0.481,Gin;Liqueur;Vodka
-CPK_003,North America,US,32.78,-96.8,9400000,0.548,Vodka;Gin;Liqueur
-CPK_004,Latin America,MX,25.69,-100.32,17700000,0.516,Liqueur;Vodka
-CPK_005,Africa Sub-Saharan,ZA,-33.92,18.42,17800000,0.53,Vodka;Gin;Liqueur
-CPK_006,Asia South,IN,28.61,77.21,5900000,0.523,Whisky;Vodka
-CPK_007,Asia Southeast,PH,14.6,120.98,8700000,0.358,Gin;Vodka
-CPK_008,Europe West,GB,52.49,-1.89,10500000,0.32,Gin;Vodka;Liqueur

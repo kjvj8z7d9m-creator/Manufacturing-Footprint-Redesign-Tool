@@ -125,3 +125,15 @@ def test_home_page_served_with_or_without_built_dashboard(env, tmp_path):
     assert home.status_code == 200 and '<div id="root">' in home.text
     asset = next((ROOT / "frontend" / "dist" / "assets").glob("*.js")).name
     assert full.get(f"/assets/{asset}").status_code == 200
+
+
+def test_sensitivity_and_reports_endpoints(env):
+    root, c = env
+    lst = c.get("/api/scenarios").json()
+    if lst:
+        r = c.get(f"/api/scenarios/{lst[0]['name']}/sensitivity")
+        assert r.status_code in (200, 404)
+    assert c.get("/api/reports").status_code == 200
+    assert c.get("/api/reports/../../config/constraints.yaml").status_code == 404
+    assert commands("sensitivity", "bold") == [["backend.optimization.sensitivity", "--scenario", "bold"]]
+    assert commands("report") == [["backend.reporting.deck"]]

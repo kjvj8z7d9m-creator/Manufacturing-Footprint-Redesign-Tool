@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useApi } from "./hooks";
+import ErrorBoundary from "./components/ErrorBoundary";
 import Overview from "./pages/Overview";
 import Data from "./pages/Data";
 import Quality from "./pages/Quality";
@@ -73,7 +74,9 @@ export default function App() {
         </div>
       </nav>
       <main key={theme /* charts and map read the colour tokens when drawn: redraw on theme change */}>
-        <Current />
+        <ErrorBoundary key={page}>
+          <Current />
+        </ErrorBoundary>
       </main>
     </>
   );

@@ -7,6 +7,17 @@
   </head>
   <body>
     <div id="root"></div>
+    <script>
+      // If the dashboard cannot start at all (e.g. an old browser), say so instead of showing a blank page.
+      window.addEventListener("error", function (e) {
+        var r = document.getElementById("root");
+        if (r && !r.children.length) {
+          r.innerHTML = '<div style="font-family:system-ui;max-width:760px;margin:40px auto;padding:16px;border:1px solid #b8394a;border-radius:10px">' +
+            '<b>The dashboard could not start.</b> Please send a screenshot of this box.<pre style="white-space:pre-wrap">' +
+            String(e.message) + "\n" + (e.filename || "") + ":" + (e.lineno || "") + "\n" + navigator.userAgent + "</pre></div>";
+        }
+      });
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

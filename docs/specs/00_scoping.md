@@ -46,7 +46,7 @@ Raw materials (local, no transport)
 ## 2. Target data model (consolidated Excel)
 
 Each table is a sheet of the consolidated Excel and a schema in `backend/model/schemas.py`.
-Each table also carries a `source` column ∈ {`client_raw`, `template`, `assumption`, `mixed`} and a `comment` column (required fields still missing). The origin of every value, field by field, is in the `_lineage` sheet.
+Each table also carries a `source` column ∈ {`consultant_correction`, `client_raw`, `template`, `assumption`, `mixed`} and a `comment` column (required fields still missing). The origin of every value, field by field, is in the `_lineage` sheet.
 
 | Table | Key | Main columns |
 |---|---|---|
@@ -74,6 +74,9 @@ Data arrives in rounds, as on a real project:
   consolidated data. Within the same source type the round-2 sheet is declared first, so it wins (rule A20);
   remaining gaps with the other sources are still logged as conflicts.
 - `python -m backend.ingestion.run --exclude-delivery round2` rebuilds the round-1 view (used by the P1–P3 tests).
+- **Active delivery**: `config/project.yaml` (`excluded_deliveries: []`), set from the dashboard's Project & Data
+  page, is read by `python -m backend.ingestion.run` (and so by the dashboard's pipeline job) by default;
+  `--exclude-delivery` / `--include-all-deliveries` override it.
 
 ### Ingestion principles: template + client data
 
@@ -81,6 +84,14 @@ We usually receive a **half-filled template** and **raw client files**. The deta
 follow are in [`docs/rules/ingestion_rules.md`](../rules/ingestion_rules.md) (written by the tool lead).
 
 - **Default priority**: `client_raw` > `template` > `assumption`. Configurable per table.
+- **Consultant corrections** (rule A21, proposed): a value corrected from the dashboard is kept in
+  `config/manual_corrections.csv` and applied at the next ingestion as `consultant_correction`, above every
+  other source, with its author, reason and the value it replaced in `_lineage`, and an item in VALIDATION_LOG
+  (`manual_correction`, for information). It never creates a row.
+- **Blank template**: `python -m backend.ingestion.template` (or the dashboard) writes
+  `data/templates/Data_collection_template_blank.xlsx` from the data contract — one sheet per table, key and
+  required fields highlighted, examples in `_FIELDS` (`config/reference/template_examples.yaml`), never in the
+  data sheets.
 - Each source file is described in `config/mapping.yaml`: file → sheet, source column → target field, unit, transformations.
 - When two sources contradict each other, the gap is **reported** (`_conflicts`, then VALIDATION_LOG). A conflict is never settled silently.
 - Distances are computed as haversine × detour factor, unless a lane exists.
@@ -263,7 +274,9 @@ volumes, regional rates, baseline DC flows, annualisation) are listed with an ow
 
 **Output**: `python -m backend.model.run` → `data/model/model_review.xlsx` (READINESS, CONSTRAINTS,
 CONSTRAINT_CHECKS, ASSUMPTIONS, BASELINE_TOTALS, BASELINE_BY_SITE, ABSORPTION_CURVE, COST_GAPS) and a JSON
-for the dashboard. READINESS says whether the optimisation may run.
+for the dashboard. READINESS says whether the optimisation may run. The JSON also carries today's network
+(`baseline_network`: nodes with coordinates and flows category × distillery → bottling site → DC, reconciled to
+the baseline volume — `backend/model/network.py`) and `baseline_fg_flows` (the cost model's site → DC flows).
 
 ---
 
@@ -358,7 +371,13 @@ Each assumption is stored in `config/assumptions.yaml` with its value, rationale
   the solver's own model before writing and stamped in `last_change`; a constraint created from the dashboard
   always starts as `proposed`;
 - jobs: the same commands as the terminal (`demo_data`, `pipeline`, `optimise` one scenario or all), one at a
-  time, with their log. The optimisation keeps its gate.
+  time, with their log. The optimisation keeps its gate;
+- (steps 6–7, `backend/api/routes_project.py`) client files uploaded into `data/raw/` (xlsx / csv, ≤ 50 MB,
+  file names refused if not plain names, never overwritten without explicit confirmation), the blank template
+  in `data/templates/`, `excluded_deliveries` in `config/project.yaml`, consultant corrections in
+  `config/manual_corrections.csv`, and approved baselines in `data/baselines/<id>/` (`meta.json` with `id`,
+  `name`, `author`, `approved_at`, `provisional` (READINESS = NO), `data_fingerprint`, `checklist`, plus copies
+  of `consolidated.xlsx` and `model_review.json`).
 
 **Design** (2026-10-21): editorial "premium spirits" look for the fictional Maison Arventis — cream paper, ink
 navy header, copper accent, serif display font (Fraunces) with Inter for text; fonts are bundled (no call to an
@@ -370,8 +389,10 @@ Asia & Africa). Results: one-sentence insight, savings waterfall from today's co
 | Page | Content |
 |---|---|
 | Overview | quality status, READINESS, items to validate, scenarios; run buttons and job log |
-| Data | tables with row counts, quality score and source mix; table viewer with search; lineage of a row |
+| Project & Data | data-collection templates (download; generate the blank one from the data contract); client files in `data/raw/` with size, date and the mapping sources they feed ("not used by the mapping" otherwise), drag-and-drop upload with overwrite confirmation; deliveries found in the mapping with include / exclude toggles |
+| Data | tables with row counts, quality score and source mix; table viewer with search; lineage of a row; correct one value (author + reason, rule A21) and the list of corrections with their status |
 | Quality | scores by table, findings by check, validation log with filters; decision editor |
+| Baseline | today's footprint from `model_review.json`: KPIs (cost by component, volume, sites, lines, utilisation), map (bottling sites sized by volume, distilleries, DCs, bulk and finished-goods flows), Sankey distillery → bottling site → DC (or DC region) reconciled with the baseline volume, filters by category / site / flow type; approval of a named snapshot with a checklist; "current data = latest approved baseline" or "data changed since approval" |
 | Assumptions | every assumption (data completion, cost model, parameters) with owner and status |
 | Constraints | register with status, effect and checks; editor (status, value, share); "propose a constraint" form |
 | Scenarios & map | scenario cards (now / opti / bold), insight sentence, variant tabs (best / alternatives), KPIs, network map (site roles, transfers or flows), savings waterfall and table, near-optimal footprints, sites (role, utilisation, absorption), largest site-to-site transfers, rules applied, scenario comparison |

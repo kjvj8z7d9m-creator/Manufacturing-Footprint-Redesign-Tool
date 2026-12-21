@@ -285,6 +285,17 @@ def create_app(root: Path | str = ROOT) -> FastAPI:
     routes_location.register(app, paths, store, jobs)   # Center of Gravity page (benchmarks, CoG runs)
     routes_project.register(app, paths, store, jobs)   # Project & Data, Baseline (backlog steps 6–7)
 
+    @app.get("/api/brand/logo", include_in_schema=False)
+    def brand_logo(variant: str = "black"):
+        """Official logo dropped in config/brand/ (logo-black / logo-white, .svg or .png); 404 if absent."""
+        if variant not in ("black", "white"):
+            raise HTTPException(404, "unknown variant")
+        for ext, mime in (("svg", "image/svg+xml"), ("png", "image/png")):
+            f = paths.root / "config" / "brand" / f"logo-{variant}.{ext}"
+            if f.exists():
+                return FileResponse(f, media_type=mime)
+        raise HTTPException(404, "no logo in config/brand/")
+
     # ------------------------------------------------------------------ built dashboard
     dist = paths.root / "frontend" / "dist"
     if not (dist / "index.html").exists():

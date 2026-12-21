@@ -22,9 +22,10 @@ from pydantic import BaseModel
 
 from backend.model.constraints import CONSTRAINT_TYPES, PRODUCT_KEYS, SITE_KEYS
 from backend.model.schemas import TABLES
+from backend.optimization import library
 from backend.quality import decisions as dec
 
-from . import register
+from . import register, routes_runs
 from .jobs import JobManager
 from .store import Paths, Store, clean, records
 
@@ -77,6 +78,7 @@ class JobIn(BaseModel):
     kind: str                       # pipeline | demo_data | optimise
     scenario: str | None = None     # optimise: a scenario name or "all"
     allow_not_ready: bool = False
+    parent: str | None = None       # optimise: run id this rerun is derived from
 
 
 def create_app(root: Path | str = ROOT) -> FastAPI:
@@ -230,9 +232,10 @@ def create_app(root: Path | str = ROOT) -> FastAPI:
 
     @app.get("/api/scenarios/{name}/sensitivity")
     def sensitivity(name: str):
-        path = paths.scenarios_dir / name / "sensitivity.json"
-        if not path.resolve().is_relative_to(paths.scenarios_dir.resolve()):
-            raise HTTPException(404, "not found")
+        run_dir = store.run_dir(name)
+        if run_dir is None:
+            raise HTTPException(404, f"no run for {name}")
+        path = run_dir / "sensitivity.json"
         return clean(need(store.json(path), f"sensitivity of {name} — run it from the Overview page"))
 
     # ------------------------------------------------------------------ reports (PowerPoint packs)
@@ -255,7 +258,7 @@ def create_app(root: Path | str = ROOT) -> FastAPI:
     @app.post("/api/jobs", status_code=202)
     def start_job(body: JobIn):
         try:
-            return jobs.start(body.kind, body.scenario, body.allow_not_ready).view()
+            return jobs.start(body.kind, body.scenario, body.allow_not_ready, parent=body.parent).view()
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
         except RuntimeError as e:
@@ -271,6 +274,9 @@ def create_app(root: Path | str = ROOT) -> FastAPI:
         if j is None:
             raise HTTPException(404, "job not found")
         return j.view()
+
+    # ------------------------------------------------------------------ feature modules
+    routes_runs.register(app, paths, store, jobs)
 
     # ------------------------------------------------------------------ built dashboard
     dist = paths.root / "frontend" / "dist"
@@ -302,19 +308,38 @@ def _summary_value(summary: list[dict], item: str):
 
 
 def _scenario_list(store: Store, paths: Paths) -> list[dict]:
-    defs = {}
-    if paths.scenarios_cfg.exists():
-        defs = (yaml.safe_load(paths.scenarios_cfg.read_text(encoding="utf-8")) or {}).get("scenarios", {})
-    order = list(defs)
-    out = []
-    for d in store.scenario_dirs():
-        js = store.json(d / "results.json") or {}
-        s = js.get("summary", [])
-        variants = ["best"] + sorted(p.name for p in (d / "alternatives").iterdir()
-                                     if (p / "results.json").exists()) if (d / "alternatives").exists() else ["best"]
-        out.append(clean(dict(
-            name=d.name, label=js.get("scenario_label") or defs.get(d.name, {}).get("label", d.name),
-            description=js.get("scenario_description") or defs.get(d.name, {}).get("description", ""),
+    """The newest non-archived run of each scenario (the Results page cards)."""
+    order = list(_scenario_defs(paths))
+    out = [_run_view(store, paths, meta) for meta in library.latest_runs(paths.scenarios_dir).values()]
+    return sorted(out, key=lambda x: (order.index(x["name"]) if x["name"] in order else len(order), x["name"]))
+
+
+def _scenario_defs(paths: Paths) -> dict:
+    if not paths.scenarios_cfg.exists():
+        return {}
+    return (yaml.safe_load(paths.scenarios_cfg.read_text(encoding="utf-8")) or {}).get("scenarios", {}) or {}
+
+
+def _run_view(store: Store, paths: Paths, meta: dict) -> dict:
+    """One run of the library with its headline KPIs. `name` is the scenario (preset) name, `run_id` the folder."""
+    defs = _scenario_defs(paths)
+    d = paths.scenarios_dir / meta["run_id"]
+    js = store.json(d / "results.json") or {}
+    s = js.get("summary", [])
+    name = str(meta.get("scenario") or js.get("scenario") or meta["run_id"])
+    current = store.data_fingerprint()
+    fp = meta.get("data_fingerprint")
+    variants = ["best"] + sorted(p.name for p in (d / "alternatives").iterdir()
+                                 if (p / "results.json").exists()) if (d / "alternatives").exists() else ["best"]
+    return clean(dict(
+            name=name, run_id=meta["run_id"], parent_run_id=meta.get("parent_run_id"),
+            created_at=meta.get("created_at"), archived=bool(meta.get("archived")), note=meta.get("note", ""),
+            baseline_id=meta.get("baseline_id"), baseline_name=meta.get("baseline_name"),
+            stale=(None if not fp or current is None else fp != current),
+            has_sensitivity=(d / "sensitivity.json").exists(),
+            label=meta.get("label") or js.get("scenario_label") or defs.get(name, {}).get("label", name),
+            description=meta.get("description") or js.get("scenario_description")
+            or defs.get(name, {}).get("description", ""),
             run_at=js.get("run_at"), stamp=js.get("stamp"), variants=variants,
             baseline_cost=_summary_value(s, "Baseline annual cost (EUR)"),
             cost=_summary_value(s, "Optimised annual cost (EUR)"),
@@ -324,5 +349,4 @@ def _scenario_list(store: Store, paths: Paths) -> list[dict]:
             sites_closed=_summary_value(s, "Sites closed"),
             lines_active=_summary_value(s, "Lines active (before → after)"),
             solver_status=_summary_value(s, "Solver status"), mip_gap=_summary_value(s, "MIP gap"),
-            reproducible=_summary_value(s, "Reproducible"))))
-    return sorted(out, key=lambda x: (order.index(x["name"]) if x["name"] in order else len(order), x["name"]))
+            reproducible=_summary_value(s, "Reproducible")))

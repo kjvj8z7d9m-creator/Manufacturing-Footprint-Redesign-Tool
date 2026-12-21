@@ -157,6 +157,7 @@ def summary_table(ctx: dict) -> pd.DataFrame:
     check = ctx["baseline_check"]
     rows = [
         ("Scenario", ctx["scenario"], ctx.get("scenario_label", "")),
+        ("Run id", ctx.get("run_id") or "", f"derived from {ctx['parent_run_id']}" if ctx.get("parent_run_id") else ""),
         ("Variant", ctx.get("variant", "best"),
          "best solution found" if ctx.get("variant", "best") == "best" else "near-optimal alternative (other footprint)"),
         ("Run at", ctx["run_at"], ""),
@@ -261,6 +262,7 @@ def write_results(ctx: dict, out_dir: Path) -> dict:
         shutil.copyfile(ctx["register_path"], snap)
     js = {name.lower(): df.replace({np.nan: None}).to_dict("records") for name, df in tables.items()}
     js["scenario"], js["stamp"] = ctx["scenario"], ctx["stamp"]
+    js["run_id"], js["parent_run_id"] = ctx.get("run_id"), ctx.get("parent_run_id")
     js["scenario_label"] = ctx.get("scenario_label", ctx["scenario"])
     js["scenario_description"] = ctx.get("scenario_description", "")
     js["variant"], js["run_at"] = ctx.get("variant", "best"), ctx["run_at"]

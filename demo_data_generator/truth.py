@@ -304,7 +304,9 @@ def build_truth(seed: int = 42) -> Truth:
                           reg.loc[ch.name, "wlon"] / reg.loc[ch.name, "bottles"])
             km_mkt = haversine_km(mlat, mlon, cand0.lat.values, cand0.lon.values)
             km = 0.5 * km_dist + 0.5 * km_mkt
-            score = (km + 300) * cand0.line_id.map(legacy).values * rng.uniform(0.9, 1.1, len(cand0))
+            # load-aware: an already busy line is less attractive, so the legacy footprint uses every line
+            busy = np.array([load[lid] / soft_cap[lid] for lid in cand0.line_id])
+            score = (km + 300) * cand0.line_id.map(legacy).values * rng.uniform(0.9, 1.1, len(cand0)) * (0.3 + busy)
             cand = cand0.assign(score=score).sort_values("score")
             vol = float(ch.bottles)
             max_lines = 1 if vol < 5e6 else int(min(4, 1 + vol // 15e6))
@@ -335,7 +337,7 @@ def build_truth(seed: int = 42) -> Truth:
     line_baseline = alloc.groupby(["product_id", "line_id"], as_index=False).bottles.sum()
 
     # Capacities: load / utilisation (deliberate over-capacity → closure levers)
-    util = rng.uniform(0.45, 0.88, len(lines))
+    util = rng.uniform(0.62, 0.90, len(lines))
     loads = lines.line_id.map(load).values
     cap = np.where(loads > 0, np.maximum(loads / util, 2e6), rng.uniform(4e6, 10e6, len(lines)))
     lines["capacity_bottles"] = (np.round(cap / 1e5) * 1e5).astype(int)

@@ -18,13 +18,18 @@ PIPELINE = [["backend.ingestion.run"], ["backend.quality.run"], ["backend.model.
 DEMO_DATA = [["demo_data_generator.messy"], ["demo_data_generator.client_answers"]]
 
 
-def commands(kind: str, scenario: str | None = None, allow_not_ready: bool = False) -> list[list[str]]:
+def commands(kind: str, scenario: str | None = None, allow_not_ready: bool = False,
+             parent: str | None = None) -> list[list[str]]:
     if kind == "pipeline":
         return PIPELINE
     if kind == "demo_data":
         return DEMO_DATA + PIPELINE
     if kind == "optimise":
         args = ["backend.optimization.run"] + (["--all"] if scenario in (None, "", "all") else ["--scenario", scenario])
+        if parent:
+            if scenario in (None, "", "all"):
+                raise ValueError("a rerun from a parent run needs one scenario, not all")
+            args += ["--parent", parent]
         return [args + (["--allow-not-ready"] if allow_not_ready else [])]
     if kind == "sensitivity":
         return [["backend.optimization.sensitivity", "--scenario", scenario or "opti"]]
@@ -63,12 +68,13 @@ class JobManager:
     def running(self) -> Job | None:
         return next((j for j in self.jobs.values() if j.status in ("queued", "running")), None)
 
-    def start(self, kind: str, scenario: str | None = None, allow_not_ready: bool = False) -> Job:
+    def start(self, kind: str, scenario: str | None = None, allow_not_ready: bool = False,
+              parent: str | None = None) -> Job:
         with self._lock:
             busy = self.running()
             if busy:
                 raise RuntimeError(f"A job is already running ({busy.kind}, {busy.id})")
-            job = Job(uuid.uuid4().hex[:8], kind, scenario, commands(kind, scenario, allow_not_ready))
+            job = Job(uuid.uuid4().hex[:8], kind, scenario, commands(kind, scenario, allow_not_ready, parent))
             self.jobs[job.id] = job
         threading.Thread(target=self._run, args=(job,), daemon=True).start()
         return job

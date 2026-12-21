@@ -7,10 +7,12 @@ import Quality from "./pages/Quality";
 import Assumptions from "./pages/Assumptions";
 import Constraints from "./pages/Constraints";
 import Results from "./pages/Results";
+import Library from "./pages/Library";
 
 const PAGES = [
   ["overview", "Overview", Overview],
   ["results", "Scenarios & map", Results],
+  ["library", "Scenario library", Library],
   ["constraints", "Constraints", Constraints],
   ["quality", "Data quality", Quality],
   ["data", "Data", Data],

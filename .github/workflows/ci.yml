@@ -21,5 +21,12 @@ jobs:
         run: ruff check
       - name: Types (mypy)
         run: mypy
+      - name: Fictional demo data and pipeline (the API tests read its outputs)
+        run: |
+          python -m demo_data_generator.messy
+          python -m demo_data_generator.client_answers
+          python -m backend.ingestion.run
+          python -m backend.quality.run
+          python -m backend.model.run
       - name: Tests (pytest, fictional data only)
         run: python -m pytest -q

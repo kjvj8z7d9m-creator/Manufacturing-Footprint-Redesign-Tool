@@ -8,10 +8,12 @@ import Assumptions from "./pages/Assumptions";
 import Constraints from "./pages/Constraints";
 import Results from "./pages/Results";
 import Library from "./pages/Library";
+import RunSetup from "./pages/RunSetup";
 import CenterOfGravity from "./pages/CenterOfGravity";
 
 const PAGES = [
   ["overview", "Overview", Overview],
+  ["run", "Run optimisation", RunSetup],
   ["results", "Scenarios & map", Results],
   ["library", "Scenario library", Library],
   ["cog", "Center of Gravity", CenterOfGravity],

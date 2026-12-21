@@ -43,6 +43,9 @@ CONSTRAINT_TYPES: dict[str, dict[str, Any]] = {
     "enable_greenfield": dict(scope=set(), needs=()),
     "enable_copacking": dict(scope=set(), needs=()),
     "enable_line_conversion": dict(scope=set(), needs=()),
+    # a business rule the model cannot express yet (client workshop, Excel template): kept visible in the register
+    # as "not supported — backend adaptation required", NEVER applied, never shown as enforced
+    "custom": dict(scope=set(), needs=("description",)),
 }
 OPTION_TYPES = {"enable_greenfield": "greenfield", "enable_copacking": "copacking",
                 "enable_line_conversion": "line_conversion"}
@@ -62,6 +65,11 @@ class Constraint(BaseModel):
     min_share: float | None = None
     max_share: float | None = None
     value: Any = None
+    # client-facing fields (constraints template); `mandatory` matters for custom rules that are not modelled
+    category: str = ""
+    entity: str = ""
+    mandatory: bool | None = None
+    comment: str = ""
 
     @model_validator(mode="after")
     def _check(self):
@@ -69,7 +77,7 @@ class Constraint(BaseModel):
         if spec is None:
             raise ValueError(f"unknown type '{self.type}' (allowed: {', '.join(CONSTRAINT_TYPES)})")
         for f in spec["needs"]:
-            if getattr(self, f) in (None, {}, []):
+            if getattr(self, f) in (None, {}, [], ""):
                 raise ValueError(f"type '{self.type}' needs '{f}'")
         if "one_of" in spec and not any(getattr(self, f) for f in spec["one_of"]):
             raise ValueError(f"type '{self.type}' needs at least one of {spec['one_of']}")
@@ -96,7 +104,11 @@ class Constraint(BaseModel):
 
     @property
     def is_applied(self) -> bool:
-        return self.status == "validated"
+        return self.status == "validated" and self.type != "custom"
+
+    @property
+    def is_supported(self) -> bool:
+        return self.type != "custom"
 
 
 @dataclass
@@ -200,7 +212,7 @@ def compile_constraints(data: Consolidated, register: Register | None = None) ->
         return out
 
     for c in register.constraints:
-        row = dict(constraint_id=c.id, type=c.type, status=c.status, applied=c.is_applied,
+        row = dict(constraint_id=c.id, type=c.type, status=c.status, applied=c.is_applied, supported=c.is_supported,
                    description=c.description, products_in_scope=None, sites_in_scope=None, pairs_forbidden=0,
                    note="")
         if c.type == "liquid_segregation":
@@ -309,6 +321,13 @@ def compile_constraints(data: Consolidated, register: Register | None = None) ->
             if c.is_applied:
                 options[OPTION_TYPES[c.type]] = bool(c.value)
             row["note"] = f"value = {c.value}"
+
+        elif c.type == "custom":
+            row["note"] = ("NOT SUPPORTED — backend adaptation required; never applied"
+                           + (" (MANDATORY for the client)" if c.mandatory else ""))
+            if c.mandatory and c.status != "rejected":
+                findings.append(dict(constraint_id=c.id, status=c.status, severity="warning", key=c.entity,
+                                     message="Mandatory client rule not modelled: results do not enforce it"))
 
         row["pairs_forbidden"] = int(len(effects.get(c.id, ())))
         impact.append(row)

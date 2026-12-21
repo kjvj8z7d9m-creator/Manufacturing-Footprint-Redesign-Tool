@@ -407,3 +407,94 @@ def test_each_run_has_its_own_folder_and_meta(result):
 def test_rerun_from_an_unknown_parent_is_refused(round2, tmp_path):
     with pytest.raises(ValueError):
         optimise("opti", xlsx=round2["xlsx"], out_root=tmp_path / "scenarios", parent="does-not-exist")
+
+
+# --------------------------------------------------------------------------- #
+# Step 4b / 5: run settings (objective, closure rules) and the DC layer
+# --------------------------------------------------------------------------- #
+def test_recurring_only_objective_reports_one_offs_but_does_not_optimise_them():
+    sites = tiny().sites.assign(closure_annualised_eur=[1000.0, 1000.0], closure_cost_eur=[5000.0, 5000.0])
+    net = tiny(sites=sites)
+    sol = solve(build_model(net), net, EXACT)
+    assert sol.o["B"] == 1                                         # closing B costs 1000 a year: keep it
+    rec = tiny(sites=sites.copy(), objective="recurring_only")
+    sol2 = solve(build_model(rec), rec, EXACT)
+    assert sol2.o["B"] == 0                                        # one-offs ignored by the optimiser…
+    assert sol2.costs["closure_annualised"] == pytest.approx(1000)  # …but still costed and reported
+    assert sol2.objective == pytest.approx(sum(sol2.costs.values()))
+
+
+def test_settings_are_checked():
+    from backend.optimization.run import check_settings
+    assert check_settings({"objective": "recurring_only", "optimise_dc": True, "max_dc_closures": 2})
+    for bad in ({"teleport": 1}, {"objective": "max_profit"}, {"optimise_dc": "yes"}, {"max_site_closures": -1},
+                {"max_site_closures": True}):
+        with pytest.raises(ValueError):
+            check_settings(bad)
+
+
+def test_no_site_closure_setting_locks_every_site():
+    from backend.optimization.run import apply_settings
+    inst = apply_settings(tiny(), {"allow_site_closures": False}, None, None, {})
+    sol = solve(build_model(inst), inst, EXACT)
+    assert sol.o.to_dict() == {"A": 1, "B": 1}
+
+
+def _dc_instance(**over):
+    """Two DCs (K1 near market M1, K2 near M2). K2 is expensive to run: with the DC layer it closes and M2 is
+    served from K1 at a higher last-mile cost (10 + 30 × 0.5 = 25 < 100 of K2 fixed cost)."""
+    from backend.model.costs import DcNetwork
+    dcs = pd.DataFrame(dict(dc_id=["K1", "K2"], name=["K1", "K2"], region=["R", "R"], lat=[0.0, 0.0], lon=[0.0, 1.0],
+                            fixed_cost_eur=[10.0, 100.0], closure_cost_eur=[50.0, 50.0],
+                            closure_annualised_eur=[10.0, 10.0]))
+    lm = pd.DataFrame(dict(market_id=["M1", "M1", "M2", "M2"], dc_id=["K1", "K2", "K1", "K2"], km=[1, 2, 2, 1],
+                           eur_per_bottle=[0.1, 0.5, 0.5, 0.1], current=[True, False, False, True]))
+    md = pd.DataFrame(dict(product_id=["P1", "P2", "P3"], market_id=["M1", "M2", "M1"], bottles=[30.0, 30.0, 20.0]))
+    dcn = DcNetwork(dcs, lm, md, pd.DataFrame(columns=["component", "key", "message"]))
+    return tiny(dc=dcn, **over)
+
+
+def test_dc_layer_closes_an_expensive_dc_and_reassigns_its_market():
+    inst = _dc_instance()
+    sol = solve(build_model(inst), inst, EXACT)
+    assert sol.w.to_dict() == {"K1": 1, "K2": 0}
+    assert set(zip(sol.f.market_id, sol.f.dc_id)) == {("M1", "K1"), ("M2", "K1")}
+    assert sol.costs["dc_fixed"] == pytest.approx(10) and sol.costs["dc_closure_annualised"] == pytest.approx(10)
+    assert sol.costs["last_mile_transport"] == pytest.approx(50 * 0.1 + 30 * 0.5)
+    lock = _dc_instance(limits={"max_capex": None, "max_closures": None, "max_dc_closures": 0})
+    sol2 = solve(build_model(lock), lock, EXACT)
+    assert sol2.w.to_dict() == {"K1": 1, "K2": 1}
+
+
+def test_dc_layer_baseline_keeps_todays_dcs():
+    from backend.optimization.model import baseline_solution
+    inst = _dc_instance()
+    flows = pd.DataFrame(dict(product_id=["P1", "P2", "P3"], site_id=["B", "A", "A"], dc_id=["K1", "K2", "K1"],
+                              bottles=[30.0, 30.0, 20.0]))
+    base = baseline_solution(inst, flows)
+    assert base.w.to_dict() == {"K1": 1, "K2": 1} and base.costs["dc_fixed"] == pytest.approx(110)
+    assert base.costs["last_mile_transport"] == pytest.approx(50 * 0.1 + 30 * 0.1)
+
+
+def test_infeasibility_diagnosis_tests_one_rule_at_a_time(monkeypatch):
+    """The diagnosis switches off one applied rule at a time and reports those that make the model feasible;
+    it never changes the register. (Solver mocked: only the logic is tested here.)"""
+    import backend.optimization.run as R
+    from backend.model.constraints import compile_constraints
+    from backend.model.costs import unit_costs
+    from tests._truth import truth
+    d = truth()
+    comp = compile_constraints(d)
+    applied = [c.id for c in comp.register.constraints if c.is_applied]
+    culprit = applied[0]
+
+    def fake_solve(m, inst, cfg=None, zero=1.0):
+        if culprit in inst.applied_constraints:
+            raise RuntimeError("No feasible solution found (solver status: infeasible).")
+        return None
+    monkeypatch.setattr(R, "solve", fake_solve)
+    monkeypatch.setattr(R, "build_model", lambda inst, *a, **k: None)
+    diag = R.diagnose_infeasibility(d, comp, unit_costs(d), {}, {}, max_tests=3)
+    assert diag["tested"] == min(3, len(applied))
+    assert [t["constraint_id"] for t in diag["tests"] if t["feasible_without"]] == [culprit]
+    assert all(c.is_applied for c in comp.register.constraints if c.id in applied)   # register untouched

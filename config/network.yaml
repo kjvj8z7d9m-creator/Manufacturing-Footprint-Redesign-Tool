@@ -1,0 +1,24 @@
+# Network of the reference case (spirits) and which layers the optimisation may change
+# =====================================================================
+# raw materials (local) → distillery → [bulk] → bottling site → [finished goods] → distribution centre → market
+#
+# supported: the optimisation model has the decisions for this layer
+# default:   optimised by default when a run is launched (the dashboard's run form shows the others as options)
+# Adapting the tool to another client usually starts here: describe its chain, then add the missing decisions
+# to backend/optimization/model.py (see docs/specs/00_scoping.md).
+layers:
+  distillery:
+    label: "Distilleries"
+    supported: false
+    default: false
+    note: "Fixed in V1: liquid origins and rules of origin depend on them"
+  bottling:
+    label: "Bottling sites and lines"
+    supported: true
+    default: true
+    note: "Production allocation, line stops, site closures (scenario caps)"
+  dc:
+    label: "Distribution centres"
+    supported: true
+    default: false
+    note: "Open / close DCs and re-assign markets to DCs (last-mile cost DC → market, DC fixed and closure costs)"

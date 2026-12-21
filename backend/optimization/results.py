@@ -14,7 +14,7 @@ import pandas as pd
 from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
 
-from .model import COST_COMPONENTS, Instance, Solution
+from .model import COST_COMPONENTS, ONE_OFF_COMPONENTS, Instance, Solution
 
 HEADER_FILL = PatternFill("solid", fgColor="1F3864")
 LEVER_LABELS = {
@@ -26,6 +26,9 @@ LEVER_LABELS = {
     "fg_transport": "Finished-goods transport site → DC",
     "closure_annualised": "Closure costs (annualised one-off)",
     "transfer_annualised": "Transfer costs (annualised one-off)",
+    "dc_fixed": "DC fixed costs",
+    "last_mile_transport": "Last-mile transport DC → market",
+    "dc_closure_annualised": "DC closure costs (annualised one-off)",
 }
 NOT_VALIDATED = "NOT VALIDATED DATA"
 
@@ -145,13 +148,24 @@ def one_off_transfers(sol: Solution, inst: Instance) -> float:
                  + inst.qualification_cost * len(new_product_sites(sol, inst)))
 
 
+def _not_modelled(impact: pd.DataFrame | None) -> str:
+    """Mandatory client rules that the model cannot express (custom type, not rejected): never silently omitted."""
+    if impact is None or not len(impact) or "type" not in impact:
+        return "-"
+    cm = impact[(impact.type == "custom") & (impact.status != "rejected") & impact.note.str.contains("MANDATORY")]
+    return ", ".join(cm.constraint_id) or "-"
+
+
 def summary_table(ctx: dict) -> pd.DataFrame:
     base, scen, inst = ctx["baseline"], ctx["solution"], ctx["instance"]
     closures = float((inst.sites.set_index("site_id").closure_cost_eur * (1 - scen.o)).sum())
+    dc_closures = (float((inst.dc.dcs.set_index("dc_id").closure_cost_eur * (1 - scen.w)).sum())
+                   if inst.dc is not None and len(scen.w) else 0.0)
     transfers = one_off_transfers(scen, inst)
-    one_off = closures + transfers
-    recurring_base = base.objective - base.costs["closure_annualised"] - base.costs["transfer_annualised"]
-    recurring_scen = scen.objective - scen.costs["closure_annualised"] - scen.costs["transfer_annualised"]
+    one_off = closures + dc_closures + transfers
+    recurring_base = base.objective - sum(base.costs[c] for c in ONE_OFF_COMPONENTS)
+    recurring_scen = scen.objective - sum(scen.costs[c] for c in ONE_OFF_COMPONENTS)
+    settings = ctx.get("settings") or {}
     recurring_savings = recurring_base - recurring_scen
     closed = sorted(scen.o.index[scen.o == 0])
     check = ctx["baseline_check"]
@@ -163,14 +177,23 @@ def summary_table(ctx: dict) -> pd.DataFrame:
         ("Run at", ctx["run_at"], ""),
         ("Data readiness", ctx["stamp"], "READINESS sheet of data/model/model_review.xlsx"),
         ("Constraints applied (validated)", ", ".join(inst.applied_constraints), "snapshot: CONSTRAINTS sheet"),
+        ("Client rules NOT modelled (mandatory)", _not_modelled(ctx.get("constraints")),
+         "custom rules: results do not enforce them — see the CONSTRAINTS sheet"),
         ("Options", ", ".join(f"{k}={v}" for k, v in inst.options.items()), ""),
+        ("Objective", inst.objective,
+         "total annual cost incl. annualised one-offs" if inst.objective == "net_of_one_offs"
+         else "recurring costs only: one-off costs are reported, not optimised"),
+        ("Optimised layers", "bottling + distribution centres" if inst.dc is not None else "bottling",
+         "distilleries and market demand fixed"),
+        ("Run settings", ", ".join(f"{k}={v}" for k, v in settings.items()) or "scenario defaults", ""),
         ("", "", ""),
         ("Baseline annual cost (EUR)", base.objective, "today's allocation, costed with the optimisation's objective"),
         ("Optimised annual cost (EUR)", scen.objective, "including annualised one-off costs"),
         ("Annual savings (EUR)", base.objective - scen.objective, "net of annualised one-off costs"),
         ("Annual savings (%)", (base.objective - scen.objective) / base.objective, ""),
         ("Recurring savings before one-offs (EUR/year)", recurring_savings, "operating costs only"),
-        ("One-off: closures (EUR)", closures, ""),
+        ("One-off: closures (EUR)", closures, "bottling sites"),
+        ("One-off: DC closures (EUR)", dc_closures, "" if inst.dc is not None else "DC layer not optimised"),
         ("One-off: transfers (EUR)", transfers,
          f"{inst.transfer_cost_per_bottle:g} EUR per bottle moved + {inst.qualification_cost:,.0f} EUR per product "
          f"qualified on a new site"),
@@ -184,6 +207,8 @@ def summary_table(ctx: dict) -> pd.DataFrame:
         ("Bottling sites open (before → after)", f"{int(base.o.sum())} → {int(scen.o.sum())}", ""),
         ("Sites closed", ", ".join(closed) or "-", ""),
         ("Lines active (before → after)", f"{int(base.u.sum())} → {int(scen.u.sum())}", ""),
+        ("DCs open (before → after)", f"{int(base.w.sum())} → {int(scen.w.sum())}" if inst.dc is not None else "-",
+         ", ".join(sorted(scen.w.index[scen.w == 0])) or "no DC closed" if inst.dc is not None else "DCs fixed"),
         ("Volume transferred (bottles)", float(scen.t.bottles.sum()),
          f"{scen.t.bottles.sum() / max(base.x.bottles.sum(), 1):.1%} of baseline production"),
         ("Volume bottled — baseline (bottles)", float(base.x.bottles.sum()), "client's current production"),
@@ -229,6 +254,22 @@ def _write(xw, name: str, df: pd.DataFrame, widths: dict | None = None):
     ws.auto_filter.ref = ws.dimensions
 
 
+def dc_table(base: Solution, scen: Solution, inst: Instance) -> pd.DataFrame:
+    """Each DC: open / closed, markets and volume served before / after (DC layer only)."""
+    md = inst.dc.market_demand.groupby("market_id").bottles.sum() if inst.dc is not None else pd.Series(dtype=float)
+    rows = []
+    for k, r in (inst.dc.dcs.set_index("dc_id").iterrows() if inst.dc is not None else []):
+        fb, fs = base.f[base.f.dc_id == k], scen.f[scen.f.dc_id == k]
+        rows.append(dict(dc_id=k, name=r["name"], region=r["region"], lat=r["lat"], lon=r["lon"],
+                         status="open" if int(scen.w.get(k, 1)) == 1 else "closed",
+                         markets_before=int(len(fb)), markets_after=int(len(fs)),
+                         volume_before=float((fb.share * fb.market_id.map(md)).sum()),
+                         volume_after=float((fs.share * fs.market_id.map(md)).sum()),
+                         fixed_cost_eur=r["fixed_cost_eur"],
+                         closure_one_off_eur=r["closure_cost_eur"] if int(scen.w.get(k, 1)) == 0 else 0.0))
+    return pd.DataFrame(rows)
+
+
 def write_results(ctx: dict, out_dir: Path) -> dict:
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -242,6 +283,8 @@ def write_results(ctx: dict, out_dir: Path) -> dict:
         "FLOWS": flow_table(scen, inst, data),
         "CONSTRAINTS": ctx["constraints"],
     }
+    if inst.dc is not None:
+        tables["DCS"] = dc_table(base, scen, inst)
     if ctx.get("model_card") is not None:
         tables["MODEL"] = ctx["model_card"]
     if ctx.get("alternatives") is not None and len(ctx["alternatives"]):

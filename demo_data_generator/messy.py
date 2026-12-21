@@ -245,12 +245,13 @@ class Messer:
         sites = t.sites.copy()
         btl = sites.site_type == "bottling"
         keep_fc = rng.random(len(sites)) < 0.5
-        sites.loc[~keep_fc | ~btl, "fixed_cost_eur"] = np.nan
+        sites.loc[~keep_fc & btl, "fixed_cost_eur"] = np.nan   # DC costs stay in the template (DC layer)
         for i in sites[keep_fc & btl].index:
             if rng.random() < 0.25:  # template figure ≠ client P&L
                 sites.loc[i, "fixed_cost_eur"] = round(sites.loc[i, "fixed_cost_eur"] * 1.12, -3)
                 conflicts.append(["sites", sites.loc[i, "site_id"], "fixed_cost_eur"])
-        sites.loc[rng.random(len(sites)) > 0.7, "closure_cost_eur"] = np.nan
+        blank = rng.random(len(sites)) > 0.7
+        sites.loc[blank & (sites.site_type == "bottling").to_numpy(), "closure_cost_eur"] = np.nan
 
         lines = t.lines.copy()
         lines.loc[rng.random(len(lines)) > 0.30, "liquid_type"] = None

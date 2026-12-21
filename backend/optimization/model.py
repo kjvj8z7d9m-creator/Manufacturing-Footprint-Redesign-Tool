@@ -56,11 +56,15 @@ import pandas as pd
 import pyomo.environ as pyo
 
 from backend.model.constraints import Compiled
-from backend.model.costs import UnitCosts
+from backend.model.costs import DcNetwork, UnitCosts
 from backend.model.io import Consolidated
 
 COST_COMPONENTS = ["site_fixed", "line_fixed", "variable_conversion", "dry_goods", "bulk_transport", "fg_transport",
-                   "closure_annualised", "transfer_annualised"]
+                   "closure_annualised", "transfer_annualised", "dc_fixed", "last_mile_transport",
+                   "dc_closure_annualised"]
+ONE_OFF_COMPONENTS = ("closure_annualised", "transfer_annualised", "dc_closure_annualised")
+DC_COMPONENTS = ("dc_fixed", "last_mile_transport", "dc_closure_annualised")   # zero unless the DC layer is on
+OBJECTIVES = ("net_of_one_offs", "recurring_only")
 
 
 class OptionNotAvailable(RuntimeError):
@@ -87,6 +91,8 @@ class Instance:
         columns=["constraint_id", "site_id", "baseline_bottles", "bottles"]))   # applied minimum site volumes
     qualification_cost: float = 0.0   # one-off EUR per product bottled on a site where it is not bottled today
     min_new_volume: float = 0.0       # minimum annual bottles of a product on a site where it is not bottled today
+    dc: DcNetwork | None = None       # DC layer: open / close DCs and re-assign markets (None = DCs fixed)
+    objective: str = "net_of_one_offs"   # or "recurring_only": one-off costs reported, not optimised
 
     @property
     def max_utilisation(self) -> float:
@@ -202,7 +208,12 @@ def build_model(inst: Instance, capex_counts: tuple[str, ...] = ("closures", "tr
 
     if y_index is None:
         ps = pairs[["product_id", "site_id"]].drop_duplicates()
-        y_index = ps.merge(inst.demand[["product_id", "dc_id"]], on="product_id")
+        if inst.dc is not None:   # every DC that may serve one of the product's markets
+            pk = inst.dc.market_demand[["product_id", "market_id"]].merge(
+                inst.dc.last_mile[["market_id", "dc_id"]], on="market_id")[["product_id", "dc_id"]].drop_duplicates()
+        else:
+            pk = inst.demand[["product_id", "dc_id"]]
+        y_index = ps.merge(pk, on="product_id")
         y_index = y_index[[(s, k) in fg_cost for s, k in zip(y_index.site_id, y_index.dc_id)]]
     y_keys = list(zip(y_index.product_id, y_index.site_id, y_index.dc_id))
     x_keys = list(zip(pairs.product_id, pairs.line_id))
@@ -224,6 +235,17 @@ def build_model(inst: Instance, capex_counts: tuple[str, ...] = ("closures", "tr
         {(p, site_of_line[l]) for p, l in x_keys} - in_base)
     m.N = pyo.Set(initialize=new_ps, dimen=2, ordered=True)
     m.z = pyo.Var(m.N, within=pyo.Binary)
+    # DC layer: w[k] DC open, f[m,k] share of market m served by DC k (candidates only)
+    dcn = inst.dc
+    dcs = dcn.dcs.set_index("dc_id") if dcn is not None else pd.DataFrame()
+    lm = dcn.last_mile if dcn is not None else pd.DataFrame(columns=["market_id", "dc_id", "eur_per_bottle"])
+    mkt_total = dcn.market_demand.groupby("market_id").bottles.sum().to_dict() if dcn is not None else {}
+    lm = lm[lm.market_id.isin(list(mkt_total))]
+    m.K = pyo.Set(initialize=list(dcs.index), ordered=True)
+    m.F = pyo.Set(initialize=list(zip(lm.market_id, lm.dc_id)), dimen=2, ordered=True)
+    m.w = pyo.Var(m.K, within=pyo.Binary)
+    m.f = pyo.Var(m.F, bounds=(0, 1))
+    lm_cost = {(a, k): c for a, k, c in zip(lm.market_id, lm.dc_id, lm.eur_per_bottle)}
 
     sites = inst.sites.set_index("site_id")
     lines = inst.lines.set_index("line_id")
@@ -242,11 +264,20 @@ def build_model(inst: Instance, capex_counts: tuple[str, ...] = ("closures", "tr
         "fg_transport": lambda: q(fg_cost[(s, k)] * m.y[p, s, k] for p, s, k in m.Y),
         "transfer_annualised": lambda: (q(A * inst.transfer_cost_per_bottle * m.t[k] for k in m.T)
                                         + q(A * inst.qualification_cost * m.z[k] for k in m.N)),
+        "dc_fixed": lambda: q(dcs.at[k, "fixed_cost_eur"] * m.w[k] for k in m.K),
+        "last_mile_transport": lambda: q(lm_cost[(a, k)] * mkt_total[a] * m.f[a, k] for a, k in m.F),
+        "dc_closure_annualised": lambda: q(dcs.at[k, "closure_annualised_eur"] * (1 - m.w[k]) for k in m.K),
     }[c]())
-    m.obj = pyo.Objective(expr=q(m.cost[c] for c in COST_COMPONENTS), sense=pyo.minimize)
+    if inst.objective not in OBJECTIVES:
+        raise ValueError(f"objective must be one of {OBJECTIVES}, not {inst.objective!r}")
+    in_objective = [c for c in COST_COMPONENTS
+                    if inst.objective == "net_of_one_offs" or c not in ONE_OFF_COMPONENTS]
+    m.total = pyo.Expression(expr=q(m.cost[c] for c in COST_COMPONENTS))   # always reported
+    m.obj = pyo.Objective(expr=q(m.cost[c] for c in in_objective), sense=pyo.minimize)
     m.transfer_one_off = pyo.Expression(expr=q(inst.transfer_cost_per_bottle * m.t[k] for k in m.T)
                                         + q(inst.qualification_cost * m.z[k] for k in m.N))
     m.one_off = pyo.Expression(expr=q(sites.at[s, "closure_cost_eur"] * (1 - m.o[s]) for s in m.S)
+                               + q(dcs.at[k, "closure_cost_eur"] * (1 - m.w[k]) for k in m.K)
                                + m.transfer_one_off)
     if not with_constraints:
         return m
@@ -263,12 +294,29 @@ def build_model(inst: Instance, capex_counts: tuple[str, ...] = ("closures", "tr
         y_by_pk.setdefault((p, k), []).append((p, s, k))
         y_by_ps.setdefault((p, s), []).append((p, s, k))
 
-    dem = {(p, k): b for p, k, b in zip(inst.demand.product_id, inst.demand.dc_id, inst.demand.bottles)}
-    unreachable = [pk for pk in dem if pk not in y_by_pk]
-    if unreachable:
-        raise RuntimeError(f"{len(unreachable)} (product, DC) demands cannot be served by any allowed site, "
-                           f"e.g. {unreachable[:5]}")
-    m.demand = pyo.Constraint(list(dem), rule=lambda m, p, k: q(m.y[i] for i in y_by_pk[(p, k)]) == dem[(p, k)])
+    if dcn is None:
+        dem = {(p, k): b for p, k, b in zip(inst.demand.product_id, inst.demand.dc_id, inst.demand.bottles)}
+        unreachable = [pk for pk in dem if pk not in y_by_pk]
+        if unreachable:
+            raise RuntimeError(f"{len(unreachable)} (product, DC) demands cannot be served by any allowed site, "
+                               f"e.g. {unreachable[:5]}")
+        m.demand = pyo.Constraint(list(dem), rule=lambda m, p, k: q(m.y[i] for i in y_by_pk[(p, k)]) == dem[(p, k)])
+    else:
+        # DC layer: what reaches DC k = the demand of the markets it serves; each market is fully served
+        md = dcn.market_demand
+        cand: dict[str, list] = {}
+        for a, k in m.F:
+            cand.setdefault(a, []).append(k)
+        dterms: dict[tuple, list] = {}
+        for p, a, b in zip(md.product_id, md.market_id, md.bottles):
+            for k in cand.get(a, []):
+                dterms.setdefault((p, k), []).append((float(b), a))
+        m.demand = pyo.Constraint(list(dterms), rule=lambda m, p, k: (
+            q(m.y[i] for i in y_by_pk.get((p, k), [])) == q(b * m.f[a, k] for b, a in dterms[(p, k)])))
+        m.assign = pyo.Constraint(list(cand), rule=lambda m, a: q(m.f[a, k] for k in cand[a]) == 1)
+        m.dc_open = pyo.Constraint(m.F, rule=lambda m, a, k: m.f[a, k] <= m.w[k])
+        if inst.limits.get("max_dc_closures") is not None:
+            m.max_dc_closures = pyo.Constraint(expr=q(1 - m.w[k] for k in m.K) <= float(inst.limits["max_dc_closures"]))
     ps_keys = sorted(set(x_by_ps) | set(y_by_ps))
     m.conservation = pyo.Constraint(ps_keys, rule=lambda m, p, s: (
         q(m.y[i] for i in y_by_ps.get((p, s), [])) == q(m.x[i] for i in x_by_ps.get((p, s), []))))
@@ -342,6 +390,8 @@ class Solution:
     o: pd.Series                 # site_id → 0/1
     u: pd.Series                 # line_id → 0/1
     t: pd.DataFrame              # product_id, site_id, bottles
+    w: pd.Series = field(default_factory=lambda: pd.Series(dtype=int, name="open"))       # dc_id → 0/1 (DC layer)
+    f: pd.DataFrame = field(default_factory=lambda: pd.DataFrame(columns=["market_id", "dc_id", "share"]))
 
 
 def solve(m: pyo.ConcreteModel, inst: Instance, solver_cfg: dict | None = None, zero: float = 1.0) -> Solution:
@@ -377,7 +427,9 @@ def solve(m: pyo.ConcreteModel, inst: Instance, solver_cfg: dict | None = None, 
     res.solution_loader.load_vars()
     obj, bound = float(res.best_feasible_objective), float(res.best_objective_bound)
     gap = abs(obj - bound) / max(abs(obj), 1e-9)
-    return _read(m, inst, status, obj, bound, gap, secs, zero)
+    # the reported objective is always the total annual cost (one-offs included), whatever was optimised;
+    # bound and gap stay those of the optimised objective
+    return _read(m, inst, status, float(pyo.value(m.total)), bound, gap, secs, zero)
 
 
 # --------------------------------------------------------------------------- #
@@ -462,7 +514,7 @@ def exclude_footprint(m: pyo.ConcreteModel, open_sites: pd.Series) -> bool:
 
 def evaluate(m: pyo.ConcreteModel, inst: Instance, zero: float = 1.0) -> Solution:
     """Reads a model whose variables are all fixed (e.g. the baseline allocation): no solver needed."""
-    obj = float(pyo.value(m.obj))
+    obj = float(pyo.value(m.total))
     return _read(m, inst, "evaluated", obj, obj, 0.0, 0.0, zero)
 
 
@@ -476,9 +528,11 @@ def _read(m, inst, status, obj, bound, gap, secs, zero) -> Solution:
     o = pd.Series({s: int(round(m.o[s].value or 0)) for s in m.S}, name="open")
     u = pd.Series({l: int(round(m.u[l].value or 0)) for l in m.L}, name="active")
     costs = {c: float(pyo.value(m.cost[c])) for c in COST_COMPONENTS}
+    w = pd.Series({k: int(round(m.w[k].value or 0)) for k in m.K}, name="open", dtype=int)
+    f = pd.DataFrame([(a, k, m.f[a, k].value or 0.0) for a, k in m.F], columns=["market_id", "dc_id", "share"])
     return Solution(status, obj, bound, gap, secs, costs, float(pyo.value(m.one_off)),
                     x[x.bottles > zero].reset_index(drop=True), y[y.bottles > zero].reset_index(drop=True),
-                    o, u, t[t.bottles > zero].reset_index(drop=True))
+                    o, u, t[t.bottles > zero].reset_index(drop=True), w, f[f.share > 1e-6].reset_index(drop=True))
 
 
 # --------------------------------------------------------------------------- #
@@ -508,4 +562,10 @@ def baseline_solution(inst: Instance, fg_flows: pd.DataFrame, zero: float = 1.0)
         m.u[l].fix(1)
     for k in m.T:
         m.t[k].fix(0)
+    for k in m.K:
+        m.w[k].fix(1)
+    if inst.dc is not None:      # today's market → DC assignment
+        cur = set(zip(inst.dc.last_mile.market_id[inst.dc.last_mile.current], inst.dc.last_mile.dc_id[inst.dc.last_mile.current]))
+        for a, k in m.F:
+            m.f[a, k].fix(1.0 if (a, k) in cur else 0.0)
     return evaluate(m, inst, zero)

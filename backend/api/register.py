@@ -87,7 +87,8 @@ def create(path: Path, entry: dict, author: str = "dashboard") -> dict:
             and str(c["id"][1:]).isdigit()]
     new = {"id": f"C{(max(nums) + 1 if nums else 1):03d}", "type": entry["type"],
            "description": entry.get("description", "")}
-    for k in ("scope", "distill_in", "bottle_in", "min_share", "max_share", "value", "rationale"):
+    for k in ("scope", "distill_in", "bottle_in", "min_share", "max_share", "value", "rationale", "category", "entity",
+              "mandatory", "comment"):
         if entry.get(k) not in (None, "", {}):
             new[k] = entry[k]
     new["status"] = "proposed"

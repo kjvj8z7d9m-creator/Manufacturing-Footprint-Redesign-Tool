@@ -25,7 +25,7 @@ from backend.model.schemas import TABLES
 from backend.optimization import library
 from backend.quality import decisions as dec
 
-from . import register, routes_location, routes_runs
+from . import register, routes_constraints, routes_location, routes_runs
 from .jobs import JobManager
 from .store import Paths, Store, clean, records
 
@@ -79,6 +79,7 @@ class JobIn(BaseModel):
     scenario: str | None = None     # optimise: a scenario name or "all"
     allow_not_ready: bool = False
     parent: str | None = None       # optimise: run id this rerun is derived from
+    settings: dict[str, Any] | None = None   # optimise: launch options (backend.optimization.run.RUN_SETTINGS)
 
 
 def create_app(root: Path | str = ROOT) -> FastAPI:
@@ -194,7 +195,8 @@ def create_app(root: Path | str = ROOT) -> FastAPI:
         items = []
         for c in register.read(paths.constraints):
             imp = impact.get(c["id"], {})
-            items.append(dict(c, products_in_scope=imp.get("products_in_scope"), sites_in_scope=imp.get("sites_in_scope"),
+            items.append(dict(c, supported=c.get("type") != "custom",
+                              products_in_scope=imp.get("products_in_scope"), sites_in_scope=imp.get("sites_in_scope"),
                               pairs_forbidden=imp.get("pairs_forbidden"), note=imp.get("note"),
                               checks=[x for x in checks if x.get("constraint_id") == c["id"]]))
         return clean(dict(constraints=items, types=sorted(CONSTRAINT_TYPES), product_keys=sorted(PRODUCT_KEYS),
@@ -258,7 +260,8 @@ def create_app(root: Path | str = ROOT) -> FastAPI:
     @app.post("/api/jobs", status_code=202)
     def start_job(body: JobIn):
         try:
-            return jobs.start(body.kind, body.scenario, body.allow_not_ready, parent=body.parent).view()
+            return jobs.start(body.kind, body.scenario, body.allow_not_ready, parent=body.parent,
+                              settings=body.settings).view()
         except ValueError as e:
             raise HTTPException(422, str(e)) from e
         except RuntimeError as e:
@@ -277,6 +280,8 @@ def create_app(root: Path | str = ROOT) -> FastAPI:
 
     # ------------------------------------------------------------------ feature modules
     routes_runs.register(app, paths, store, jobs)
+    routes_runs.register_setup(app, paths)
+    routes_constraints.register(app, paths, store, jobs)
     routes_location.register(app, paths, store, jobs)   # Center of Gravity page (benchmarks, CoG runs)
 
     # ------------------------------------------------------------------ built dashboard

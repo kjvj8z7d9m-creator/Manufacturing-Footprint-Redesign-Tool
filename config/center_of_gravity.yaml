@@ -1,0 +1,49 @@
+# Center of Gravity (step 11) — settings
+# =====================================================================
+# Read by backend/location/run.py (python -m backend.location.run). The benchmark database is described in
+# config/benchmarks.yaml; the client data used is ONLY the demand by market (consolidated Excel: demand, markets).
+# Market coordinates: config/reference/countries.csv (one representative point per country).
+
+archetype: bottling            # site archetype of the benchmark database: bottling | distillery | dc
+
+# Number of sites. n_sites: null → the solver chooses (within min_sites / max_sites); an integer → imposed.
+n_sites: null
+min_sites: 1
+max_sites: null                # null = no upper limit
+
+# transport_only: true → classic demand-weighted Center of Gravity (p-median): transport cost only, capacity
+# not modelled, and the number of sites MUST be imposed (n_sites, or --n-sites). A sanity check of the full-cost run.
+transport_only: false
+
+# Candidate locations are generated from the benchmark `locations` table (one candidate per row).
+# Optional filters (empty = every location): reference regions of countries.csv, ISO2 countries.
+candidate_regions: []
+candidate_countries: []
+
+# Demand aggregation: by market country (default); optionally split by product category (same costs, but the
+# assignment table shows which category is served from where).
+by_category: false
+
+# Optional inbound bulk transport from the FIXED distilleries of the consolidated data (sites.site_type =
+# distillery, products.distillery_id, products.liters_per_bottle), at the benchmark bulk rate of the
+# distillery's region. Off by default: early in an engagement the distillery data may be missing.
+inbound_bulk: false
+
+# Planned maximum utilisation of the capacity modules (share of the module capacity). Assumption to validate.
+max_utilisation: 0.85
+
+# Annualisation of capex. Read from the consolidated `parameters` table (wacc, amortization_years,
+# annualization_method) when present; otherwise these values are used and flagged as an ASSUMPTION in the results.
+annualisation:
+  method: crf                  # crf | linear
+  wacc: 0.08
+  years: 10
+
+solver:
+  mip_gap: 0.001               # relative MIP gap (0.1 %): the model is small
+  time_limit_s: 300            # safety net (the fictional data solves in seconds)
+  random_seed: 0               # fixed seed → reproducible
+  threads: null
+  log: false
+
+output_dir: data/center_of_gravity

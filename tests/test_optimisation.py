@@ -394,3 +394,16 @@ def test_one_off_transfers_reported_with_qualifications():
     sol = solve(build_model(inst), inst, EXACT)
     assert new_product_sites(sol, inst) == {("P1", "A")}
     assert one_off_transfers(sol, inst) == pytest.approx(30 * 1.0 + 100.0)
+
+
+def test_each_run_has_its_own_folder_and_meta(result):
+    from backend.optimization import library
+    assert result["out_dir"].name == result["run_id"] and result["run_id"].startswith("opti-")
+    meta = library.read_meta(result["out_dir"])
+    assert meta["scenario"] == "opti" and meta["parent_run_id"] is None and not meta["archived"]
+    assert meta["data_fingerprint"] == result["fingerprints"]["data"] and meta["solver_status"] == result["solution"].status
+
+
+def test_rerun_from_an_unknown_parent_is_refused(round2, tmp_path):
+    with pytest.raises(ValueError):
+        optimise("opti", xlsx=round2["xlsx"], out_root=tmp_path / "scenarios", parent="does-not-exist")

@@ -15,6 +15,7 @@ export const api = {
   get: <T = any>(path: string) => call<T>(path),
   put: <T = any>(path: string, data: unknown) => call<T>(path, { method: "PUT", body: JSON.stringify(data) }),
   post: <T = any>(path: string, data: unknown) => call<T>(path, { method: "POST", body: JSON.stringify(data) }),
+  patch: <T = any>(path: string, data: unknown) => call<T>(path, { method: "PATCH", body: JSON.stringify(data) }),
 };
 
 export const fmt = {

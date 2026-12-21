@@ -9,16 +9,20 @@ import Constraints from "./pages/Constraints";
 import Results from "./pages/Results";
 import Baseline from "./pages/Baseline";
 import Project from "./pages/Project";
+import Library from "./pages/Library";
+import CenterOfGravity from "./pages/CenterOfGravity";
 
 const PAGES = [
   ["overview", "Overview", Overview],
-  ["results", "Scenarios & map", Results],
-  ["constraints", "Constraints", Constraints],
-  ["baseline", "Baseline", Baseline],
-  ["quality", "Data quality", Quality],
   ["project", "Project & Data", Project],
+  ["quality", "Data quality", Quality],
   ["data", "Data", Data],
+  ["cog", "Center of Gravity", CenterOfGravity],
+  ["baseline", "Baseline", Baseline],
+  ["constraints", "Constraints", Constraints],
   ["assumptions", "Assumptions", Assumptions],
+  ["results", "Scenarios & map", Results],
+  ["library", "Scenario library", Library],
 ] as const;
 
 type PageId = (typeof PAGES)[number][0];

@@ -33,6 +33,7 @@ ingestion_issue_severity:
   exact_duplicate_removed: info
   total_row_removed: info
   capacity_computed: info
+  correction_not_applied: warning   # a manual correction that could not be applied (rule A21)
 
 # Who is expected to act on each finding in VALIDATION_LOG (client | consultant)
 owner_by_check:

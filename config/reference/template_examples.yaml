@@ -1,0 +1,20 @@
+# Example values shown in the _FIELDS sheet of the blank data-collection template
+# (python -m backend.ingestion.template). Fictional values, for guidance only: they are never ingested.
+sites: {site_id: BTL_001, name: Example bottling plant, city: Example City, country: FR, region: Europe West,
+        zone: Example zone, lat: 45.65, lon: -0.15, site_type: bottling, is_active: true, fixed_cost_eur: 12000000,
+        closure_cost_eur: 20000000, labor_cost_index: 1.0}
+products: {product_id: PRD_0001, brand: Example brand, quality: Premium, category: Gin, liquid_type: clear,
+           distillery_id: DST_001, liters_per_bottle: 0.7, complexity_coef: 1.15, origin_tag: ""}
+markets: {market_id: MKT_FR, country: FR, region: Europe West, dc_id: DC_001}
+parameters: {key: wacc, value: 0.08, note: Weighted average cost of capital}
+capex_catalog: {capex_type: line_transfer, value_eur: 2500000, note: Moving a line between sites}
+copackers: {copacker_id: CPK_001, region: Europe East, country: PL, lat: 50.06, lon: 19.94, capacity_bottles: 10000000,
+            cost_per_bottle: 0.25, allowed_categories: Vodka;Gin}
+lines: {line_id: BTL_001_L1, site_id: BTL_001, liquid_type: aged, capacity_bottles: 30000000, fixed_cost_eur: 600000,
+        variable_conversion_cost_eur_per_bottle: 0.15, is_active: true}
+dry_goods_cost: {region: Europe West, quality: Premium, glass_eur: 0.75, carton_eur: 0.13, closure_eur: 0.13,
+                 label_eur: 0.08}
+transport_rates: {region: Europe West, flow_type: finished, cost_per_km_per_unit: 0.00006, unit: EUR/bottle/km}
+transport_lanes: {origin_id: BTL_001, dest_id: DC_001, flow_type: finished, cost_per_unit: 0.05, unit: EUR/bottle}
+demand: {product_id: PRD_0001, market_id: MKT_FR, bottles: 1200000}
+baseline_allocation: {product_id: PRD_0001, site_id: BTL_001, bottles: 1200000}

@@ -25,7 +25,7 @@ from backend.model.schemas import TABLES
 from backend.optimization import library
 from backend.quality import decisions as dec
 
-from . import register, routes_constraints, routes_location, routes_runs
+from . import register, routes_constraints, routes_location, routes_project, routes_runs
 from .jobs import JobManager
 from .store import Paths, Store, clean, records
 
@@ -283,6 +283,7 @@ def create_app(root: Path | str = ROOT) -> FastAPI:
     routes_runs.register_setup(app, paths)
     routes_constraints.register(app, paths, store, jobs)
     routes_location.register(app, paths, store, jobs)   # Center of Gravity page (benchmarks, CoG runs)
+    routes_project.register(app, paths, store, jobs)   # Project & Data, Baseline (backlog steps 6–7)
 
     # ------------------------------------------------------------------ built dashboard
     dist = paths.root / "frontend" / "dist"

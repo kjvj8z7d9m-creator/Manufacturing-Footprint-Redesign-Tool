@@ -39,11 +39,11 @@ export function siteTransfers(allocation: any[]) {
   return [...pairs.values()].sort((a, b) => b.bottles - a.bottles);
 }
 
-const VIEWS: Record<string, [[number, number], [number, number]] | null> = {
+export const VIEWS: Record<string, [[number, number], [number, number]] | null> = {
   World: null, Europe: [[36, -11], [62, 28]], Americas: [[-38, -125], [52, -60]], "Asia & Africa": [[-30, 20], [40, 125]],
 };
 
-function ViewButtons({ world }: { world: [[number, number], [number, number]] }) {
+export function ViewButtons({ world }: { world: [[number, number], [number, number]] }) {
   const map = useMap();
   return (
     <div className="map-views">
@@ -55,7 +55,7 @@ function ViewButtons({ world }: { world: [[number, number], [number, number]] })
 }
 
 /** Curved arc between two points (quadratic Bézier), so overlapping routes stay readable. */
-function arc(a: [number, number], b: [number, number], bend = 0.18): [number, number][] {
+export function arc(a: [number, number], b: [number, number], bend = 0.18): [number, number][] {
   const [x1, y1] = [a[1], a[0]], [x2, y2] = [b[1], b[0]];
   const mx = (x1 + x2) / 2, my = (y1 + y2) / 2, dx = x2 - x1, dy = y2 - y1;
   const cx = mx - dy * bend, cy = my + dx * bend;

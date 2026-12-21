@@ -12,7 +12,7 @@ from backend.model.schemas import TABLES
 
 from .engine import IngestionResult
 
-SOURCE_FILL = {"template": "DDEBF7", "assumption": "FCE4D6", "mixed": "FFF2CC"}
+SOURCE_FILL = {"template": "DDEBF7", "assumption": "FCE4D6", "mixed": "FFF2CC", "consultant_correction": "E2EFDA"}
 HEADER_FILL = PatternFill("solid", fgColor="1F3864")
 
 
@@ -40,6 +40,7 @@ def _readme(res: IngestionResult) -> pd.DataFrame:
         ("  white", "client_raw: file sent by the client"),
         ("  blue", "template: data-collection template"),
         ("  orange", "assumption: completion assumption (config/assumptions.yaml)"),
+        ("  green", "consultant_correction: value corrected by the consultant (config/manual_corrections.csv)"),
         ("  yellow", "mixed: several sources combined on the row"),
         ("", ""),
         ("comment column", "Required fields still missing — handled in quality control (P2)"),

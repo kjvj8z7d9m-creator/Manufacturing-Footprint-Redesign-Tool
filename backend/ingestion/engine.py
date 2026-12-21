@@ -20,6 +20,7 @@ import yaml
 
 from backend.model.schemas import TABLE_ORDER, TABLES, TableSpec
 
+from . import corrections as corr
 from . import normalize as nz
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -58,6 +59,8 @@ class _Ctx:
     site_resolver: nz.SiteResolver | None = None
     country_resolver: nz.CountryResolver | None = None
     source_log: list[dict] = field(default_factory=list)
+    corrections: pd.DataFrame | None = None
+    corrections_path: Path | None = None
 
     def issue(self, **kw):
         self.issues.append(Issue(**{k: ("" if v is None else str(v)) for k, v in kw.items()}))
@@ -113,6 +116,9 @@ def _parse(v, kind: str):
         return nz.liters(v)
     s = str(v).strip()
     return s[:-2] if re.fullmatch(r"-?\d+\.0", s) else s
+
+
+parse_value = _parse   # public name: the dashboard checks a manual correction with the engine's own parsing
 
 
 def _lpb(ctx: _Ctx, product_id: str | None) -> tuple[float, bool]:
@@ -344,6 +350,49 @@ def _apply_assumptions(ctx: _Ctx, spec: TableSpec, df: pd.DataFrame, lineage: li
     return df
 
 
+def _apply_corrections(ctx: _Ctx, spec: TableSpec, df: pd.DataFrame, lineage: list) -> pd.DataFrame:
+    """Consultant corrections (rule A21, proposed): highest priority, applied after the merge and before the
+    assumptions, each one traced in `_lineage` with the value it replaces. See `corrections.py`."""
+    cor = ctx.corrections
+    if cor is None or cor.empty:
+        return df
+    cor = corr.latest(cor[cor.table == spec.name])
+    if cor.empty:
+        return df
+    keys = df[list(spec.key)].astype(str).agg("|".join, axis=1) if len(df) else pd.Series(dtype=str)
+    pos = {k: i for i, k in zip(df.index, keys)}
+    for _, c in cor.iterrows():
+        sid = f"{Path(ctx.corrections_path or corr.DEFAULT_PATH).name}:L{c.line}"
+        why = ""
+        if not c.author.strip() or not c.reason.strip():
+            why = "author and reason are required"
+        elif c.key not in pos:
+            why = f"key '{c.key}' not found in {spec.name} (a correction never creates a row)"
+        if not why:
+            try:
+                val = corr.parse(spec.name, c.field, c.value)
+            except corr.CorrectionError as e:
+                why = str(e)
+        if why:
+            ctx.issue(kind="correction_not_applied", message=f"Manual correction not applied: {why}",
+                      source_id=sid, ref=sid, table=spec.name, key=c.key, value=c.value)
+            continue
+        i = pos[c.key]
+        old = [e for e in lineage if e["table"] == spec.name and e["key"] == c.key and e["field"] == c.field]
+        lineage[:] = [e for e in lineage if not (e["table"] == spec.name and e["key"] == c.key
+                                                 and e["field"] == c.field)]
+        prev = df.at[i, c.field]
+        replaced = (f"replaces {prev!s} ({old[0]['source_id']} {old[0]['ref']})".strip() if old and not nz.is_missing(prev)
+                    else "fills an empty value")
+        df[c.field] = df[c.field].astype(object)
+        df.at[i, c.field] = val
+        df.at[i, "_sources"] = set(df.at[i, "_sources"]) | {corr.SOURCE_TYPE}
+        hist = f"; supersedes {c.superseded} earlier correction(s)" if c.superseded else ""
+        lineage.append(dict(table=spec.name, key=c.key, field=c.field, value=val, source_type=corr.SOURCE_TYPE,
+                            source_id=sid, ref=f"by {c.author} on {c.timestamp}: {c.reason} | {replaced}{hist}"))
+    return df
+
+
 def _finalize(spec: TableSpec, df: pd.DataFrame) -> pd.DataFrame:
     for f, dtype in spec.fields.items():
         if dtype in ("float", "int"):
@@ -360,9 +409,12 @@ def _finalize(spec: TableSpec, df: pd.DataFrame) -> pd.DataFrame:
 
 # --------------------------------------------------------------------------- #
 def run(mapping_path: Path | str = ROOT / "config" / "mapping.yaml", root: Path | str = ROOT,
-        exclude_deliveries: tuple[str, ...] | list[str] = ()) -> IngestionResult:
+        exclude_deliveries: tuple[str, ...] | list[str] = (),
+        corrections_path: Path | str | None = None) -> IngestionResult:
     """`exclude_deliveries` leaves out the sources tagged with one of these `delivery` values in the mapping
-    (e.g. ("round2",) to rebuild the view the consultant had before the client's second delivery)."""
+    (e.g. ("round2",) to rebuild the view the consultant had before the client's second delivery).
+    `corrections_path`: consultant corrections (default: `paths.manual_corrections` of the mapping,
+    else config/manual_corrections.csv under `root`)."""
     root = Path(root)
     ld = lambda p: yaml.safe_load(Path(p).read_text(encoding="utf-8")) or {}
     mapping = ld(mapping_path)
@@ -372,6 +424,9 @@ def run(mapping_path: Path | str = ROOT / "config" / "mapping.yaml", root: Path 
     ctx = _Ctx(root=root, mapping=mapping, assumptions=ld(root / "config" / "assumptions.yaml"),
                aliases=nz.load_site_aliases(aliases_path))
     ctx.country_resolver = nz.CountryResolver(nz.countries())
+    ctx.corrections_path = Path(corrections_path) if corrections_path else \
+        root / mapping.get("paths", {}).get("manual_corrections", "config/manual_corrections.csv")
+    ctx.corrections = corr.load(ctx.corrections_path)
     lineage: list[dict] = []
     conflicts: list[dict] = []
 
@@ -388,6 +443,7 @@ def run(mapping_path: Path | str = ROOT / "config" / "mapping.yaml", root: Path 
                 if ctx.site_records:
                     ctx.site_resolver = nz.SiteResolver(pd.DataFrame(ctx.site_records), ctx.aliases)
         df = _merge(ctx, spec, cands, lineage, conflicts)
+        df = _apply_corrections(ctx, spec, df, lineage)
         df = _apply_assumptions(ctx, spec, df, lineage)
         ctx.tables[tname] = _finalize(spec, df)
 

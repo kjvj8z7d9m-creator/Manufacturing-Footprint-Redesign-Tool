@@ -53,13 +53,17 @@ intermediate result in Excel. The rules live in `config/` (text files you can re
 | Change the status or value of a constraint | `config/constraints.yaml` (the line is edited in place, comments kept; a `last_change` line records who / when / what) | At the next model review / optimisation run |
 | Propose a new constraint | `config/constraints.yaml`, always with `status: proposed` | Previewed in the review; applied only once you set it to `validated` |
 | Click "Run data pipeline" / "Run optimisation" | The same files as the terminal commands | When the job ends (its log is shown) |
+| Upload client files (Project & Data) | `data/raw/<file>` — refused if the name is not a plain `.xlsx` / `.csv` name or the file is over 50 MB; an existing file is replaced only after you confirm | A new file is read only once `config/mapping.yaml` has an entry for it (the page says "not used by the mapping") |
+| Include / exclude a delivery (e.g. `round2`) | `config/project.yaml` (`excluded_deliveries`) | At the next data pipeline run (the terminal flag `--exclude-delivery` still overrides it) |
+| Correct one value (Data page, with your name and a reason) | `config/manual_corrections.csv` (one line per correction, history kept) | At the next data pipeline run: the value is replaced, `_lineage` says who / why / what it replaced, VALIDATION_LOG lists it as `manual_correction` (rule A21, proposed) |
+| Approve the baseline (Baseline page) | `data/baselines/<id>/` — `meta.json` (name, author, date, checklist, data fingerprint, `provisional` if READINESS = NO) + copies of the consolidated Excel and model review | At once; the page then says whether the current data is still the approved one |
 
 So yes: you validate in the dashboard, then re-run the optimisation, and the new run uses what you saved.
 Because everything is in files, it is also visible in Git (Source Control in VS Code shows exactly which
 line of `constraints.yaml` changed), and it can be undone.
 
 Two safeguards:
-- the dashboard can only write those two files and launch the same commands as the terminal;
+- the dashboard can only write the files listed above and launch the same commands as the terminal;
 - a change is checked **before** it is written, with the same rules as the solver (e.g. a utilisation of 1.7
   is refused, the file stays untouched).
 

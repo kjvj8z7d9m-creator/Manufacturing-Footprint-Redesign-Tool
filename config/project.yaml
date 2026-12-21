@@ -1,0 +1,6 @@
+# Project settings edited from the dashboard (Project & Data page) — or by hand.
+#
+# excluded_deliveries: data deliveries (the `delivery` tags of config/mapping.yaml sources, e.g. round2)
+#   left out of ingestion. `python -m backend.ingestion.run` reads this list by default;
+#   `--exclude-delivery` / `--include-all-deliveries` on the command line override it.
+excluded_deliveries: []

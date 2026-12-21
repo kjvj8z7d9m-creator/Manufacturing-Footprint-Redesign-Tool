@@ -28,6 +28,7 @@ from openpyxl.utils import get_column_letter
 from .constraints import compile_constraints, load_register
 from .costs import baseline_cost, load_cost_rules, unit_costs
 from .io import ROOT, load_consolidated
+from .network import baseline_network, fg_flows_by_site_dc
 
 HEADER_FILL = PatternFill("solid", fgColor="1F3864")
 STATUS_FILL = {"validated": "C6EFCE", "proposed": "FFE699", "to_validate": "FFE699", "disabled": "D9D9D9",
@@ -129,7 +130,8 @@ def run(xlsx: Path | str = ROOT / "data" / "consolidated" / "consolidated.xlsx",
     summary = dict(ready=ready, quality_status=qa_status, readiness=readiness.to_dict("records"),
                    constraints=comp.impact.to_dict("records"), constraint_checks=comp.findings.to_dict("records"),
                    assumptions=assumptions.to_dict("records"), baseline_totals=base.totals.to_dict("records"),
-                   baseline_by_site=base.by_site.to_dict("records"))
+                   baseline_by_site=base.by_site.to_dict("records"),
+                   baseline_network=baseline_network(data, uc, base), baseline_fg_flows=fg_flows_by_site_dc(base))
     (out_dir / "model_review.json").write_text(json.dumps(summary, ensure_ascii=False, indent=1, default=str),
                                                 encoding="utf-8")
     return dict(path=path, ready=ready, readiness=readiness, compiled=comp, baseline=base, unit_costs=uc, data=data,

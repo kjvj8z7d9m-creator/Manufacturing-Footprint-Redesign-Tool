@@ -28,6 +28,7 @@ paths:
   raw: data/raw
   template: data/templates/Data_collection_template_partial.xlsx
   site_aliases: config/site_aliases.csv
+  manual_corrections: config/manual_corrections.csv   # consultant corrections (rule A21, proposed), see backend/ingestion/corrections.py
   output: data/consolidated/consolidated.xlsx
 
 sources:

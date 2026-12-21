@@ -19,6 +19,8 @@ export default function RunSetup() {
   const [maxClosures, setMaxClosures] = useState<string>("");
   const [optimiseDc, setOptimiseDc] = useState(false);
   const [maxDcClosures, setMaxDcClosures] = useState<string>("");
+  const [greenfield, setGreenfield] = useState(false);
+  const [maxGreenfields, setMaxGreenfields] = useState<string>("");
   const [allowNotReady, setAllowNotReady] = useState(false);
   const [job, setJob] = useState<any>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -34,6 +36,8 @@ export default function RunSetup() {
     const settings: Record<string, any> = { objective, allow_site_closures: allowClosures, optimise_dc: optimiseDc };
     if (allowClosures && maxClosures !== "") settings.max_site_closures = Number(maxClosures);
     if (optimiseDc && maxDcClosures !== "") settings.max_dc_closures = Number(maxDcClosures);
+    settings.greenfield = greenfield;
+    if (greenfield && maxGreenfields !== "") settings.max_greenfields = Number(maxGreenfields);
     api.post("/jobs", { kind: "optimise", scenario: preset, settings, allow_not_ready: allowNotReady })
       .then(setJob).catch((e) => setErr(e.message));
   };
@@ -102,7 +106,18 @@ export default function RunSetup() {
                   onChange={(e) => setMaxClosures(e.target.value)} />
               </div>
             )}
-            <p className="small muted">Greenfield sites: option coming with the greenfield step.</p>
+            <label className="radio-row">
+              <input type="checkbox" checked={greenfield} onChange={(e) => setGreenfield(e.target.checked)} />
+              <span>Greenfield sites allowed<div className="small muted">Candidates generated from the benchmark
+                database (best of each region): the optimiser may open new bottling sites, capex included</div></span>
+            </label>
+            {greenfield && (
+              <div className="form-grid">
+                <label>Max greenfield sites</label>
+                <input type="number" min={0} value={maxGreenfields} placeholder="no limit"
+                  onChange={(e) => setMaxGreenfields(e.target.value)} />
+              </div>
+            )}
           </Panel>
         </div>
       )}

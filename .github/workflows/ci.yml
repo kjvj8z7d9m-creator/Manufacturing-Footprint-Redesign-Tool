@@ -25,6 +25,7 @@ jobs:
         run: |
           python -m demo_data_generator.messy
           python -m demo_data_generator.client_answers
+          python -m demo_data_generator.benchmarks
           python -m backend.ingestion.run
           python -m backend.quality.run
           python -m backend.model.run

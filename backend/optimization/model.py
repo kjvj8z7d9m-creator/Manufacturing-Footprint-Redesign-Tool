@@ -61,8 +61,9 @@ from backend.model.io import Consolidated
 
 COST_COMPONENTS = ["site_fixed", "line_fixed", "variable_conversion", "dry_goods", "bulk_transport", "fg_transport",
                    "closure_annualised", "transfer_annualised", "dc_fixed", "last_mile_transport",
-                   "dc_closure_annualised"]
-ONE_OFF_COMPONENTS = ("closure_annualised", "transfer_annualised", "dc_closure_annualised")
+                   "dc_closure_annualised", "greenfield_capex_annualised"]
+ONE_OFF_COMPONENTS = ("closure_annualised", "transfer_annualised", "dc_closure_annualised",
+                      "greenfield_capex_annualised")
 DC_COMPONENTS = ("dc_fixed", "last_mile_transport", "dc_closure_annualised")   # zero unless the DC layer is on
 OBJECTIVES = ("net_of_one_offs", "recurring_only")
 
@@ -93,6 +94,12 @@ class Instance:
     min_new_volume: float = 0.0       # minimum annual bottles of a product on a site where it is not bottled today
     dc: DcNetwork | None = None       # DC layer: open / close DCs and re-assign markets (None = DCs fixed)
     objective: str = "net_of_one_offs"   # or "recurring_only": one-off costs reported, not optimised
+    greenfield: pd.DataFrame | None = None   # greenfield candidates added as sites GF_… (see greenfield.py)
+    greenfield_notes: pd.DataFrame | None = None   # candidates left out and why
+
+    @property
+    def gf_sites(self) -> set[str]:
+        return set(self.greenfield.site_id) if self.greenfield is not None else set()
 
     @property
     def max_utilisation(self) -> float:
@@ -246,6 +253,11 @@ def build_model(inst: Instance, capex_counts: tuple[str, ...] = ("closures", "tr
     m.w = pyo.Var(m.K, within=pyo.Binary)
     m.f = pyo.Var(m.F, bounds=(0, 1))
     lm_cost = {(a, k): c for a, k, c in zip(lm.market_id, lm.dc_id, lm.eur_per_bottle)}
+    # greenfield: one-off capex of each site opened and each module (pseudo-line) built
+    gf = inst.greenfield.set_index("site_id") if inst.greenfield is not None else pd.DataFrame()
+    gf_sites = [s for s in m.S if s in gf.index]
+    gf_lines = [l for l in m.L if site_of_line[l] in gf.index]
+    existing = [s for s in m.S if s not in gf.index]
 
     sites = inst.sites.set_index("site_id")
     lines = inst.lines.set_index("line_id")
@@ -267,6 +279,9 @@ def build_model(inst: Instance, capex_counts: tuple[str, ...] = ("closures", "tr
         "dc_fixed": lambda: q(dcs.at[k, "fixed_cost_eur"] * m.w[k] for k in m.K),
         "last_mile_transport": lambda: q(lm_cost[(a, k)] * mkt_total[a] * m.f[a, k] for a, k in m.F),
         "dc_closure_annualised": lambda: q(dcs.at[k, "closure_annualised_eur"] * (1 - m.w[k]) for k in m.K),
+        "greenfield_capex_annualised": lambda: (
+            q(A * gf.at[s, "site_capex_eur"] * m.o[s] for s in gf_sites)
+            + q(A * gf.at[site_of_line[l], "capex_per_module_eur"] * m.u[l] for l in gf_lines)),
     }[c]())
     if inst.objective not in OBJECTIVES:
         raise ValueError(f"objective must be one of {OBJECTIVES}, not {inst.objective!r}")
@@ -278,6 +293,8 @@ def build_model(inst: Instance, capex_counts: tuple[str, ...] = ("closures", "tr
                                         + q(inst.qualification_cost * m.z[k] for k in m.N))
     m.one_off = pyo.Expression(expr=q(sites.at[s, "closure_cost_eur"] * (1 - m.o[s]) for s in m.S)
                                + q(dcs.at[k, "closure_cost_eur"] * (1 - m.w[k]) for k in m.K)
+                               + q(gf.at[s, "site_capex_eur"] * m.o[s] for s in gf_sites)
+                               + q(gf.at[site_of_line[l], "capex_per_module_eur"] * m.u[l] for l in gf_lines)
                                + m.transfer_one_off)
     if not with_constraints:
         return m
@@ -361,14 +378,27 @@ def build_model(inst: Instance, capex_counts: tuple[str, ...] = ("closures", "tr
         if b.bottles > 0:
             m.site_volume.add(q(m.x[i] for i in x_by_site.get(b.site_id, [])) >= b.bottles)
 
-    if inst.limits.get("max_closures") is not None:
-        m.max_closures = pyo.Constraint(expr=q(1 - m.o[s] for s in m.S) <= float(inst.limits["max_closures"]))
+    if inst.limits.get("max_closures") is not None:   # closures of existing sites only (a greenfield is not "closed")
+        m.max_closures = pyo.Constraint(expr=q(1 - m.o[s] for s in existing) <= float(inst.limits["max_closures"]))
+    if gf_sites:
+        if inst.limits.get("max_greenfields") is not None:
+            m.max_greenfields = pyo.Constraint(expr=q(m.o[s] for s in gf_sites) <= float(inst.limits["max_greenfields"]))
+        # identical modules: build them in order (removes symmetric solutions)
+        m.gf_order = pyo.ConstraintList()
+        for s in gf_sites:
+            for lt in ("clear", "aged"):
+                mods = sorted((l for l in gf_lines if l.startswith(f"{s}_{lt}_")), key=lambda x: int(x.rsplit("_", 1)[1]))
+                for a, b in zip(mods, mods[1:]):
+                    m.gf_order.add(m.u[a] >= m.u[b])
     if inst.limits.get("max_capex") is not None:
         parts = []
         if "closures" in capex_counts:
             parts.append(q(sites.at[s, "closure_cost_eur"] * (1 - m.o[s]) for s in m.S))
         if "transfers" in capex_counts:
             parts.append(m.transfer_one_off)
+        if "options" in capex_counts and gf_sites:
+            parts.append(q(gf.at[s, "site_capex_eur"] * m.o[s] for s in gf_sites)
+                         + q(gf.at[site_of_line[l], "capex_per_module_eur"] * m.u[l] for l in gf_lines))
         m.max_capex = pyo.Constraint(expr=q(parts) <= float(inst.limits["max_capex"]))
     return m
 
@@ -556,10 +586,12 @@ def baseline_solution(inst: Instance, fg_flows: pd.DataFrame, zero: float = 1.0)
         m.x[p, l].fix(v)
     for (p, s, k), v in zip(zip(flows.product_id, flows.site_id, flows.dc_id), flows.bottles):
         m.y[p, s, k].fix(v)
+    gf = inst.gf_sites
+    site_of = dict(zip(inst.lines.line_id, inst.lines.site_id))
     for s in m.S:
-        m.o[s].fix(1)
+        m.o[s].fix(0 if s in gf else 1)          # greenfield candidates do not exist today
     for l in m.L:
-        m.u[l].fix(1)
+        m.u[l].fix(0 if site_of[l] in gf else 1)
     for k in m.T:
         m.t[k].fix(0)
     for k in m.K:

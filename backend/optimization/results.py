@@ -29,6 +29,7 @@ LEVER_LABELS = {
     "dc_fixed": "DC fixed costs",
     "last_mile_transport": "Last-mile transport DC → market",
     "dc_closure_annualised": "DC closure costs (annualised one-off)",
+    "greenfield_capex_annualised": "Greenfield capex (annualised one-off)",
 }
 NOT_VALIDATED = "NOT VALIDATED DATA"
 
@@ -49,8 +50,17 @@ def _line_view(sol: Solution, inst: Instance) -> pd.DataFrame:
     return ln
 
 
+def site_master(inst: Instance, data) -> pd.DataFrame:
+    """Sites of the consolidated data + greenfield candidates of the run (name, country, zone, lat, lon)."""
+    m = data["sites"].set_index("site_id")[["name", "country", "zone", "lat", "lon"]]
+    if inst.greenfield is not None and len(inst.greenfield):
+        g = inst.greenfield.set_index("site_id")[["name", "country", "lat", "lon"]].assign(zone=None)
+        m = pd.concat([m, g[["name", "country", "zone", "lat", "lon"]]])
+    return m
+
+
 def site_table(base: Solution, scen: Solution, inst: Instance, data) -> pd.DataFrame:
-    s_master = data["sites"].set_index("site_id")
+    s_master = site_master(inst, data)
     out = inst.sites.set_index("site_id")[["fixed_cost_eur", "closure_cost_eur", "locked_open", "forced_closed"]].copy()
     out = s_master[["name", "country", "zone", "lat", "lon"]].reindex(out.index).join(out)
     for tag, sol in (("before", base), ("after", scen)):
@@ -67,8 +77,10 @@ def site_table(base: Solution, scen: Solution, inst: Instance, data) -> pd.DataF
         fixed = out[f"site_fixed_{tag}"] + out[f"line_fixed_{tag}"]
         out[f"fixed_eur_per_bottle_{tag}"] = _div(fixed, out[f"volume_{tag}"])
         out[f"conversion_eur_per_bottle_{tag}"] = _div(fixed + out[f"variable_{tag}"], out[f"volume_{tag}"])
-    out["status"] = np.where(out.open_after == 1, "open", "CLOSED")
-    out["closure_one_off_eur"] = np.where(out.open_after == 0, out.closure_cost_eur, 0.0)
+    gf = out.index.isin(list(inst.gf_sites))
+    out["status"] = np.where(gf, "GREENFIELD", np.where(out.open_after == 1, "open", "CLOSED"))
+    out["closure_one_off_eur"] = np.where((out.open_after == 0) & ~gf, out.closure_cost_eur, 0.0)
+    out = out[~gf | (out.open_after == 1)]          # candidates not opened are not sites
     cols = ["name", "country", "zone", "lat", "lon", "status", "locked_open", "volume_before", "volume_after",
             "capacity_before", "capacity_after", "utilisation_before", "utilisation_after", "lines_active_before",
             "lines_active_after", "site_fixed_before", "site_fixed_after", "line_fixed_before", "line_fixed_after",
@@ -106,7 +118,7 @@ def flow_table(sol: Solution, inst: Instance, data) -> pd.DataFrame:
     f = f.reset_index()
     f["fg_eur_per_bottle"] = fg.reindex(list(zip(f.site_id, f.dc_id))).to_numpy()
     f["fg_eur"] = f.bottles * f.fg_eur_per_bottle
-    loc = data["sites"].set_index("site_id")[["name", "lat", "lon"]]
+    loc = site_master(inst, data)[["name", "lat", "lon"]]
     f = f.join(loc.add_prefix("site_"), on="site_id").join(loc.add_prefix("dc_"), on="dc_id")
     return f[["site_id", "site_name", "site_lat", "site_lon", "dc_id", "dc_name", "dc_lat", "dc_lon", "bottles",
               "products", "fg_eur_per_bottle", "fg_eur"]]
@@ -167,7 +179,13 @@ def summary_table(ctx: dict) -> pd.DataFrame:
     recurring_scen = scen.objective - sum(scen.costs[c] for c in ONE_OFF_COMPONENTS)
     settings = ctx.get("settings") or {}
     recurring_savings = recurring_base - recurring_scen
-    closed = sorted(scen.o.index[scen.o == 0])
+    gfs = inst.gf_sites
+    closed = sorted(s for s in scen.o.index[scen.o == 0] if s not in gfs)
+    opened_gf = sorted(s for s in scen.o.index[scen.o == 1] if s in gfs)
+    gf_meta = inst.greenfield.set_index("site_id") if inst.greenfield is not None else pd.DataFrame()
+    gf_capex = (scen.costs.get("greenfield_capex_annualised", 0.0) / inst.annualisation
+                if inst.annualisation else 0.0)
+    one_off += gf_capex
     check = ctx["baseline_check"]
     rows = [
         ("Scenario", ctx["scenario"], ctx.get("scenario_label", "")),
@@ -199,12 +217,16 @@ def summary_table(ctx: dict) -> pd.DataFrame:
          f"qualified on a new site"),
         ("New product × site qualifications", len(new_product_sites(scen, inst)),
          "products bottled on a site where they are not bottled today"),
-        ("One-off: capex for options (EUR)", 0.0, "no option enabled in V1"),
+        ("One-off: greenfield capex (EUR)", gf_capex,
+         "site + modules built" if gfs else "greenfield option not enabled for this run"),
         ("One-off total (EUR)", one_off, ""),
         ("Simple payback (years)", one_off / recurring_savings if recurring_savings > 0 else None,
          "one-off total / recurring savings"),
         ("", "", ""),
-        ("Bottling sites open (before → after)", f"{int(base.o.sum())} → {int(scen.o.sum())}", ""),
+        ("Bottling sites open (before → after)", f"{int(base.o.sum())} → {int(scen.o.sum())}",
+         f"incl. {len(opened_gf)} greenfield" if opened_gf else ""),
+        ("Greenfield sites opened", ", ".join(f"{gf_meta.at[s, 'name']} ({gf_meta.at[s, 'country']})" for s in opened_gf)
+         or ("-" if gfs else "option off"), f"{len(gfs)} candidates offered" if gfs else ""),
         ("Sites closed", ", ".join(closed) or "-", ""),
         ("Lines active (before → after)", f"{int(base.u.sum())} → {int(scen.u.sum())}", ""),
         ("DCs open (before → after)", f"{int(base.w.sum())} → {int(scen.w.sum())}" if inst.dc is not None else "-",
@@ -285,6 +307,14 @@ def write_results(ctx: dict, out_dir: Path) -> dict:
     }
     if inst.dc is not None:
         tables["DCS"] = dc_table(base, scen, inst)
+    if inst.greenfield is not None:
+        g = inst.greenfield.copy()
+        g["opened"] = g.site_id.map(scen.o).fillna(0).astype(int)
+        lines = inst.lines[inst.lines.site_id.isin(g.site_id)]
+        g["modules_built"] = g.site_id.map(lines.assign(a=lines.line_id.map(scen.u).fillna(0)).groupby("site_id").a.sum())
+        g["volume_after"] = g.site_id.map(scen.x.groupby("site_id").bottles.sum()).fillna(0.0)
+        notes = inst.greenfield_notes if inst.greenfield_notes is not None else pd.DataFrame()
+        tables["GREENFIELD"] = pd.concat([g, notes.rename(columns={"key": "location_id"})], ignore_index=True)
     if ctx.get("model_card") is not None:
         tables["MODEL"] = ctx["model_card"]
     if ctx.get("alternatives") is not None and len(ctx["alternatives"]):

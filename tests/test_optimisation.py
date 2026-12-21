@@ -498,3 +498,73 @@ def test_infeasibility_diagnosis_tests_one_rule_at_a_time(monkeypatch):
     assert diag["tested"] == min(3, len(applied))
     assert [t["constraint_id"] for t in diag["tests"] if t["feasible_without"]] == [culprit]
     assert all(c.is_applied for c in comp.register.constraints if c.id in applied)   # register untouched
+
+
+# --------------------------------------------------------------------------- #
+# Step 12: greenfield sites in the network model
+# --------------------------------------------------------------------------- #
+def _gf_instance(site_capex: float, **over):
+    """tiny() + a greenfield candidate G (closed today) with one clear module of capacity 100 and a cheap
+    variable cost; opening it costs its recurring overhead (5) and annualised capex (0.2 × capex)."""
+    base = tiny()
+    sites = pd.concat([base.sites, pd.DataFrame([dict(site_id="GF_X", fixed_cost_eur=5.0, closure_cost_eur=0.0,
+                                                      closure_annualised_eur=0.0, locked_open=False,
+                                                      forced_closed=False)])], ignore_index=True)
+    lines = pd.concat([base.lines, pd.DataFrame([dict(line_id="GF_X_clear_1", site_id="GF_X", liquid_type="clear",
+                                                      capacity_bottles=100.0, fixed_cost_eur=0.0)])], ignore_index=True)
+    pairs = pd.concat([base.pairs, pd.DataFrame([dict(product_id=p, line_id="GF_X_clear_1", site_id="GF_X",
+                                                      variable_conversion=0.0, dry_goods=0.0, bulk=0.0, allowed=True)
+                                                 for p in ("P1", "P2")])], ignore_index=True)
+    fg = pd.concat([base.fg, pd.DataFrame(dict(site_id=["GF_X", "GF_X"], dc_id=["K1", "K2"],
+                                               fg_eur_per_bottle=[0.5, 0.5]))], ignore_index=True)
+    gf = pd.DataFrame([dict(site_id="GF_X", location_id="X", name="Greenfield X", city="X", country="XX",
+                            region="R", lat=0.0, lon=0.0, site_capex_eur=site_capex, capex_per_module_eur=0.0)])
+    return tiny(sites=sites, lines=lines, pairs=pairs, fg=fg, greenfield=gf, **over)
+
+
+def test_greenfield_opens_when_worth_it_and_not_otherwise():
+    cheap = _gf_instance(site_capex=10.0)
+    sol = solve(build_model(cheap), cheap, EXACT)
+    assert sol.o["GF_X"] == 1 and sol.costs["greenfield_capex_annualised"] == pytest.approx(2.0)
+    assert sol.x[sol.x.site_id == "GF_X"].bottles.sum() > 0
+    dear = _gf_instance(site_capex=10_000.0)
+    sol2 = solve(build_model(dear), dear, EXACT)
+    assert sol2.o["GF_X"] == 0 and sol2.costs["greenfield_capex_annualised"] == pytest.approx(0.0)
+
+
+def test_greenfield_is_not_a_closure_and_is_absent_from_the_baseline():
+    from backend.optimization.model import baseline_solution
+    inst = _gf_instance(site_capex=10.0, limits={"max_capex": None, "max_closures": 0, "max_greenfields": 0})
+    sol = solve(build_model(inst), inst, EXACT)
+    assert sol.o["GF_X"] == 0 and sol.o["A"] == 1 and sol.o["B"] == 1   # 0 closures allowed, GF not counted as one
+    flows = pd.DataFrame(dict(product_id=["P1", "P2", "P3"], site_id=["B", "A", "A"], dc_id=["K1", "K2", "K1"],
+                              bottles=[30.0, 30.0, 20.0]))
+    base = baseline_solution(_gf_instance(site_capex=10.0), flows)
+    assert base.o["GF_X"] == 0 and base.u["GF_X_clear_1"] == 0 and base.costs["greenfield_capex_annualised"] == 0
+
+
+def test_greenfield_candidates_from_benchmarks(tmp_path, monkeypatch):
+    """Integration: candidates generated from the fictional benchmark database, one per region, products under a
+    bottling rule of origin never allowed there."""
+    import backend.location.benchmarks as B
+    from backend.model.constraints import compile_constraints
+    from backend.model.costs import unit_costs
+    from backend.optimization.greenfield import GF_PREFIX, _origin_restricted_products, add_greenfield
+    from demo_data_generator.benchmarks import generate
+    from tests._truth import truth
+    path = generate(tmp_path / "benchmarks.xlsx")
+    real = B.load_benchmarks
+    monkeypatch.setattr(B, "load_benchmarks", lambda *a, **k: real(path))
+    d = truth()
+    comp = compile_constraints(d)
+    uc = unit_costs(d)
+    inst = build_instance(d, comp, uc)
+    gf = add_greenfield(inst, d, uc, comp, {"greenfield": {"max_candidates": 4, "max_modules": 2}}, max_greenfields=1)
+    assert 1 <= len(gf.greenfield) <= 4 and gf.greenfield.region.is_unique
+    assert gf.limits["max_greenfields"] == 1 and gf.options["greenfield"]
+    new_lines = gf.lines[gf.lines.site_id.str.startswith(GF_PREFIX)]
+    assert set(new_lines.groupby("site_id").size()) <= {4}                       # 2 modules × 2 liquid types
+    restricted = _origin_restricted_products(d, comp)
+    gf_pairs = gf.pairs[gf.pairs.site_id.str.startswith(GF_PREFIX)]
+    assert restricted and not set(gf_pairs.product_id) & restricted
+    assert len(gf.exclusions) == len(inst.exclusions)                           # candidates never block a run

@@ -71,6 +71,7 @@ if [ ! -f data/consolidated/consolidated.xlsx ]; then
   say "5/6 No data yet: generating the fictional demo data and running the pipeline (≈ 1 min)"
   python -m demo_data_generator.messy
   python -m demo_data_generator.client_answers
+  python -m demo_data_generator.benchmarks
   python -m backend.ingestion.run
   python -m backend.quality.run
   python -m backend.model.run

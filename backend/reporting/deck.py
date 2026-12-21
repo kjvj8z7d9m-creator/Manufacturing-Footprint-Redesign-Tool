@@ -30,6 +30,8 @@ from pptx.enum.shapes import MSO_SHAPE  # noqa: E402
 from pptx.enum.text import MSO_ANCHOR, PP_ALIGN  # noqa: E402
 from pptx.util import Emu, Inches, Pt  # noqa: E402
 
+from backend.optimization import library  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[2]
 SCEN_DIR = ROOT / "data" / "scenarios"
 OUT_DIR = ROOT / "data" / "reports"
@@ -71,7 +73,9 @@ def load_results(root: Path = SCEN_DIR) -> list[dict]:
     order = list((yaml.safe_load((ROOT / "config" / "scenarios.yaml").read_text(encoding="utf-8")) or {})
                  .get("scenarios", {}))
     out = []
-    for d in sorted(p for p in root.iterdir() if (p / "results.json").exists()) if root.exists() else []:
+    # newest non-archived run of each scenario (see backend/optimization/library.py)
+    for meta in library.latest_runs(root).values():
+        d = root / meta["run_id"]
         r = json.loads((d / "results.json").read_text(encoding="utf-8"))
         sens = d / "sensitivity.json"
         r["sensitivity"] = json.loads(sens.read_text(encoding="utf-8")) if sens.exists() else None

@@ -4,6 +4,7 @@ import { useApi } from "../hooks";
 import FootprintMap, { ROLE_LABEL, siteRole, siteTransfers } from "../components/FootprintMap";
 import SavingsBridge from "../components/SavingsBridge";
 import Sensitivity from "../components/Sensitivity";
+import { OPEN_RUN_KEY } from "./Library";
 import { Badge, ErrorBox, Insight, Kpi, PageHead, Panel, Status, Table } from "../components/ui";
 
 const val = (summary: any[], item: string) => summary.find((r) => r.item === item)?.value;
@@ -12,13 +13,17 @@ const short = (n: string) => (n ?? "").replace("Arventis ", "");
 
 export default function Results() {
   const list = useApi<any[]>("/scenarios");
-  const [name, setName] = useState<string | null>(null);
+  // a run opened from the Scenario library (any run id), else the newest run of each scenario
+  const [name, setName] = useState<string | null>(() => {
+    try { const r = sessionStorage.getItem(OPEN_RUN_KEY); sessionStorage.removeItem(OPEN_RUN_KEY); return r; }
+    catch { return null; }
+  });
   const [variant, setVariant] = useState("best");
   useEffect(() => {
     if (!name && list.data?.length) setName(list.data.find((s) => s.name === "opti")?.name ?? list.data[0].name);
   }, [list.data, name]);
   const res = useApi<any>(name ? `/scenarios/${name}?variant=${variant}` : null);
-  const meta = list.data?.find((s) => s.name === name);
+  const meta = list.data?.find((s) => s.name === name || s.run_id === name);
   const sens = useApi<any>(name ? `/scenarios/${name}/sensitivity` : null);
   const r = res.data;
   const s = r?.summary ?? [];

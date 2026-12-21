@@ -49,7 +49,7 @@ python -m demo_data_generator.client_answers  # round 2: the client's answers to
 python -m backend.ingestion.run               # → data/consolidated/consolidated.xlsx
 python -m backend.quality.run                 # + VALIDATION_LOG, QA sheets, qa_report.json
 python -m backend.model.run                   # → data/model/model_review.xlsx (READINESS)
-python -m backend.optimization.run --all      # scenarios now / opti / bold with alternatives (≈ 11 min) → data/scenarios/<name>/
+python -m backend.optimization.run --all      # scenarios now / opti / bold with alternatives (≈ 11 min) → data/scenarios/<name>-<date-time>/ (never overwritten)
 python -m backend.optimization.sensitivity --scenario opti   # one assumption changed at a time (config/sensitivities.yaml)
 python -m backend.optimization.check --scenario bold         # runs a scenario twice: IDENTICAL or DIFFERENT
 python -m backend.reporting.deck              # PowerPoint pack of every scenario → data/reports/
@@ -79,7 +79,10 @@ Your decisions are kept in `config/validation_decisions.csv` and re-applied at e
 - Review: `data/model/model_review.xlsx` — READINESS says whether the optimisation may run.
 - Optimisation settings (MIP gap, node budget, time limit): `config/optimisation.yaml`; scenarios:
   `config/scenarios.yaml`; sensitivity cases: `config/sensitivities.yaml`.
-- Results: `data/scenarios/<scenario>/results.xlsx` — SUMMARY, SAVINGS_BY_LEVER, SITES, LINES, ALLOCATION, FLOWS.
+- Results: `data/scenarios/<run_id>/results.xlsx` — SUMMARY, SAVINGS_BY_LEVER, SITES, LINES, ALLOCATION, FLOWS.
+  Every run keeps its own folder (`run_id` = scenario + date-time, `meta.json` with parent run, data fingerprint and
+  approved baseline). The **Scenario library** page lists them: open, rerun as a linked run, archive, download, and
+  compare several runs in one workbook (`python -m backend.reporting.compare [run ids]`).
 - Center of Gravity: settings `config/center_of_gravity.yaml`, benchmark checks `config/benchmarks.yaml`;
   results `data/center_of_gravity/<run>/results.xlsx` — SUMMARY, COSTS, SITES, ASSIGNMENT, CANDIDATES, SOURCES.
 

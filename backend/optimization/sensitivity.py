@@ -25,6 +25,7 @@ import yaml
 from backend.model.io import ROOT
 from backend.model.run import run as model_review
 
+from . import library
 from .model import Instance, baseline_solution, build_instance, build_model, is_reproducible, solve
 from .results import _write, one_off_transfers
 from .run import DEFAULT_REGISTER, DEFAULT_XLSX, NotReady, effective_register, load_config, load_scenarios
@@ -77,6 +78,10 @@ def run_sensitivity(scenario: str | None = None, xlsx: Path | str = DEFAULT_XLSX
     cases = cases if cases is not None else scfg.get("cases", [])
     opt_cfg = opt_cfg or load_config()
     out_root = Path(out_root) if out_root else ROOT / opt_cfg.get("scenario", {}).get("output_dir", "data/scenarios")
+    # the analysis is attached to a run of the library: a run id, or the newest run of a scenario name
+    run_dir = library.resolve(out_root, scenario)
+    if run_dir is not None:
+        scenario = str((library.read_meta(run_dir) or {}).get("scenario", scenario))
     overrides = (load_scenarios().get(scenario) or {}).get("overrides", {})
     zero = float(opt_cfg.get("zero_tolerance_bottles", 1.0))
     with tempfile.TemporaryDirectory() as tmp:
@@ -123,7 +128,7 @@ def run_sensitivity(scenario: str | None = None, xlsx: Path | str = DEFAULT_XLSX
     robust = pd.DataFrame([dict(site=n, closed_in_cases=c, cases=len(df), share=c / len(df),
                                 verdict="closed in every case" if c == len(df) else "swing site")
                            for n, c in sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))])
-    out_dir = out_root / scenario
+    out_dir = run_dir if run_dir is not None else out_root / library.new_run_id(out_root, f"{scenario}-sensitivity")
     out_dir.mkdir(parents=True, exist_ok=True)
     meta = dict(scenario=scenario, run_at=time.strftime("%Y-%m-%d %H:%M"),
                 note="One assumption changed per case; today's cost re-costed with the same change.")

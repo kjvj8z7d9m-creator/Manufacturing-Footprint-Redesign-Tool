@@ -14,6 +14,7 @@ from typing import Any
 import pandas as pd
 
 from backend.model.io import load_consolidated
+from backend.optimization import library
 
 
 @dataclass(frozen=True)
@@ -99,14 +100,21 @@ class Store:
     def review(self) -> dict | None:
         return self.json(self.paths.model_review)
 
-    # ------------------------------------------------------------------ scenarios
-    def scenario_dirs(self) -> list[Path]:
-        d = self.paths.scenarios_dir
-        return sorted(p for p in d.iterdir() if (p / "results.json").exists()) if d.exists() else []
+    # ------------------------------------------------------------------ scenarios (library of runs)
+    def run_dir(self, key: str) -> Path | None:
+        """A run folder from a run id, or the newest run of a scenario name (backend/optimization/library.py)."""
+        return library.resolve(self.paths.scenarios_dir, key)
 
     def scenario_result(self, name: str, variant: str = "best") -> dict | None:
-        base = self.paths.scenarios_dir / name
+        base = self.run_dir(name)
+        if base is None:
+            return None
         path = base / "results.json" if variant in ("", "best") else base / "alternatives" / variant / "results.json"
         if not path.resolve().is_relative_to(self.paths.scenarios_dir.resolve()):
             return None
         return self.json(path)
+
+    def data_fingerprint(self) -> str | None:
+        """Fingerprint of the current consolidated data (same function as the optimisation), cached on mtime."""
+        from backend.optimization.run import data_fingerprint
+        return self._cached("data_fingerprint", self.paths.consolidated, lambda p: data_fingerprint(load_consolidated(p)))

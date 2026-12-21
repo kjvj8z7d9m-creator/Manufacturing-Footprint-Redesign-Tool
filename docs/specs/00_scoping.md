@@ -207,7 +207,17 @@ missing input stops the run.
 lines of the right liquid type by capacity, as in `costs.py`), finished-goods flows to the baseline flows, every
 site open and line active; its objective must equal `costs.baseline_cost()` within 1 %.
 
-**Output KPIs** (`data/scenarios/<scenario>/results.xlsx` + `results.json` + `constraints_snapshot.yaml`)
+**Scenario library** (step 3, 2026-12-22): every run is written to its own folder `data/scenarios/<run_id>/`
+(`run_id` = scenario name + date-time) with a `meta.json` — scenario, label, parent run (a rerun after a change keeps
+a link to the run it came from), creation time, data readiness stamp, solver status, data / register / model
+fingerprints, approved baseline with the same data fingerprint (`data/baselines/<id>/meta.json`), archived flag. A run
+is never overwritten. When the consolidated data changes, older runs are flagged *potentially obsolete* (their data
+fingerprint differs) but stay readable. The Results page shows the newest non-archived run of each scenario; the
+Scenario library page lists every run, reruns one (`--parent`), archives, downloads `results.xlsx` and builds a
+side-by-side comparison workbook (`backend/reporting/compare.py`: INDEX, SUMMARY, SAVINGS, SITES). Folders written
+before the library (`data/scenarios/<scenario>/` without `meta.json`) are read as legacy runs.
+
+**Output KPIs** (`data/scenarios/<run_id>/results.xlsx` + `results.json` + `constraints_snapshot.yaml` + `meta.json`)
 
 | Sheet | Content |
 |---|---|

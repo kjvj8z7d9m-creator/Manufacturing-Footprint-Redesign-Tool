@@ -29,6 +29,19 @@ const PAGES = [
 
 type PageId = (typeof PAGES)[number][0];
 
+/** Official logo files dropped in config/brand/ (never redrawn): black on light theme, white on dark. */
+function BrandLogo() {
+  const [ok, setOk] = useState({ black: true, white: true });
+  return (
+    <>
+      {ok.black && <img className="brand-logo light-only" src="/api/brand/logo?variant=black" alt="Logo"
+        onError={() => setOk((o) => ({ ...o, black: false }))} />}
+      {ok.white && <img className="brand-logo dark-only" src="/api/brand/logo?variant=white" alt="Logo"
+        onError={() => setOk((o) => ({ ...o, white: false }))} />}
+    </>
+  );
+}
+
 function ThemeToggle({ theme, setTheme }: { theme: string; setTheme: (t: string) => void }) {
   useEffect(() => {
     if (theme) document.documentElement.setAttribute("data-theme", theme);
@@ -37,7 +50,7 @@ function ThemeToggle({ theme, setTheme }: { theme: string; setTheme: (t: string)
   }, [theme]);
   const dark = theme === "dark" || (!theme && matchMedia("(prefers-color-scheme: dark)").matches);
   return (
-    <button className="secondary" style={{ color: "var(--header-text)", borderColor: "rgba(255,255,255,.25)", padding: "6px 12px" }}
+    <button className="secondary" style={{ color: "var(--header-text)", borderColor: "var(--line-strong)", padding: "6px 12px" }}
       onClick={() => setTheme(dark ? "light" : "dark")} title="Light / dark">
       {dark ? "☀ Light" : "☾ Dark"}
     </button>
@@ -62,14 +75,14 @@ export default function App() {
     <>
       <header className="topbar">
         <div className="topbar-inner">
-          <div className="mark" aria-hidden>MA</div>
+          <BrandLogo />
           <div>
             <div className="brand-name">Footprint redesign <em>· control tower</em></div>
             <div className="brand-sub">Maison Arventis Spirits — fictional data</div>
           </div>
           <div className="meta">Data quality {ov.data?.quality_generated_at ?? "–"}</div>
           {ov.data && (
-            <span className="pill" style={{ color: ready ? "#8fd3a6" : "#f0a3ad" }}>
+            <span className="pill" style={{ color: ready ? "var(--good)" : "var(--critical)" }}>
               {ready ? "✓ Ready to optimise" : "✕ Not ready"}
             </span>
           )}

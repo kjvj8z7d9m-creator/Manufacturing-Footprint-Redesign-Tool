@@ -426,9 +426,15 @@ Each assumption is stored in `config/assumptions.yaml` with its value, rationale
   `name`, `author`, `approved_at`, `provisional` (READINESS = NO), `data_fingerprint`, `checklist`, plus copies
   of `consolidated.xlsx` and `model_review.json`).
 
-**Design** (2026-10-21): editorial "premium spirits" look for the fictional Maison Arventis — cream paper, ink
-navy header, copper accent, serif display font (Fraunces) with Inter for text; fonts are bundled (no call to an
-external font service). Light and dark themes. Map: muted base map, sites coloured by role (closed, receives
+**Design** (2026-12-22, Strategy& light theme): design tokens at the top of `frontend/src/styles.css` — brand red
+#A32020 (accents, primary buttons, active tab, focus), secondary #DB536A / tertiary #E38597, black and #464646 text,
+white surfaces on a light grey canvas; light "glass" (translucent + blur, solid fallback) on the header and tabs
+only, opaque tables, charts and errors; Inter for everything (bundled, no external font service), tabular numerals;
+reduced-motion respected. Brand red never carries a meaning: chart / map roles and severities keep their own
+validated colours (closure is purple, not red). The official logo is never redrawn: files dropped in
+`config/brand/` (`logo-black`, `logo-white`) are served by `/api/brand/logo`; nothing shows without them. The
+palette values are the candidates of the UX brief, to confirm against the approved digital guidelines. Light and
+dark themes. Map: muted base map, sites coloured by role (closed, receives
 volume, gives volume, stable — palette checked for colour-blind readers, roles always also named in the legend,
 tooltips and tables), site-to-site transfer arcs or finished-goods flows, quick views (World, Europe, Americas,
 Asia & Africa). Results: one-sentence insight, savings waterfall from today's cost to the scenario's.

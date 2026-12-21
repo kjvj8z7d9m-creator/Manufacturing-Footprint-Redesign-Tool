@@ -15,7 +15,7 @@ from datetime import datetime
 from pathlib import Path
 
 PIPELINE = [["backend.ingestion.run"], ["backend.quality.run"], ["backend.model.run"]]
-DEMO_DATA = [["demo_data_generator.messy"], ["demo_data_generator.client_answers"]]
+DEMO_DATA = [["demo_data_generator.messy"], ["demo_data_generator.client_answers"], ["demo_data_generator.benchmarks"]]
 
 
 def commands(kind: str, scenario: str | None = None, allow_not_ready: bool = False,
@@ -37,7 +37,11 @@ def commands(kind: str, scenario: str | None = None, allow_not_ready: bool = Fal
         return [["backend.reporting.deck"]]
     if kind == "check":
         return [["backend.optimization.check", "--scenario", scenario or "opti"]]
-    raise ValueError(f"unknown job kind '{kind}' (pipeline, demo_data, optimise, check, sensitivity, report)")
+    if kind == "center_of_gravity":   # `scenario` carries the settings spec, e.g. "n_sites=6;transport_only=1"
+        from backend.location.run import job_args
+        return [["backend.location.run", *job_args(scenario)]]
+    raise ValueError(f"unknown job kind '{kind}' (pipeline, demo_data, optimise, check, sensitivity, report, "
+                     "center_of_gravity)")
 
 
 @dataclass

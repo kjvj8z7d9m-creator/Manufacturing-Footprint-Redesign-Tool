@@ -8,11 +8,13 @@ import Assumptions from "./pages/Assumptions";
 import Constraints from "./pages/Constraints";
 import Results from "./pages/Results";
 import Library from "./pages/Library";
+import CenterOfGravity from "./pages/CenterOfGravity";
 
 const PAGES = [
   ["overview", "Overview", Overview],
   ["results", "Scenarios & map", Results],
   ["library", "Scenario library", Library],
+  ["cog", "Center of Gravity", CenterOfGravity],
   ["constraints", "Constraints", Constraints],
   ["quality", "Data quality", Quality],
   ["data", "Data", Data],

@@ -11,5 +11,7 @@ synchronising the code never touches your data or your results, and real client 
 | `model/` | Model review (READINESS, constraints, baseline cost) | `python -m backend.model.run` |
 | `scenarios/` | Optimisation results, one folder per scenario | `python -m backend.optimization.run --all` |
 | `reports/` | PowerPoint packs | `python -m backend.reporting.deck` |
+| `benchmarks/` | Generic benchmark database (fictional here) | `python -m demo_data_generator.benchmarks` — or the team |
+| `center_of_gravity/` | Center of Gravity results, one folder per run | `python -m backend.location.run` |
 
 On a new machine, `./start.sh` regenerates the demo data and the pipeline when they are missing.

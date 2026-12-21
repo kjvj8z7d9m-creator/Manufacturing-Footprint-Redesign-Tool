@@ -37,7 +37,8 @@ never conflicts with your results, and real client files can never be pushed.
 Pages: **Overview** (readiness; buttons to run the pipeline, the optimisation, the sensitivity analysis, the
 reproducibility check and the PowerPoint pack), **Scenarios & map** (now / opti / bold, near-optimal footprints,
 map, savings bridge, sensitivity, sites, transfers), **Constraints** (change a status or a value, propose a rule),
-**Data quality** (validation log and decisions), **Data** (tables and lineage), **Assumptions**.
+**Data quality** (validation log and decisions), **Data** (tables and lineage), **Assumptions**, **Center of Gravity**
+(ideal footprint from demand + a generic benchmark database: benchmark status, template, run, map of the sites).
 API documentation: http://127.0.0.1:8000/docs. No LLM key needed. To change the dashboard's code (Node.js 20+):
 `python -m backend.api.run` in one terminal, `cd frontend && npm run dev` in another (http://localhost:5173).
 
@@ -52,6 +53,11 @@ python -m backend.optimization.run --all      # scenarios now / opti / bold with
 python -m backend.optimization.sensitivity --scenario opti   # one assumption changed at a time (config/sensitivities.yaml)
 python -m backend.optimization.check --scenario bold         # runs a scenario twice: IDENTICAL or DIFFERENT
 python -m backend.reporting.deck              # PowerPoint pack of every scenario → data/reports/
+python -m demo_data_generator.benchmarks      # fictional benchmark database → data/benchmarks/benchmarks.xlsx
+python -m backend.location.benchmarks --template   # empty benchmark template → data/templates/benchmarks_template.xlsx
+python -m backend.location.benchmarks --check      # import + validate the benchmark workbook (findings)
+python -m backend.location.run                # Center of Gravity, number of sites free → data/center_of_gravity/<run>/
+python -m backend.location.run --n-sites 6 --transport-only   # classic demand-weighted CoG (sanity check)
 python -m pytest                              # ≈ 110 tests (≈ 5 min)
 ```
 
@@ -77,6 +83,8 @@ Your decisions are kept in `config/validation_decisions.csv` and re-applied at e
   Every run keeps its own folder (`run_id` = scenario + date-time, `meta.json` with parent run, data fingerprint and
   approved baseline). The **Scenario library** page lists them: open, rerun as a linked run, archive, download, and
   compare several runs in one workbook (`python -m backend.reporting.compare [run ids]`).
+- Center of Gravity: settings `config/center_of_gravity.yaml`, benchmark checks `config/benchmarks.yaml`;
+  results `data/center_of_gravity/<run>/results.xlsx` — SUMMARY, COSTS, SITES, ASSIGNMENT, CANDIDATES, SOURCES.
 
 ## Layout
 | Folder | Content |
@@ -87,6 +95,7 @@ Your decisions are kept in `config/validation_decisions.csv` and re-applied at e
 | `backend/quality/` | Quality checks, validation log and decisions |
 | `backend/model/constraints.py`, `costs.py` | Constraint register compiler; cost model (fixed-cost absorption) |
 | `backend/optimization/` | The MILP (Pyomo + HiGHS), baseline check, scenarios, near-optimal alternatives, sensitivity, reproducibility check |
+| `backend/location/` | Generic benchmark database (template, import, checks), Center of Gravity model, greenfield candidates |
 | `backend/reporting/` | PowerPoint pack of the results (native charts, network map) |
 | `backend/api/` | FastAPI for the dashboard (reads the pipeline outputs; writes decisions and the register; launches runs) |
 | `frontend/` | React + Vite + TypeScript dashboard (map: react-leaflet, charts: recharts) |

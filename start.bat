@@ -60,6 +60,7 @@ if not exist data\consolidated\consolidated.xlsx (
   echo [5/6] No data yet: generating the fictional demo data and running the pipeline...
   python -m demo_data_generator.messy || goto :error
   python -m demo_data_generator.client_answers || goto :error
+  python -m demo_data_generator.benchmarks || goto :error
   python -m backend.ingestion.run || goto :error
   python -m backend.quality.run || goto :error
   python -m backend.model.run || goto :error

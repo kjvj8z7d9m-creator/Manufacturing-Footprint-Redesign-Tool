@@ -1,0 +1,60 @@
+# Generic benchmark database — import checks (step 10)
+# =====================================================================
+# Read by backend/location/benchmarks.py when a filled benchmark workbook is imported.
+# The data contract itself (tables, fields, required fields) is in backend/location/benchmarks.py (TABLES).
+# Nothing here fills a value: a missing benchmark stays missing and is reported.
+
+# Default location of the benchmark workbook (relative to the repo root). data/ is local only (never in Git).
+path: data/benchmarks/benchmarks.xlsx
+template_path: data/templates/benchmarks_template.xlsx
+
+# Allowed values
+confidence_levels: [high, medium, low]
+
+# Severity of each family of finding (blocking stops the Center of Gravity run)
+severity:
+  missing_table: blocking          # a sheet of the contract is absent
+  empty_table: blocking            # a sheet without any data row
+  missing_column: blocking         # a required column is absent
+  missing_required: blocking       # a required value is empty
+  missing_source: blocking         # no `source`: the value cannot be traced (CLAUDE.md rule 5)
+  missing_year: warning
+  missing_confidence: warning
+  bad_confidence: warning          # confidence not in confidence_levels
+  unknown_country: blocking        # country not in config/reference/countries.csv
+  unknown_region: warning          # region not in config/reference/countries.csv
+  duplicate_key: blocking
+  negative_value: blocking
+  out_of_range: warning            # outside the plausible range below
+  unknown_currency: blocking       # a currency with no fx_to_eur in the locations table
+  inconsistent_fx: warning         # the same currency with different fx_to_eur
+  old_benchmark: info              # year older than max_age_years
+  coverage_gap: warning            # a location without labour / energy / real-estate / logistics benchmark
+  bad_modules: blocking            # min_modules > max_modules
+
+max_age_years: 5
+reference_year: 2026
+
+# Plausible ranges, checked after conversion (money fields in EUR). Outside → out_of_range.
+ranges:
+  locations.lat: [-90, 90]
+  locations.lon: [-180, 180]
+  locations.fx_to_eur: [0.00001, 10]
+  labour.operator_cost_per_fte: [1000, 200000]
+  labour.technician_cost_per_fte: [1000, 250000]
+  labour.supervisor_cost_per_fte: [1000, 300000]
+  labour.annual_hours: [1200, 2800]
+  energy.electricity_per_mwh: [10, 600]
+  energy.gas_per_mwh: [5, 300]
+  real_estate.land_per_m2: [1, 3000]
+  real_estate.plant_construction_per_m2: [100, 6000]
+  real_estate.warehouse_construction_per_m2: [50, 4000]
+  real_estate.country_cost_index: [0.2, 2.5]
+  site_archetypes.capacity_unit_bottles: [1, 1000000000]
+  site_archetypes.lead_time_months: [3, 120]
+  operating_norms.electricity_kwh_per_bottle: [0, 2]
+  operating_norms.gas_kwh_per_bottle: [0, 2]
+  logistics.road_cost_per_unit_km: [0.000001, 0.01]
+  logistics.sea_cost_per_unit_km: [0, 0.01]
+  logistics.sea_threshold_km: [0, 20000]
+  logistics.detour_factor: [1.0, 2.5]

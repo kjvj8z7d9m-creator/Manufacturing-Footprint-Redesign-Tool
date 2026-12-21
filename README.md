@@ -43,6 +43,9 @@ mapping source each file feeds, include / exclude a delivery), **Data quality** 
 **Data** (tables, lineage, correct one value with author and reason — applied at the next pipeline run as
 `consultant_correction`), **Assumptions**, **Center of Gravity**
 (ideal footprint from demand + a generic benchmark database: benchmark status, template, run, map of the sites).
+**Run optimisation** (preset, objective — net of one-offs or recurring only —, site-closure rules, optional DC layer;
+launches a run that lands in the Scenario library). Constraints page: client workshop template (plain-words rules
+imported as *not supported*, never applied).
 API documentation: http://127.0.0.1:8000/docs. No LLM key needed. To change the dashboard's code (Node.js 20+):
 `python -m backend.api.run` in one terminal, `cd frontend && npm run dev` in another (http://localhost:5173).
 
@@ -55,6 +58,8 @@ python -m backend.ingestion.template          # blank data-collection template f
 python -m backend.quality.run                 # + VALIDATION_LOG, QA sheets, qa_report.json
 python -m backend.model.run                   # → data/model/model_review.xlsx (READINESS)
 python -m backend.optimization.run --all      # scenarios now / opti / bold with alternatives (≈ 11 min) → data/scenarios/<name>-<date-time>/ (never overwritten)
+python -m backend.optimization.run --scenario opti --settings '{"optimise_dc": true, "objective": "recurring_only"}'
+python -m backend.model.constraints_template --template data/templates/constraints_template.xlsx   # client workshop
 python -m backend.optimization.sensitivity --scenario opti   # one assumption changed at a time (config/sensitivities.yaml)
 python -m backend.optimization.check --scenario bold         # runs a scenario twice: IDENTICAL or DIFFERENT
 python -m backend.reporting.deck              # PowerPoint pack of every scenario → data/reports/

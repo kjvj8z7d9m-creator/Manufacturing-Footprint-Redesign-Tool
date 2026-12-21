@@ -75,3 +75,21 @@ def register(app: FastAPI, paths: Paths, store: Store, jobs: Any) -> None:
             raise HTTPException(404, "results workbook not found")
         return FileResponse(f, filename=f"{run_id}{'' if variant in ('', 'best') else '-' + variant}.xlsx",
                             media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+
+
+def register_setup(app: FastAPI, paths: Paths) -> None:
+    """GET /api/run-setup: what the run form offers — presets, objectives, optimisable layers, settings."""
+    from backend.optimization.model import OBJECTIVES
+    from backend.optimization.run import RUN_SETTINGS, load_scenarios, network_layers
+
+    @app.get("/api/run-setup")
+    def run_setup():
+        presets = load_scenarios(paths.scenarios_cfg) if paths.scenarios_cfg.exists() else {}
+        return dict(
+            presets=[dict(name=k, label=v.get("label", k), description=v.get("description", ""))
+                     for k, v in presets.items()],
+            objectives=[dict(name=o, label={"net_of_one_offs": "Savings net of annualised one-off costs",
+                                            "recurring_only": "Recurring savings only (one-offs reported)"}[o])
+                        for o in OBJECTIVES],
+            layers=[dict(name=k, **v) for k, v in network_layers(paths.root / "config" / "network.yaml").items()],
+            settings=RUN_SETTINGS)

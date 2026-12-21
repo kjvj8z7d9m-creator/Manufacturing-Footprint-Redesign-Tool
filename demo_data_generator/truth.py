@@ -163,6 +163,12 @@ def build_truth(seed: int = 42) -> Truth:
                               region=cty.loc[iso, "region"], zone=None, lat=lat, lon=lon, site_type="dc",
                               is_active=True, fixed_cost_eur=None, closure_cost_eur=None, labor_cost_index=None))
     sites = pd.DataFrame(site_rows)
+    # DC running and closure costs (own generator, so the rest of the fictional data does not move)
+    rng_dc = np.random.default_rng(seed + 7)
+    is_dc = sites.site_type == "dc"
+    sites.loc[is_dc, "fixed_cost_eur"] = (rng_dc.uniform(1.5e6, 4.5e6, int(is_dc.sum()))
+                                          * sites.loc[is_dc, "country"].map(LABOR_INDEX).fillna(0.8).clip(0.4, 1.2)).round(-3)
+    sites.loc[is_dc, "closure_cost_eur"] = (sites.loc[is_dc, "fixed_cost_eur"] * rng_dc.uniform(0.8, 1.6, int(is_dc.sum()))).round(-3)
     btl = sites[sites.site_type == "bottling"].copy()
     sites.loc[btl.index, "closure_cost_eur"] = (btl.fixed_cost_eur * rng.uniform(1.5, 3.0, len(btl))).round(-3)
 

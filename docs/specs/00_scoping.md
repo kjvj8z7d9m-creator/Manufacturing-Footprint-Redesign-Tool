@@ -218,6 +218,30 @@ missing input stops the run.
 lines of the right liquid type by capacity, as in `costs.py`), finished-goods flows to the baseline flows, every
 site open and line active; its objective must equal `costs.baseline_cost()` within 1 %.
 
+**Run options** (step 4b, 2026-12-22) — chosen at launch (dashboard page *Run optimisation*, or `--settings` JSON),
+never written into the register; saved in the run's `meta.json` and SUMMARY:
+- `objective`: `net_of_one_offs` (default: total annual cost incl. annualised closures, transfers and qualifications)
+  or `recurring_only` (one-off costs are still costed and reported — payback — but not optimised);
+- `allow_site_closures` (false = every bottling site locked open), `max_site_closures` (overrides the preset's cap);
+- `optimise_dc` and `max_dc_closures` (DC layer, below).
+The chain and which layers can be optimised are described in `config/network.yaml` (distillery: fixed in V1;
+bottling: optimised; dc: optional). Adapting the tool to another client starts there.
+
+**DC layer** (step 5, option `optimise_dc`): binary w[k] DC open, continuous f[m,k] ∈ [0, 1] share of market m served
+by DC k, over the candidates = today's DC + the `dc_candidates_per_market` nearest DCs (`config/optimisation.yaml`).
+Constraints: Σ_k f[m,k] = 1; f[m,k] ≤ w[k]; Σ_s y[p,s,k] = Σ_m d[p,m]·f[m,k]; Σ_k (1 − w[k]) ≤ max_dc_closures.
+Costs: DC fixed Σ F_k·w_k, last mile Σ c[m,k]·D_m·f[m,k] (distance DC → market country point × detour × finished rate
+of the DC's region, or a finished lane DC → market if quoted), DC closure Σ A·C_k·(1 − w_k). DC throughput is not capped
+in V1 (assumption). The baseline keeps today's DCs and assignment; the baseline check compares without the DC
+components. On the fictional data a run with the DC layer takes about 10 minutes (vs about 1).
+
+**Client rules the model cannot express** (step 8): type `custom` in the register — kept visible as *NOT SUPPORTED —
+backend adaptation required*, never applied even if validated; a mandatory one raises a warning and is listed on every
+result's SUMMARY ("Client rules NOT modelled"). The client workshop template (`backend/model/constraints_template.py`,
+Constraints page: Category, Entity / scope, Business constraint, Mandatory?, Comments) imports rows as `custom` /
+`proposed`. **Infeasible runs**: no rule is relaxed automatically; the run switches off one applied rule at a time
+(short solves) and reports those that restore feasibility in `infeasibility.json` and in the error message.
+
 **Scenario library** (step 3, 2026-12-22): every run is written to its own folder `data/scenarios/<run_id>/`
 (`run_id` = scenario name + date-time) with a `meta.json` — scenario, label, parent run (a rerun after a change keeps
 a link to the run it came from), creation time, data readiness stamp, solver status, data / register / model

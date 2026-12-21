@@ -156,6 +156,66 @@ def unit_costs(data: Consolidated) -> UnitCosts:
 
 
 # --------------------------------------------------------------------------- #
+# Distribution centres as a decision layer (optional, step 5)
+# --------------------------------------------------------------------------- #
+@dataclass
+class DcNetwork:
+    """What the optimisation needs to open / close DCs and re-assign markets to DCs."""
+    dcs: pd.DataFrame            # dc_id, name, region, lat, lon, fixed_cost_eur, closure_cost_eur, closure_annualised_eur
+    last_mile: pd.DataFrame      # market_id, dc_id, km, eur_per_bottle, current (bool) — candidate assignments
+    market_demand: pd.DataFrame  # product_id, market_id, bottles
+    gaps: pd.DataFrame           # component, key, message
+
+
+def dc_network(data: Consolidated, uc: UnitCosts, candidates_per_market: int = 3) -> DcNetwork:
+    """Candidate market → DC assignments (today's DC + the `candidates_per_market` nearest DCs) and their cost.
+
+    Last-mile cost per bottle = road distance DC → market (country point of the country master, straight line ×
+    road_detour_factor) × finished-goods rate of the DC's region, unless a finished lane DC → market exists.
+    DC fixed and closure costs come from the sites table. Nothing is filled: missing inputs are listed in `gaps`."""
+    from backend.ingestion.normalize import countries
+
+    prm, A = uc.params, uc.annualisation
+    gaps: list[dict] = []
+    s = data["sites"]
+    dcs = s[(s.site_type == "dc") & s.is_active.fillna(True).astype(bool)][
+        ["site_id", "name", "region", "lat", "lon", "fixed_cost_eur", "closure_cost_eur"]].rename(
+        columns={"site_id": "dc_id"}).reset_index(drop=True)
+    dcs["closure_annualised_eur"] = dcs.closure_cost_eur * A
+    for c in ("fixed_cost_eur", "closure_cost_eur"):
+        for k in dcs.dc_id[dcs[c].isna()]:
+            gaps.append(dict(component="dc", key=k, message=f"DC {c} missing"))
+    cty = countries().set_index("iso2")
+    mk = data["markets"][["market_id", "country", "dc_id"]].copy()
+    mk["mlat"] = mk.country.map(cty.lat).astype(float)
+    mk["mlon"] = mk.country.map(cty.lon).astype(float)
+    for m in mk.market_id[mk.mlat.isna()]:
+        gaps.append(dict(component="last_mile", key=m, message="market country not in the country master"))
+    mk = mk[mk.mlat.notna()]
+    pairs = mk.merge(dcs[["dc_id", "region", "lat", "lon"]].rename(columns={"dc_id": "cand"}), how="cross")
+    pairs["km"] = haversine_km(pairs.mlat, pairs.mlon, pairs.lat, pairs.lon) * prm["detour"]
+    pairs["current"] = pairs.cand == pairs.dc_id
+    pairs["rank"] = pairs.groupby("market_id").km.rank(method="first")
+    pairs = pairs[pairs.current | (pairs["rank"] <= candidates_per_market)]
+    rates = {(r.region, r.flow_type): r.cost_per_km_per_unit for _, r in data["transport_rates"].iterrows()}
+    pairs["rate"] = [rates.get((r, "finished"), np.nan) for r in pairs.region]
+    pairs["eur_per_bottle"] = pairs.km * pairs.rate
+    lanes = data["transport_lanes"]
+    lanes = lanes[lanes.flow_type == "finished"].set_index(["origin_id", "dest_id"]).cost_per_unit
+    lane = [lanes.get((k, m), np.nan) for k, m in zip(pairs.cand, pairs.market_id)]
+    has_lane = pd.notna(lane)
+    pairs.loc[has_lane, "eur_per_bottle"] = np.array(lane, dtype=float)[has_lane]
+    for reg in sorted(pairs.region[pairs.eur_per_bottle.isna()].unique()):
+        gaps.append(dict(component="last_mile", key=f"{reg}|finished", message="finished rate missing for a DC region"))
+    last_mile = pairs.rename(columns={"cand": "dc_id_cand"})[["market_id", "dc_id_cand", "km", "eur_per_bottle",
+                                                               "current"]].rename(columns={"dc_id_cand": "dc_id"})
+    md = data["demand"][data["demand"].bottles.notna() & (data["demand"].bottles > 0)]
+    md = md.groupby(["product_id", "market_id"], as_index=False).bottles.sum()
+    return DcNetwork(dcs, last_mile.reset_index(drop=True), md,
+                     pd.DataFrame(gaps, columns=["component", "key", "message"]).drop_duplicates())
+
+
+# --------------------------------------------------------------------------- #
 # Baseline
 # --------------------------------------------------------------------------- #
 @dataclass

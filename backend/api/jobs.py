@@ -5,6 +5,7 @@ and keeps its log so the dashboard can show progress. Nothing here bypasses the 
 """
 from __future__ import annotations
 
+import json
 import os
 import subprocess
 import sys
@@ -19,7 +20,7 @@ DEMO_DATA = [["demo_data_generator.messy"], ["demo_data_generator.client_answers
 
 
 def commands(kind: str, scenario: str | None = None, allow_not_ready: bool = False,
-             parent: str | None = None) -> list[list[str]]:
+             parent: str | None = None, settings: dict | None = None) -> list[list[str]]:
     if kind == "pipeline":
         return PIPELINE
     if kind == "demo_data":
@@ -30,6 +31,9 @@ def commands(kind: str, scenario: str | None = None, allow_not_ready: bool = Fal
             if scenario in (None, "", "all"):
                 raise ValueError("a rerun from a parent run needs one scenario, not all")
             args += ["--parent", parent]
+        if settings:
+            from backend.optimization.run import check_settings
+            args += ["--settings", json.dumps(check_settings(settings), sort_keys=True)]
         return [args + (["--allow-not-ready"] if allow_not_ready else [])]
     if kind == "sensitivity":
         return [["backend.optimization.sensitivity", "--scenario", scenario or "opti"]]
@@ -73,12 +77,12 @@ class JobManager:
         return next((j for j in self.jobs.values() if j.status in ("queued", "running")), None)
 
     def start(self, kind: str, scenario: str | None = None, allow_not_ready: bool = False,
-              parent: str | None = None) -> Job:
+              parent: str | None = None, settings: dict | None = None) -> Job:
         with self._lock:
             busy = self.running()
             if busy:
                 raise RuntimeError(f"A job is already running ({busy.kind}, {busy.id})")
-            job = Job(uuid.uuid4().hex[:8], kind, scenario, commands(kind, scenario, allow_not_ready, parent))
+            job = Job(uuid.uuid4().hex[:8], kind, scenario, commands(kind, scenario, allow_not_ready, parent, settings))
             self.jobs[job.id] = job
         threading.Thread(target=self._run, args=(job,), daemon=True).start()
         return job

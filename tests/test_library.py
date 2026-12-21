@@ -136,3 +136,16 @@ def test_runs_api(api):
     cmp = c.get("/api/runs/compare.xlsx?ids=opti-20261221-100000,bold")
     assert cmp.status_code == 200 and cmp.content[:2] == b"PK"
     assert c.get("/api/runs/compare.xlsx?ids=missing").status_code == 404
+
+
+def test_run_setup_and_job_settings(api):
+    _, c = api
+    s = c.get("/api/run-setup").json()
+    assert {p["name"] for p in s["presets"]} >= {"now", "opti", "bold"}
+    assert [o["name"] for o in s["objectives"]] == ["net_of_one_offs", "recurring_only"]
+    assert {layer["name"]: layer["supported"] for layer in s["layers"]} == {"distillery": False, "bottling": True, "dc": True}
+    cmd = commands("optimise", "opti", settings={"optimise_dc": True, "objective": "recurring_only"})
+    assert cmd == [["backend.optimization.run", "--scenario", "opti", "--settings",
+                    '{"objective": "recurring_only", "optimise_dc": true}']]
+    with pytest.raises(ValueError):
+        commands("optimise", "opti", settings={"rm": "-rf"})

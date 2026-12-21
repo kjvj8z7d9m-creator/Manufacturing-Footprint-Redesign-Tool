@@ -10,6 +10,7 @@ import Results from "./pages/Results";
 import Baseline from "./pages/Baseline";
 import Project from "./pages/Project";
 import Library from "./pages/Library";
+import RunSetup from "./pages/RunSetup";
 import CenterOfGravity from "./pages/CenterOfGravity";
 
 const PAGES = [
@@ -21,6 +22,7 @@ const PAGES = [
   ["baseline", "Baseline", Baseline],
   ["constraints", "Constraints", Constraints],
   ["assumptions", "Assumptions", Assumptions],
+  ["run", "Run optimisation", RunSetup],
   ["results", "Scenarios & map", Results],
   ["library", "Scenario library", Library],
 ] as const;

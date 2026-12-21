@@ -14,4 +14,4 @@ uvicorn>=0.30
 pytest>=8.0
 jupyter>=1.0
 scipy>=1.11
-python-multipart>=0.0.9   # file uploads (Project & Data page)
+python-multipart>=0.0.9   # file uploads (Project & Data page, constraints template)

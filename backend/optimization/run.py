@@ -24,6 +24,7 @@ import hashlib
 import json
 import shutil
 import time
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
@@ -31,12 +32,16 @@ import pandas as pd
 import yaml
 
 from backend.model.constraints import DEFAULT_PATH as DEFAULT_REGISTER
+from backend.model.costs import dc_network
 from backend.model.io import ROOT
 from backend.model.run import run as model_review
 from backend.model.schemas import TABLES
 
 from . import library
 from .model import (
+    DC_COMPONENTS,
+    OBJECTIVES,
+    Instance,
     Solution,
     baseline_solution,
     build_instance,
@@ -139,17 +144,104 @@ def _alternatives_table(best: Solution, alts: list[Solution]) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+# Options a consultant chooses when launching a run (dashboard form or --settings). Anything else is refused.
+RUN_SETTINGS = {
+    "objective": "net_of_one_offs | recurring_only",
+    "allow_site_closures": "bool — false keeps every bottling site open",
+    "max_site_closures": "int or null — overrides the scenario's closure cap",
+    "optimise_dc": "bool — open / close DCs and re-assign markets (config/network.yaml)",
+    "max_dc_closures": "int or null",
+}
+
+
+def check_settings(settings: dict) -> dict:
+    bad = set(settings) - set(RUN_SETTINGS)
+    if bad:
+        raise ValueError(f"unknown run setting(s) {sorted(bad)} (allowed: {', '.join(RUN_SETTINGS)})")
+    s = dict(settings)
+    if "objective" in s and s["objective"] not in OBJECTIVES:
+        raise ValueError(f"objective must be one of {OBJECTIVES}")
+    for k in ("allow_site_closures", "optimise_dc"):
+        if k in s and not isinstance(s[k], bool):
+            raise ValueError(f"{k} must be true or false")
+    for k in ("max_site_closures", "max_dc_closures"):
+        if s.get(k) is not None and (not isinstance(s[k], int) or isinstance(s[k], bool) or s[k] < 0):
+            raise ValueError(f"{k} must be a non-negative integer or null")
+    if s.get("optimise_dc") and not network_layers().get("dc", {}).get("supported", False):
+        raise ValueError("the DC layer is not supported in config/network.yaml")
+    return s
+
+
+def network_layers(path: Path = ROOT / "config" / "network.yaml") -> dict:
+    """The chain of the reference case and which layers can be optimised (config/network.yaml)."""
+    if not Path(path).exists():
+        return {}
+    return (yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}).get("layers", {}) or {}
+
+
+def apply_settings(inst: Instance, settings: dict, data, uc, cfg: dict) -> Instance:
+    """Applies the launch options to the instance (never to the register file)."""
+    limits = dict(inst.limits)
+    sites = inst.sites.copy()
+    if settings.get("allow_site_closures") is False:
+        sites["locked_open"] = True
+    if "max_site_closures" in settings:
+        limits["max_closures"] = settings["max_site_closures"]
+    dc = None
+    excl = inst.exclusions
+    if settings.get("optimise_dc"):
+        dc = dc_network(data, uc, int(cfg.get("dc_candidates_per_market", 3)))
+        if len(dc.gaps):
+            excl = pd.concat([excl, pd.DataFrame([dict(item=f"DC layer: {g.component}", key=g.key, reason=g.message)
+                                                  for g in dc.gaps.itertuples()])], ignore_index=True)
+        if settings.get("max_dc_closures") is not None:
+            limits["max_dc_closures"] = settings["max_dc_closures"]
+    return replace(inst, sites=sites, limits=limits, dc=dc, exclusions=excl,
+                   objective=settings.get("objective", inst.objective))
+
+
+class Infeasible(RuntimeError):
+    """The validated rules cannot all be met. Never relaxed automatically: the candidate conflicts are reported."""
+
+
+def diagnose_infeasibility(data, comp, uc, settings: dict, cfg: dict, max_tests: int = 10) -> dict:
+    """Switches off ONE applied constraint at a time and checks whether the model becomes feasible (short solves,
+    loose gap: feasibility only). The result explains a conflict; it never changes the register."""
+    from backend.model.constraints import Register, compile_constraints
+
+    applied = [c for c in comp.register.constraints if c.is_applied]
+    quick = {**(cfg.get("solver") or {}), "mip_gap": 0.2, "time_limit_s": 60, "max_nodes": 200}
+    tests = []
+    for c in applied[:max_tests]:
+        reg = Register([x.model_copy(update={"status": "disabled"}) if x.id == c.id else x
+                        for x in comp.register.constraints], comp.register.errors)
+        try:
+            inst = apply_settings(build_instance(data, compile_constraints(data, reg), uc,
+                                                 min_new_volume=cfg.get("min_volume_new_product_site", 0.0)),
+                                  settings, data, uc, cfg)
+            solve(build_model(inst), inst, quick)
+            ok = True
+        except RuntimeError:
+            ok = False
+        tests.append(dict(constraint_id=c.id, type=c.type, description=c.description, feasible_without=ok))
+    return dict(applied=[c.id for c in applied], tested=len(tests), tests=tests,
+                note="Each test switches off one constraint only; the register is unchanged.")
+
+
 def run(scenario: str | None = None, xlsx: Path | str = DEFAULT_XLSX, register_path: Path | str | None = None,
         allow_not_ready: bool = False, cfg: dict | None = None, out_root: Path | str | None = None,
         model_dir: Path | str | None = None, scenarios_path: Path | str = DEFAULT_SCENARIOS,
-        alternatives: int | None = None, run_id: str | None = None, parent: str | None = None) -> dict:
+        alternatives: int | None = None, run_id: str | None = None, parent: str | None = None,
+        settings: dict | None = None) -> dict:
     """Runs one scenario. A name defined in config/scenarios.yaml applies its overrides to the register;
     any other name runs the register as is (or `register_path`).
 
     Each run gets its own folder `<out_root>/<run_id>` (see library.py): a rerun never overwrites an earlier
-    run. `parent` links a rerun to the run it was derived from (e.g. after the consultant changed a constraint)."""
+    run. `parent` links a rerun to the run it was derived from (e.g. after the consultant changed a constraint).
+    `settings` are the run options chosen at launch (see RUN_SETTINGS): objective, closure rules, optimised layers."""
     t0 = time.time()
     cfg = cfg or load_config()
+    settings = check_settings(settings or {})
     xlsx = Path(xlsx)
     scenario = scenario or cfg.get("scenario", {}).get("default_name", "base")
     out_root = Path(out_root) if out_root else ROOT / cfg.get("scenario", {}).get("output_dir", "data/scenarios")
@@ -181,6 +273,7 @@ def run(scenario: str | None = None, xlsx: Path | str = DEFAULT_XLSX, register_p
     # 2. instance — nothing is filled in silently
     data, comp, uc = review["data"], review["compiled"], review["unit_costs"]
     inst = build_instance(data, comp, uc, min_new_volume=cfg.get("min_volume_new_product_site", 0.0))
+    inst = apply_settings(inst, settings, data, uc, cfg)
     if len(inst.exclusions) and stamp != NOT_VALIDATED:
         raise NotReady("READINESS = YES but some inputs needed by the optimisation are missing "
                        f"({len(inst.exclusions)} item(s), e.g. {inst.exclusions.head(3).to_dict('records')}). "
@@ -192,15 +285,31 @@ def run(scenario: str | None = None, xlsx: Path | str = DEFAULT_XLSX, register_p
     ref = float(review["baseline"].totals.set_index("component").eur_known_sites["TOTAL"])
     complete = bool(review["baseline"].by_site.complete.all())
     tol = float(cfg.get("baseline_check_tolerance", 0.01))
-    rel = (base.objective - ref) / ref if complete and ref else float("nan")
-    check = dict(model=base.objective, reference=ref if complete else float("nan"), rel_diff=rel, tolerance=tol,
+    # the reference cost model has no DC layer: compare without the DC components
+    base_comparable = base.objective - sum(base.costs[c] for c in DC_COMPONENTS)
+    rel = (base_comparable - ref) / ref if complete and ref else float("nan")
+    check = dict(model=base_comparable, reference=ref if complete else float("nan"), rel_diff=rel, tolerance=tol,
                  result=("PASS" if abs(rel) <= tol else "FAIL") if complete else "NOT CHECKABLE")
 
     # 4. optimisation, then near-optimal alternatives (a different set of open sites, within x % of the best)
     m = build_model(inst, capex_counts=tuple(cfg.get("max_capex_counts", ("closures", "transfers", "options"))))
     card = model_card(m, inst)
     model_hash = write_lp(m, out_dir / "model.lp.gz")        # the exact equations sent to the solver
-    sol = solve(m, inst, cfg.get("solver", {}), zero)
+    try:
+        sol = solve(m, inst, cfg.get("solver", {}), zero)
+    except RuntimeError as e:
+        if "No feasible solution" not in str(e):
+            raise
+        diag = diagnose_infeasibility(data, comp, uc, settings, cfg)
+        (out_dir / "infeasibility.json").write_text(json.dumps(diag, ensure_ascii=False, indent=1, default=str),
+                                                    encoding="utf-8")
+        culprits = [d for d in diag["tests"] if d["feasible_without"]]
+        raise Infeasible(
+            f"{e}\nNo constraint is relaxed automatically. Candidate conflicting rules (the model becomes feasible "
+            f"when this one alone is switched off): "
+            + (", ".join(f"{d['constraint_id']} ({d['description']})" for d in culprits) or "none found one by one — "
+               "the conflict involves several rules or the data (capacity, demand)")
+            + f"\nDetails: {out_dir / 'infeasibility.json'}") from None
     alt_cfg = cfg.get("alternatives", {}) or {}
     n_alt = int(alt_cfg.get("max", 0) if alternatives is None else alternatives)
     within = float(alt_cfg.get("within", 0.01))
@@ -224,7 +333,7 @@ def run(scenario: str | None = None, xlsx: Path | str = DEFAULT_XLSX, register_p
 
     # 5. outputs
     label = (defs.get(scenario) or {}).get("label", scenario)
-    common = dict(scenario=scenario, scenario_label=label, run_id=run_id, parent_run_id=parent,
+    common = dict(scenario=scenario, scenario_label=label, run_id=run_id, parent_run_id=parent, settings=settings,
                   scenario_description=(defs.get(scenario) or {}).get("description", ""),
                   run_at=datetime.now().strftime("%Y-%m-%d %H:%M"), stamp=stamp, data=data, instance=inst,
                   baseline=base, baseline_check=check, solver_cfg=cfg.get("solver", {}), constraints=comp.impact,
@@ -248,7 +357,7 @@ def run(scenario: str | None = None, xlsx: Path | str = DEFAULT_XLSX, register_p
         solver_status=sol.status, data_fingerprint=fp["data"], register_fingerprint=fp["register"],
         model_fingerprint=fp["model"], baseline_id=baseline["id"] if baseline else None,
         baseline_name=baseline["name"] if baseline else None, alternatives=len(alts),
-        run_seconds=round(ctx["run_seconds"], 1), archived=False))
+        run_seconds=round(ctx["run_seconds"], 1), settings=settings, archived=False))
     return {**ctx, **out, "out_dir": out_dir, "run_id": run_id}
 
 
@@ -266,6 +375,9 @@ def main(argv=None):
     ap.add_argument("--mip-gap", type=float, default=None, help="override solver.mip_gap")
     ap.add_argument("--alternatives", type=int, default=None, help="override alternatives.max (0 = best only)")
     ap.add_argument("--parent", default=None, help="run id this run is derived from (rerun after a change)")
+    ap.add_argument("--settings", default=None,
+                    help='run options as JSON, e.g. \'{"objective": "recurring_only", "optimise_dc": true}\' '
+                         f"(keys: {', '.join(RUN_SETTINGS)})")
     args = ap.parse_args(argv)
     cfg = load_config()
     if args.time_limit:
@@ -276,10 +388,13 @@ def main(argv=None):
     for name in names:
         try:
             res = run(name, args.xlsx, args.constraints, args.allow_not_ready, cfg, alternatives=args.alternatives,
-                      parent=args.parent)
+                      parent=args.parent, settings=json.loads(args.settings) if args.settings else None)
         except NotReady as e:
             print(str(e))
             raise SystemExit(2) from None
+        except Infeasible as e:
+            print(str(e))
+            raise SystemExit(3) from None
         _print(res)
 
 

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { api } from "../api";
 import { useApi } from "../hooks";
-import { ErrorBox, Panel, Status, Table, PageHead } from "../components/ui";
+import { Badge, ErrorBox, Panel, Status, Table, PageHead } from "../components/ui";
 
 function Editor({ c, statuses, onSaved }: { c: any; statuses: string[]; onSaved: () => void }) {
   const [status, setStatus] = useState(c.status);
@@ -76,6 +76,37 @@ function Proposer({ meta, onSaved }: { meta: any; onSaved: () => void }) {
   );
 }
 
+/** Client workshop: download the plain-words template, import the filled one as custom (not supported) rules. */
+function WorkshopTemplate({ onImported }: { onImported: () => void }) {
+  const [msg, setMsg] = useState<string | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const upload = async (f: File | undefined) => {
+    if (!f) return;
+    setErr(null); setMsg(null);
+    const fd = new FormData();
+    fd.append("file", f);
+    const r = await fetch("/api/constraints/import", { method: "POST", body: fd });
+    const body = await r.json().catch(() => ({}));
+    if (!r.ok) { setErr(body?.detail ?? `${r.status}`); return; }
+    setMsg(`${body.added.length} rule(s) imported as custom / proposed: ${body.added.map((a: any) => a.id).join(", ")}. ${body.note}`);
+    onImported();
+  };
+  return (
+    <Panel title="Client workshop template">
+      <p className="small muted">The client lists rules in plain words (category, entity, rule, mandatory?, comment).
+        Imported rows appear above as <b>not supported</b>: they are never applied. Write the supported equivalent with
+        the form, or flag a model extension. Mandatory rules that stay unsupported are listed on every result.</p>
+      <ErrorBox error={err} />
+      {msg && <p className="small">{msg}</p>}
+      <div className="row">
+        <a className="button secondary" href="/api/constraints/template">Download the template</a>
+        <label className="small">Import a filled template:{" "}
+          <input type="file" accept=".xlsx" onChange={(e) => upload(e.target.files?.[0])} /></label>
+      </div>
+    </Panel>
+  );
+}
+
 export default function Constraints() {
   const { data, error, reload } = useApi<any>("/constraints");
   const [sel, setSel] = useState<string | null>(null);
@@ -86,7 +117,11 @@ export default function Constraints() {
       <ErrorBox error={error} />
       <Panel title="Register">
         <Table rows={data?.constraints ?? []} onRowClick={(r) => setSel(r.id)} rowKey={(r) => r.id} cols={[
-          { key: "id" }, { key: "type" }, { key: "description", label: "Description" },
+          { key: "id" },
+          { key: "type", render: (r) => r.supported === false
+            ? <><Badge kind="critical">not supported</Badge>{r.mandatory ? <div className="small">mandatory</div> : null}</>
+            : r.type },
+          { key: "description", label: "Description" },
           { key: "status", render: (r) => <Status value={r.status} /> },
           { key: "value", render: (r) => r.value ?? r.min_share ?? r.max_share ?? "" },
           { key: "products_in_scope", label: "Products", align: "right" }, { key: "sites_in_scope", label: "Sites", align: "right" },
@@ -97,6 +132,7 @@ export default function Constraints() {
       </Panel>
       {current && <Editor key={current.id + current.status + String(current.value)} c={current} statuses={data.statuses} onSaved={reload} />}
       {data && <Proposer meta={data} onSaved={reload} />}
+      <WorkshopTemplate onImported={reload} />
     </>
   );
 }

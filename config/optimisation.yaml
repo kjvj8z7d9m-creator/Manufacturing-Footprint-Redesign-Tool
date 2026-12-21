@@ -38,6 +38,9 @@ alternatives:
 # The one-off qualification cost itself is client data: capex_catalog → product_site_qualification.
 min_volume_new_product_site: 1000000
 
+# DC layer (run option optimise_dc): each market may be served by its current DC or one of its N nearest DCs
+dc_candidates_per_market: 3
+
 max_capex_counts: [closures, transfers, options]
 
 # Consistency check: the "baseline" scenario (production fixed to today's allocation) is costed with the

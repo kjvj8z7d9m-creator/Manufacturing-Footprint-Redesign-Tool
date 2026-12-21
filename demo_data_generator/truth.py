@@ -71,6 +71,9 @@ DISTILLERIES = [
 ZONES = {"Stirling": "Scotland", "Perth": "Scotland", "Dundee": "Scotland", "Inverness": "Scotland",
          "Speyside": "Scotland", "Islay": "Scotland", "Angouleme": "Cognac", "Grande Champagne": "Cognac"}
 
+# Minimum regional volume for a product to have its own bottling source in the fictional baseline
+REGIONAL_SOURCE_MIN = 3e6
+
 # Complexity coefficient = quality factor × maturation factor (Premium highest, then Flavours; aged > clear)
 QUALITY_FACTOR = {"Original": 1.0, "Flavours": 1.15, "Premium": 1.30}
 LIQUID_FACTOR = {"clear": 1.0, "aged": 1.10}
@@ -267,50 +270,61 @@ def build_truth(seed: int = 42) -> Truth:
     # target max load per line during allocation (heterogeneous → realistic legacy footprint)
     soft_cap = dict(zip(lines.line_id, rng.uniform(10e6, 28e6, len(lines))))
     # "legacy" footprint: each line has its own attractiveness (acquisitions, history…)
-    legacy = dict(zip(lines.line_id, rng.uniform(0.25, 2.5, len(lines))))
+    legacy = dict(zip(lines.line_id, rng.uniform(0.8, 1.25, len(lines))))
     alloc = []
     pidx = products.set_index("product_id")
-    # main market of each product → coordinates of its DC (historical regionalisation)
+    # Historical regionalisation: a product is bottled for each sales region with enough volume
+    # (≥ REGIONAL_SOURCE_MIN bottles) near that region's DCs; smaller regions are served from its largest source.
     dc_xy = dcs.set_index("dc_id")[["lat", "lon"]]
-    top_mkt = (demand.merge(markets[["market_id", "dc_id"]], on="market_id")
-               .groupby(["product_id", "dc_id"]).bottles.sum().reset_index()
-               .sort_values("bottles").groupby("product_id").tail(1).set_index("product_id").dc_id)
-    top_dc_xy = {pid: tuple(dc_xy.loc[dc]) for pid, dc in top_mkt.items()}
+    dc_region = dcs.set_index("dc_id").iso2.map(COUNTRIES.set_index("iso2").region)
+    dem_dc = demand.merge(markets[["market_id", "dc_id"]], on="market_id")
+    dem_dc["region"] = dem_dc.dc_id.map(dc_region)
+    dem_dc = dem_dc.join(dc_xy, on="dc_id")
     for pid in prod_vol.sort_values(ascending=False).index:
         p = pidx.loc[pid]
-        cand = lines[lines.liquid_type == p.liquid_type].merge(site_xy, left_on="site_id", right_index=True)
+        cand0 = lines[lines.liquid_type == p.liquid_type].merge(site_xy, left_on="site_id", right_index=True)
         if "single_malt_scotch" in p.origin_tag:
-            cand = cand[cand.site_id.isin(btl[btl.city.isin(["Stirling", "Perth", "Dundee", "Inverness"])].site_id)]
+            cand0 = cand0[cand0.site_id.isin(btl[btl.city.isin(["Stirling", "Perth", "Dundee", "Inverness"])].site_id)]
         if "agave_100" in p.origin_tag:
-            cand = cand[cand.country == "MX"]
+            cand0 = cand0[cand0.country == "MX"]
         if "cognac" in p.origin_tag:
-            cand = cand[cand.site_id.isin(btl[btl.city == "Angouleme"].site_id)]
+            cand0 = cand0[cand0.site_id.isin(btl[btl.city == "Angouleme"].site_id)]
         dlat, dlon = dist_xy[p.distillery_id]
-        km_dist = haversine_km(dlat, dlon, cand.lat.values, cand.lon.values)
-        mlat, mlon = top_dc_xy[pid]
-        km_mkt = haversine_km(mlat, mlon, cand.lat.values, cand.lon.values)
-        km = 0.5 * km_dist + 0.5 * km_mkt
-        score = (km + 300) * cand.line_id.map(legacy).values * rng.uniform(0.6, 1.6, len(cand))
-        cand = cand.assign(score=score).sort_values("score")
-        vol = prod_vol[pid]
-        max_lines = 1 if vol < 5e6 else int(min(6, 2 + vol // 15e6))
-        remaining, used = vol, 0
-        # fill the best-ranked line up to its target load, then the next one
-        for line_id in cand.line_id:
-            if remaining <= 0 or used == max_lines:
-                break
-            room = soft_cap[line_id] - load[line_id]
-            if room < min(remaining, 1e6):
-                continue
-            take = remaining if used == max_lines - 1 and room >= remaining else min(remaining, room)
-            load[line_id] += take
-            alloc.append(dict(product_id=pid, line_id=line_id, bottles=take))
-            remaining -= take
-            used += 1
-        if remaining > 0:  # leftover → least loaded compatible line (relative to its target)
-            lid = min(cand.line_id, key=lambda x: load[x] / soft_cap[x])
-            load[lid] += remaining
-            alloc.append(dict(product_id=pid, line_id=lid, bottles=remaining))
+        km_dist = haversine_km(dlat, dlon, cand0.lat.values, cand0.lon.values)
+        d = dem_dc[dem_dc.product_id == pid]
+        reg = (d.assign(wlat=d.lat * d.bottles, wlon=d.lon * d.bottles).groupby("region")
+               [["bottles", "wlat", "wlon"]].sum().sort_values("bottles", ascending=False))
+        big = reg[reg.bottles >= REGIONAL_SOURCE_MIN]
+        if big.empty:
+            big = reg.head(1)
+        chunks = big.copy()
+        chunks.loc[chunks.index[0], "bottles"] += reg.drop(big.index).bottles.sum()  # small regions → main source
+        for _, ch in chunks.iterrows():
+            mlat, mlon = (reg.loc[ch.name, "wlat"] / reg.loc[ch.name, "bottles"],
+                          reg.loc[ch.name, "wlon"] / reg.loc[ch.name, "bottles"])
+            km_mkt = haversine_km(mlat, mlon, cand0.lat.values, cand0.lon.values)
+            km = 0.5 * km_dist + 0.5 * km_mkt
+            score = (km + 300) * cand0.line_id.map(legacy).values * rng.uniform(0.9, 1.1, len(cand0))
+            cand = cand0.assign(score=score).sort_values("score")
+            vol = float(ch.bottles)
+            max_lines = 1 if vol < 5e6 else int(min(4, 1 + vol // 15e6))
+            remaining, used = vol, 0
+            # fill the best-ranked line up to its target load, then the next one
+            for line_id in cand.line_id:
+                if remaining <= 0 or used == max_lines:
+                    break
+                room = soft_cap[line_id] - load[line_id]
+                if room < min(remaining, 1e6):
+                    continue
+                take = remaining if used == max_lines - 1 and room >= remaining else min(remaining, room)
+                load[line_id] += take
+                alloc.append(dict(product_id=pid, line_id=line_id, bottles=take))
+                remaining -= take
+                used += 1
+            if remaining > 0:  # leftover → least loaded compatible line (relative to its target)
+                lid = min(cand.line_id, key=lambda x: load[x] / soft_cap[x])
+                load[lid] += remaining
+                alloc.append(dict(product_id=pid, line_id=lid, bottles=remaining))
     alloc = pd.DataFrame(alloc)
     alloc["bottles"] = alloc.bottles.round().astype(int)
     # fix rounding so that baseline == demand exactly
@@ -349,16 +363,16 @@ def build_truth(seed: int = 42) -> Truth:
                             unit="EUR/bottle/km"))
     transport_rates = pd.DataFrame(tr_rows)
 
-    # Explicit lanes: intercontinental sea freight is cheaper than the per-km rate
+    # Explicit lanes: long-haul (sea) freight is much cheaper per km than the road rate, so every bottling site
+    # → DC pair beyond 3,000 km has a quoted lane cost (as in a forwarder's rate card)
     lane_rows = []
-    sample_btl = btl.sample(14, random_state=seed)
-    for _, s in sample_btl.iterrows():
-        for dc in rng.choice(dcs.dc_id, 3, replace=False):
-            dcr = dcs.set_index("dc_id").loc[dc]
+    for _, s in btl.iterrows():
+        for _, dcr in dcs.iterrows():
             km = haversine_km(s.lat, s.lon, dcr.lat, dcr.lon) * 1.3
             if km > 3000:
-                lane_rows.append(dict(origin_id=s.site_id, dest_id=dc, flow_type="finished",
-                                      cost_per_unit=round(float(0.03 + km * 0.000012), 4), unit="EUR/bottle"))
+                lane_rows.append(dict(origin_id=s.site_id, dest_id=dcr.dc_id, flow_type="finished",
+                                      cost_per_unit=round(float(0.03 + km * 0.000012 * rng.uniform(0.9, 1.1)), 4),
+                                      unit="EUR/bottle"))
     transport_lanes = pd.DataFrame(lane_rows)
 
     capex_catalog = pd.DataFrame([
@@ -367,6 +381,9 @@ def build_truth(seed: int = 42) -> Truth:
         dict(capex_type="greenfield_line", value_eur=15e6, note="New line on a greenfield site"),
         dict(capex_type="copack_setup", value_eur=0.3e6, note="Co-packer set-up per product"),
         dict(capex_type="transfer_cost_per_bottle", value_eur=0.03, note="Requalification, one-off EUR per transferred bottle"),
+        dict(capex_type="product_site_qualification", value_eur=100e3,
+             note="One-off EUR to bottle a product on a site where it is not bottled today (trials, artwork and "
+                  "label registration, change parts, quality release) — assumption to validate"),
     ])
     copackers = pd.DataFrame([
         dict(copacker_id=f"CPK_{i:03d}", region=COUNTRIES.set_index("iso2").loc[iso, "region"], country=iso,

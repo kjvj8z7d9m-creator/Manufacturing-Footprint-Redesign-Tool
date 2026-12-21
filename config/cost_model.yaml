@@ -43,8 +43,10 @@ rules:
 
   baseline_fg_flows:
     statement: >
-      Baseline flows site → DC are not given by the client: each product's DC demand is split across its
-      current bottling sites in proportion to their baseline volumes.
+      Baseline flows site → DC are not given by the client: each product's DC demand is served from its
+      current bottling sites at the lowest finished-goods cost, each site shipping what it bottles today
+      (method least_cost below). The alternative, pro_rata, splits each DC's demand across the sites in
+      proportion to their volumes; it overstates today's transport cost and therefore the savings.
     owner: consultant
     status: to_validate
 
@@ -54,5 +56,8 @@ rules:
       parameters table (crf: A = r(1+r)^n / ((1+r)^n − 1); linear: A = 1/n).
     owner: consultant
     status: to_validate
+
+# How baseline site → DC flows are derived when the client does not give them: least_cost | pro_rata
+baseline_fg_flow_method: least_cost
 
 utilisation_grid: [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]

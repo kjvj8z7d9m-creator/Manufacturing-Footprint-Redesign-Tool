@@ -48,11 +48,11 @@ python -m demo_data_generator.client_answers  # round 2: the client's answers to
 python -m backend.ingestion.run               # → data/consolidated/consolidated.xlsx
 python -m backend.quality.run                 # + VALIDATION_LOG, QA sheets, qa_report.json
 python -m backend.model.run                   # → data/model/model_review.xlsx (READINESS)
-python -m backend.optimization.run --all      # scenarios now / opti / bold (≈ 10 min) → data/scenarios/<name>/
+python -m backend.optimization.run --all      # scenarios now / opti / bold with alternatives (≈ 11 min) → data/scenarios/<name>/
 python -m backend.optimization.sensitivity --scenario opti   # one assumption changed at a time (config/sensitivities.yaml)
 python -m backend.optimization.check --scenario bold         # runs a scenario twice: IDENTICAL or DIFFERENT
 python -m backend.reporting.deck              # PowerPoint pack of every scenario → data/reports/
-python -m pytest                              # ≈ 100 tests (≈ 4 min)
+python -m pytest                              # ≈ 110 tests (≈ 5 min)
 ```
 
 ## Code checks

@@ -226,7 +226,7 @@ The code is `backend/optimization/model.py`; the order is:
    variable) and hands it to HiGHS with the settings of `config/optimisation.yaml`.
 7. **HiGHS** — solves the relaxed problem (0/1 variables allowed to be fractional) with the simplex method,
    which gives a lower bound; then explores open/closed combinations (branch and bound) and keeps the best
-   feasible plan. It stops when the plan is proven within the **MIP gap** of the best possible (0.5 %), or at
+   feasible plan. It stops when the plan is proven within the **MIP gap** of the best possible (1 %), or at
    the time limit.
 8. **Reading the solution** (`_read`) — values of x, y, o, u, t → the result tables.
 9. **Alternatives** (`exclude_footprint`) — adds one equation "at least one site must change status compared
@@ -267,7 +267,7 @@ Two runs with the same four values give the same model. The result is then the s
 
 **Same machine vs another machine.** On one machine, conditions 1–3 give identical results. On another
 processor (e.g. a Mac vs a Linux server) the floating-point arithmetic can differ in the last digits, and the
-solver may then pick another of several near-equivalent plans (all within the 0.5 % gap). Both are correct;
+solver may then pick another of several near-equivalent plans (all within the 1 % gap). Both are correct;
 they are not byte-identical. For an engagement: compute the reference numbers on one machine, keep the result
 files with their fingerprints, and re-run on that machine.
 
@@ -281,7 +281,7 @@ It runs the scenario twice in temporary folders and compares, for every variant:
 status, the annual cost, the sites closed and the full production plan (bottles per product and line). It
 answers IDENTICAL or DIFFERENT, with the cause.
 
-What determinism does **not** mean: the solution is proven to be within 0.5 % of the true optimum, not the
+What determinism does **not** mean: the solution is proven to be within 1 % of the true optimum, not the
 unique optimum. When two footprints cost almost the same (e.g. closing one of two similar sites, +0.02 %), the
 solver returns one of them — always the same one for the same inputs — and the *alternatives* show the others.
 That is why the near-optimal alternatives are part of the results: they show what is a real decision and what
@@ -311,7 +311,7 @@ is a tie.
 | Pyomo | Python library to write the model |
 | HiGHS | Open-source solver that solves it |
 | LP file | Text file listing the objective and every equation of the model |
-| MIP gap | Distance between the plan found and the best possible bound; 0.5 % = proven within 0.5 % of the optimum |
+| MIP gap | Distance between the plan found and the best possible bound; 1 % = proven within 1 % of the optimum |
 | Branch and bound | How the solver explores open / closed combinations without trying them all |
 | Baseline | Today's footprint and allocation, costed with the same rules |
 | Absorption | Fixed costs spread over more bottles when a site is better filled |

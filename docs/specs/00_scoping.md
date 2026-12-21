@@ -59,7 +59,7 @@ Each table also carries a `source` column ∈ {`client_raw`, `template`, `assump
 | `dry_goods_cost` | region, quality | glass, carton, closure, label (EUR/bottle) |
 | `transport_rates` | region, flow_type (bulk / finished) | cost_per_km_per_unit (EUR/L/km or EUR/bottle/km) |
 | `transport_lanes` | origin_id, dest_id, flow_type | cost_per_unit — **takes precedence over the per-km calculation** |
-| `capex_catalog` | capex_type | value_eur, note — types: line_transfer, line_conversion, greenfield_line, copack_setup, transfer_cost_per_bottle |
+| `capex_catalog` | capex_type | value_eur, note — types: line_transfer, line_conversion, greenfield_line, copack_setup, transfer_cost_per_bottle, product_site_qualification |
 | `copackers` | copacker_id | region, lat, lon, capacity_bottles, cost_per_bottle, allowed_categories |
 | `parameters` | key | value, note — keys: wacc, amortization_years, annualization_method (linear / crf), road_detour_factor |
 
@@ -140,6 +140,7 @@ follow are in [`docs/rules/ingestion_rules.md`](../rules/ingestion_rules.md) (wr
 | o[s] | binary | site s is open |
 | u[l] | binary | line l is active |
 | t[p,s] | ≥ 0 | volume of p transferred out of site s |
+| z[p,s] | binary | p is bottled on site s where it is not bottled today (qualification needed) |
 | v[l] | binary | line l is converted clear ↔ aged (option) |
 
 ### Constraints
@@ -151,6 +152,10 @@ follow are in [`docs/rules/ingestion_rules.md`](../rules/ingestion_rules.md) (wr
 5. **Clear / aged**: x[p,l] = 0 if the liquid type of p ≠ that of l. With the conversion option, the constraint becomes x[p,l] ≤ cap[l] · v[l] for incompatible pairs.
 6. **Compatibility and rules of origin**: x[p,l] = 0 if the pair (p, s) is forbidden by the register.
 7. **Transfers**: t[p,s] ≥ baseline[p,s] − Σ_{l∈L_s} x[p,l].
+7b. **Qualification** (step 2, 2026-12-21): for the allowed (p, s) pairs outside today's allocation,
+   Σ_{l∈L_s} x[p,l] ≤ D[p]·z[p,s] and Σ_{l∈L_s} x[p,l] ≥ min(Vmin, D[p])·z[p,s] (D[p] = demand of p, Vmin =
+   `min_volume_new_product_site` in `config/optimisation.yaml`, 1 M bottles). Without it, moving a product cost only
+   a few cents per bottle and the solver re-spread products across many sites.
 8. **Locks**: register constraints, e.g. o[s] = 1 (site cannot be closed), Σ_{l∈L_s} x[p,l] ≥ min[p,s] (production kept)
    or Σ_{p,l∈L_s} x[p,l] ≥ share · baseline volume of s (site keeps a minimum volume, C013).
 
@@ -165,6 +170,8 @@ min   Σ_s F[s]·o[s]                                   site fixed costs
     + Σ_{p,l} b[dist(p), s(l)]·lpb[p]·x[p,l]          bulk transport
     + Σ_{p,s,k} τ[s,k]·y[p,s,k]                       finished goods transport
     + Σ_{p,s} A·TC[p]·t[p,s]                          transfers (annualised)
+    + Σ_{p,s} A·QC·z[p,s]                             qualification of a product on a new site (annualised,
+                                                      reported with the transfers)
     + Σ_l A·Cconv·v[l]                                line conversion (option)
     + greenfield / co-packing (option)
 ```
@@ -189,7 +196,7 @@ line stops only; **opti** — at most 8 closures; **bold** — no limit. The eff
 different footprint; it is kept if its cost is within 1 % of the best (`config/optimisation.yaml`,
 `alternatives`). Up to 2 alternatives per scenario, each with its own results (`alternatives/alt_<i>/`) and an
 ALTERNATIVES sheet comparing them (cost difference, sites closed in addition / kept open). Because the MIP gap is
-0.5 %, an alternative can come out slightly cheaper: the cheapest is then reported as the best.
+1 %, an alternative can come out slightly cheaper: the cheapest is then reported as the best.
 
 **Gate**: the run recomputes the model review and refuses to start while READINESS = NO, listing why.
 `--allow-not-ready` (demos only) runs anyway: inputs that are missing are left out of the model (listed on an
@@ -222,9 +229,10 @@ Simple payback = one-off costs / recurring savings (savings before annualised on
 ### Solver
 
 Pyomo → **HiGHS** (open source). On the fictional data (383 products, 103 lines, 35 sites, 20 DCs) the
-solve takes about 2–3 minutes for a 0.5 % MIP gap (`config/optimisation.yaml`: `time_limit_s`, `mip_gap`).
-The gap is relative to the total cost: 0.5 % ≈ 6 M EUR, small next to the savings but not zero — two runs
-may close a slightly different set of marginal sites.
+solve takes about 1–2 minutes for a 1 % MIP gap (`config/optimisation.yaml`: `time_limit_s`, `mip_gap`).
+The gap is relative to the total cost: 1 % ≈ 12 M EUR, small next to the savings but not zero — two runs
+may close a slightly different set of marginal sites. A 0.5 % gap can take 20 minutes since the qualification
+binaries exist (≈ 3,000 more binaries).
 
 ---
 
@@ -312,7 +320,9 @@ Each assumption is stored in `config/assumptions.yaml` with its value, rationale
 - road detour factor;
 - WACC;
 - annualisation period;
-- transfer cost per bottle.
+- transfer cost per bottle;
+- qualification cost of a product on a new site (100 k EUR, fictional value to validate) and its minimum annual
+  volume (1 M bottles).
 
 ---
 
@@ -323,6 +333,11 @@ Each assumption is stored in `config/assumptions.yaml` with its value, rationale
   - 35 bottling sites (103 lines, including Angouleme in the Cognac region), 13 distilleries, 20 DCs;
   - 212 brands × up to 3 qualities = 383 products (Whisky, Vodka, Liqueur, Gin, Tequila, Cognac);
   - 130 countries, 900 M bottles.
+- **Baseline realism** (step 2, 2026-12-21): today's allocation is regional — a product is bottled near each sales
+  region where it sells ≥ 3 M bottles, smaller regions are served from its main source — with mild "legacy"
+  noise. Long-haul (sea) lanes are quoted for every site → DC pair above 3,000 km. Baseline site → DC flows are the
+  least-cost shipments from today's sites (`config/cost_model.yaml`, `baseline_fg_flow_method`), not a pro-rata
+  split. Before this, most of the "savings" came from an artificially expensive baseline.
 - **Deliberate pollution**:
   - mixed units (bottles / 9 L cases / hl, EUR / kEUR, €/L/km / €/hl/km);
   - site names spelled differently across files, plus one internal code;

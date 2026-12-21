@@ -167,6 +167,51 @@ class Baseline:
     absorption_curve: pd.DataFrame
 
 
+def baseline_fg_flows(base: pd.DataFrame, uc: UnitCosts, method: str = "least_cost") -> pd.DataFrame:
+    """Site → DC flows of today's footprint, when the client does not give them.
+
+    least_cost  each product's DC demand is served from its current bottling sites at the lowest finished-goods
+                cost, each site shipping what it bottles today (a small transportation problem per product,
+                scaled when baseline volume ≠ demand). A product with an unknown lane cost falls back to pro_rata,
+                so the unknown cost stays visible (never a partial sum).
+    pro_rata    each product's DC demand is split across its sites in proportion to their baseline volumes.
+    Returns product_id, site_id, dc_id, bottles, fg_eur_per_bottle."""
+    if method not in ("least_cost", "pro_rata"):
+        raise ValueError(f"baseline_fg_flow_method must be least_cost or pro_rata, not {method!r}")
+    from scipy.optimize import linprog
+
+    share = base.copy()
+    share["share"] = share.bottles / share.groupby("product_id").bottles.transform("sum")
+    flows = share[["product_id", "site_id", "share"]].merge(uc.dc_demand, on="product_id", how="inner")
+    flows["bottles"] = flows.share * flows.bottles
+    flows = flows.merge(uc.fg[["site_id", "dc_id", "fg_eur_per_bottle"]], on=["site_id", "dc_id"], how="left")
+    if method == "pro_rata":
+        return flows.drop(columns="share")
+    out = []
+    for _pid, g in flows.groupby("product_id", sort=False):
+        sites = g.drop_duplicates("site_id")[["site_id", "share"]]
+        dcs = g.groupby("dc_id").bottles.sum()
+        if len(sites) == 1 or g.fg_eur_per_bottle.isna().any() or dcs.sum() <= 0:
+            out.append(g)
+            continue
+        total = float(dcs.sum())
+        supply = dict(zip(sites.site_id, sites.share * total))
+        keys = list(zip(g.site_id, g.dc_id))
+        cost = g.fg_eur_per_bottle.to_numpy()
+        s_ids, k_ids = list(supply), list(dcs.index)
+        a_eq = np.zeros((len(s_ids) + len(k_ids), len(keys)))
+        for j, (s, k) in enumerate(keys):
+            a_eq[s_ids.index(s), j] = 1.0
+            a_eq[len(s_ids) + k_ids.index(k), j] = 1.0
+        b_eq = np.array([supply[s] for s in s_ids] + [float(dcs[k]) for k in k_ids])
+        res = linprog(cost, A_eq=a_eq, b_eq=b_eq, bounds=(0, None), method="highs")
+        if not res.success:
+            out.append(g)
+            continue
+        out.append(g.assign(bottles=res.x))
+    return pd.concat(out, ignore_index=True).drop(columns="share") if out else flows.drop(columns="share")
+
+
 def baseline_cost(data: Consolidated, uc: UnitCosts | None = None, grid: list[float] | None = None) -> Baseline:
     uc = uc or unit_costs(data)
     grid = grid or load_cost_rules().get("utilisation_grid", [0.3, 0.5, 0.7, 0.9, 1.0])
@@ -190,12 +235,9 @@ def baseline_cost(data: Consolidated, uc: UnitCosts | None = None, grid: list[fl
     base = base.merge(uc.bulk[["product_id", "site_id", "bulk_eur_per_bottle"]], on=["product_id", "site_id"], how="left")
     base["bulk_transport"] = base.bottles * base.bulk_eur_per_bottle
 
-    # finished goods: each product's DC demand split across its sites pro rata to baseline volumes
-    share = base[["product_id", "site_id", "bottles"]].copy()
-    share["share"] = share.bottles / share.groupby("product_id").bottles.transform("sum")
-    flows = share[["product_id", "site_id", "share"]].merge(uc.dc_demand, on="product_id", how="inner")
-    flows["bottles"] = flows.share * flows.bottles
-    flows = flows.merge(uc.fg[["site_id", "dc_id", "fg_eur_per_bottle"]], on=["site_id", "dc_id"], how="left")
+    # finished goods: each product's DC demand served from its current sites (rule baseline_fg_flows)
+    method = load_cost_rules().get("baseline_fg_flow_method", "least_cost")
+    flows = baseline_fg_flows(base[["product_id", "site_id", "bottles"]], uc, method)
     flows["fg_eur"] = flows.bottles * flows.fg_eur_per_bottle
     fg_ps = flows.groupby(["product_id", "site_id"]).fg_eur.sum(min_count=1).rename("fg_transport")
     base = base.join(fg_ps, on=["product_id", "site_id"])

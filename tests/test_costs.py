@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+import pytest
 
 from backend.ingestion.engine import run as ingest
 from backend.ingestion.export import write_consolidated
@@ -112,3 +113,21 @@ def test_runs_on_messy_consolidated_data(tmp_path):
     b = baseline_cost(load_consolidated(xlsx))
     assert len(b.by_site) > 0
     assert (~b.by_site.complete).any()
+
+
+def test_baseline_fg_flows_least_cost_vs_pro_rata():
+    """Two sites of the same product, each close to one DC: least cost ships A → K1 and B → K2;
+    pro rata splits each DC's demand half and half (and overstates today's transport cost)."""
+    from types import SimpleNamespace
+
+    from backend.model.costs import baseline_fg_flows
+    base = pd.DataFrame(dict(product_id=["P", "P"], site_id=["A", "B"], bottles=[50.0, 50.0]))
+    uc = SimpleNamespace(
+        dc_demand=pd.DataFrame(dict(product_id=["P", "P"], dc_id=["K1", "K2"], bottles=[50.0, 50.0])),
+        fg=pd.DataFrame(dict(site_id=["A", "A", "B", "B"], dc_id=["K1", "K2", "K1", "K2"],
+                             fg_eur_per_bottle=[0.1, 1.0, 1.0, 0.1])))
+    lc = baseline_fg_flows(base, uc, "least_cost").set_index(["site_id", "dc_id"]).bottles
+    assert lc[("A", "K1")] == pytest.approx(50) and lc.get(("A", "K2"), 0) == pytest.approx(0)
+    pr = baseline_fg_flows(base, uc, "pro_rata").set_index(["site_id", "dc_id"]).bottles
+    assert pr[("A", "K2")] == pytest.approx(25)
+    assert len(lc) == 4                                             # every lane listed, unused ones at 0

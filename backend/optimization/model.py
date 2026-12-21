@@ -9,6 +9,9 @@ Variables
     o[s] ∈ {0,1} site s is open
     u[l] ∈ {0,1} line l is active
     t[p,s] ≥ 0   volume of p transferred out of its baseline site s
+    z[p,s] ∈ {0,1} product p is bottled on site s where it is not bottled today (needs a qualification:
+                 trials, artwork / label registration, change parts, quality release). Only created when the
+                 qualification cost is > 0, for the allowed (p, s) pairs outside today's allocation.
 Constraints
     demand        Σ_s y[p,s,k] = d[p,k]
     conservation  Σ_k y[p,s,k] = Σ_{l∈L_s} x[p,l]
@@ -18,6 +21,9 @@ Constraints
     bounds        Σ_{l∈sites} x[p,l] ≥ min / ≤ max (validated min_production / max_production)
     site volume   Σ_{p,l∈L_s} x[p,l] ≥ share · baseline volume of s (validated min_site_volume)
     transfers     t[p,s] ≥ baseline[p,s] − Σ_{l∈L_s} x[p,l]
+    qualification Σ_{l∈L_s} x[p,l] ≤ D[p] · z[p,s]   (D[p] = total demand of p)
+    min new run   Σ_{l∈L_s} x[p,l] ≥ min(Vmin, D[p]) · z[p,s]   (a new product × site is worth qualifying
+                  only for a minimum annual volume — optimisation.yaml: min_volume_new_product_site)
     limits        Σ_s (1 − o[s]) ≤ max_closures ; one-off costs ≤ max_capex (only when validated)
 Objective (annual EUR)
       Σ_s F[s]·o[s]                       site fixed costs
@@ -27,7 +33,9 @@ Objective (annual EUR)
     + Σ_{p,l} dg[p,s(l)]·x[p,l]           dry goods
     + Σ_{p,l} b[p,s(l)]·x[p,l]            bulk transport distillery → site
     + Σ_{p,s,k} τ[s,k]·y[p,s,k]           finished-goods transport site → DC
-    + Σ_{p,s} A·TC·t[p,s]                 transfer cost, annualised
+    + Σ_{p,s} A·TC·t[p,s]                 transfer cost per bottle moved, annualised
+    + Σ_{p,s} A·QC·z[p,s]                 qualification of a product on a new site, annualised
+                                          (both reported together as "transfer_annualised")
 
 Fixed-cost absorption. A site's fixed cost F[s] and a line's fixed cost G[l] are paid once, as soon as the
 site is open / the line is active, whatever the volume. Concentrating volume on fewer sites and lines
@@ -77,6 +85,8 @@ class Instance:
     exclusions: pd.DataFrame = field(default_factory=lambda: pd.DataFrame(columns=["item", "key", "reason"]))
     site_bounds: pd.DataFrame = field(default_factory=lambda: pd.DataFrame(
         columns=["constraint_id", "site_id", "baseline_bottles", "bottles"]))   # applied minimum site volumes
+    qualification_cost: float = 0.0   # one-off EUR per product bottled on a site where it is not bottled today
+    min_new_volume: float = 0.0       # minimum annual bottles of a product on a site where it is not bottled today
 
     @property
     def max_utilisation(self) -> float:
@@ -94,7 +104,7 @@ def _capex(data: Consolidated, capex_type: str) -> float:
     return float(v) if v is not None and pd.notna(v) else np.nan
 
 
-def build_instance(data: Consolidated, comp: Compiled, uc: UnitCosts) -> Instance:
+def build_instance(data: Consolidated, comp: Compiled, uc: UnitCosts, min_new_volume: float = 0.0) -> Instance:
     """Collects everything the MILP needs. Nothing is filled in: an input that is missing is dropped from the
     model and listed in `exclusions` (the run refuses to go on with exclusions unless --allow-not-ready)."""
     for opt, on in comp.options.items():
@@ -158,6 +168,11 @@ def build_instance(data: Consolidated, comp: Compiled, uc: UnitCosts) -> Instanc
     if np.isnan(tc):
         exclude("capex", "transfer_cost_per_bottle", "unknown: transfers counted as 0 (NOT VALIDATED)")
         tc = 0.0
+    qc = _capex(data, "product_site_qualification")
+    if np.isnan(qc):
+        exclude("capex", "product_site_qualification",
+                "unknown: qualifying a product on a new site counted as 0 (NOT VALIDATED)")
+        qc = 0.0
 
     bounds = comp.production_bounds[comp.production_bounds.applied.astype(bool)] \
         if len(comp.production_bounds) else comp.production_bounds
@@ -168,7 +183,8 @@ def build_instance(data: Consolidated, comp: Compiled, uc: UnitCosts) -> Instanc
                     transfer_cost_per_bottle=tc, annualisation=uc.annualisation, bounds=bounds.reset_index(drop=True),
                     limits=dict(comp.limits), options=dict(comp.options), applied_constraints=applied,
                     exclusions=pd.DataFrame(excl, columns=["item", "key", "reason"]),
-                    site_bounds=sb[["constraint_id", "site_id", "baseline_bottles", "bottles"]].reset_index(drop=True))
+                    site_bounds=sb[["constraint_id", "site_id", "baseline_bottles", "bottles"]].reset_index(drop=True),
+                    qualification_cost=qc, min_new_volume=float(min_new_volume or 0.0))
 
 
 # --------------------------------------------------------------------------- #
@@ -202,6 +218,12 @@ def build_model(inst: Instance, capex_counts: tuple[str, ...] = ("closures", "tr
     m.o = pyo.Var(m.S, within=pyo.Binary)
     m.u = pyo.Var(m.L, within=pyo.Binary)
     m.t = pyo.Var(m.T, within=pyo.NonNegativeReals)
+    # new product × site pairs: allowed today's-register pairs outside the baseline allocation
+    in_base = set(zip(inst.baseline.product_id, inst.baseline.site_id))
+    new_ps = [] if inst.qualification_cost <= 0 and inst.min_new_volume <= 0 else sorted(
+        {(p, site_of_line[l]) for p, l in x_keys} - in_base)
+    m.N = pyo.Set(initialize=new_ps, dimen=2, ordered=True)
+    m.z = pyo.Var(m.N, within=pyo.Binary)
 
     sites = inst.sites.set_index("site_id")
     lines = inst.lines.set_index("line_id")
@@ -218,11 +240,14 @@ def build_model(inst: Instance, capex_counts: tuple[str, ...] = ("closures", "tr
         "dry_goods": lambda: q(col["dry_goods"][k] * m.x[k] for k in m.X),
         "bulk_transport": lambda: q(col["bulk"][k] * m.x[k] for k in m.X),
         "fg_transport": lambda: q(fg_cost[(s, k)] * m.y[p, s, k] for p, s, k in m.Y),
-        "transfer_annualised": lambda: q(A * inst.transfer_cost_per_bottle * m.t[k] for k in m.T),
+        "transfer_annualised": lambda: (q(A * inst.transfer_cost_per_bottle * m.t[k] for k in m.T)
+                                        + q(A * inst.qualification_cost * m.z[k] for k in m.N)),
     }[c]())
     m.obj = pyo.Objective(expr=q(m.cost[c] for c in COST_COMPONENTS), sense=pyo.minimize)
+    m.transfer_one_off = pyo.Expression(expr=q(inst.transfer_cost_per_bottle * m.t[k] for k in m.T)
+                                        + q(inst.qualification_cost * m.z[k] for k in m.N))
     m.one_off = pyo.Expression(expr=q(sites.at[s, "closure_cost_eur"] * (1 - m.o[s]) for s in m.S)
-                               + q(inst.transfer_cost_per_bottle * m.t[k] for k in m.T))
+                               + m.transfer_one_off)
     if not with_constraints:
         return m
 
@@ -253,6 +278,14 @@ def build_model(inst: Instance, capex_counts: tuple[str, ...] = ("closures", "tr
     base = {(p, s): b for p, s, b in zip(inst.baseline.product_id, inst.baseline.site_id, inst.baseline.bottles)}
     m.transfer = pyo.Constraint(m.T, rule=lambda m, p, s: (
         m.t[p, s] >= base[(p, s)] - q(m.x[i] for i in x_by_ps.get((p, s), []))))
+    # a product can only be bottled on a new site once it is qualified there (big-M = its total demand)
+    total_demand = inst.demand.groupby("product_id").bottles.sum().to_dict()
+    m.qualification = pyo.Constraint(m.N, rule=lambda m, p, s: (
+        q(m.x[i] for i in x_by_ps.get((p, s), [])) <= float(total_demand.get(p, 0.0)) * m.z[p, s]))
+    if inst.min_new_volume > 0:
+        m.min_new_run = pyo.Constraint(m.N, rule=lambda m, p, s: (
+            q(m.x[i] for i in x_by_ps.get((p, s), []))
+            >= min(inst.min_new_volume, float(total_demand.get(p, 0.0))) * m.z[p, s]))
 
     for s in sites.index[sites.locked_open]:
         m.o[s].fix(1)
@@ -287,7 +320,7 @@ def build_model(inst: Instance, capex_counts: tuple[str, ...] = ("closures", "tr
         if "closures" in capex_counts:
             parts.append(q(sites.at[s, "closure_cost_eur"] * (1 - m.o[s]) for s in m.S))
         if "transfers" in capex_counts:
-            parts.append(q(inst.transfer_cost_per_bottle * m.t[k] for k in m.T))
+            parts.append(m.transfer_one_off)
         m.max_capex = pyo.Constraint(expr=q(parts) <= float(inst.limits["max_capex"]))
     return m
 

@@ -133,10 +133,22 @@ def _reproducible_row(ctx: dict, scen: Solution) -> tuple:
             "machine's speed — raise solver.time_limit_s or lower solver.max_nodes in config/optimisation.yaml")
 
 
+def new_product_sites(sol: Solution, inst: Instance) -> set[tuple[str, str]]:
+    """(product, site) pairs bottled in the solution but not in today's allocation."""
+    made = set(zip(sol.x.product_id, sol.x.site_id))
+    return made - set(zip(inst.baseline.product_id, inst.baseline.site_id))
+
+
+def one_off_transfers(sol: Solution, inst: Instance) -> float:
+    """One-off transfer costs: bottles moved × cost per bottle + new product × site pairs × qualification cost."""
+    return float(inst.transfer_cost_per_bottle * sol.t.bottles.sum()
+                 + inst.qualification_cost * len(new_product_sites(sol, inst)))
+
+
 def summary_table(ctx: dict) -> pd.DataFrame:
     base, scen, inst = ctx["baseline"], ctx["solution"], ctx["instance"]
     closures = float((inst.sites.set_index("site_id").closure_cost_eur * (1 - scen.o)).sum())
-    transfers = float(inst.transfer_cost_per_bottle * scen.t.bottles.sum())
+    transfers = one_off_transfers(scen, inst)
     one_off = closures + transfers
     recurring_base = base.objective - base.costs["closure_annualised"] - base.costs["transfer_annualised"]
     recurring_scen = scen.objective - scen.costs["closure_annualised"] - scen.costs["transfer_annualised"]
@@ -158,7 +170,11 @@ def summary_table(ctx: dict) -> pd.DataFrame:
         ("Annual savings (%)", (base.objective - scen.objective) / base.objective, ""),
         ("Recurring savings before one-offs (EUR/year)", recurring_savings, "operating costs only"),
         ("One-off: closures (EUR)", closures, ""),
-        ("One-off: transfers (EUR)", transfers, f"{inst.transfer_cost_per_bottle:g} EUR per bottle moved"),
+        ("One-off: transfers (EUR)", transfers,
+         f"{inst.transfer_cost_per_bottle:g} EUR per bottle moved + {inst.qualification_cost:,.0f} EUR per product "
+         f"qualified on a new site"),
+        ("New product × site qualifications", len(new_product_sites(scen, inst)),
+         "products bottled on a site where they are not bottled today"),
         ("One-off: capex for options (EUR)", 0.0, "no option enabled in V1"),
         ("One-off total (EUR)", one_off, ""),
         ("Simple payback (years)", one_off / recurring_savings if recurring_savings > 0 else None,

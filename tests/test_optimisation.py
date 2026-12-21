@@ -349,3 +349,48 @@ def test_powerpoint_pack_from_results(result, tmp_path):
     assert "Opti" in texts and "fictional data" in texts
     charts = [sh for s in prs.slides for sh in s.shapes if sh.has_chart]
     assert charts                                                     # native, editable charts
+
+
+# --------------------------------------------------------------------------- #
+# Qualification of a product on a new site (step 2: credibility of transfers)
+# --------------------------------------------------------------------------- #
+def test_qualification_cost_is_paid_once_per_new_product_site():
+    """Moving P1 from B to A makes (P1, A) a new pair: the one-off qualification Q is annualised (× 0.2)."""
+    inst = tiny(qualification_cost=100.0)
+    sol = solve(build_model(inst), inst, EXACT)
+    assert sol.o["B"] == 0                                        # the move is still worth it (271 + 20 < 410)
+    assert sol.objective == pytest.approx(271.0 + 0.2 * 100.0)
+    assert sol.costs["transfer_annualised"] == pytest.approx(6 + 20)
+    assert sol.one_off == pytest.approx(50 + 30 + 100)            # closure + 30 btl × 1 EUR + qualification
+
+
+def test_high_qualification_cost_keeps_the_product_where_it_is():
+    inst = tiny(qualification_cost=1000.0)                        # 271 + 200 > 410: keep P1 on B
+    sol = solve(build_model(inst), inst, EXACT)
+    assert sol.o["B"] == 1 and sol.objective == pytest.approx(410.0)
+    assert ("P1", "B") in set(zip(sol.x.product_id, sol.x.site_id))
+
+
+def test_no_qualification_variables_on_the_baseline_pairs():
+    m = build_model(tiny(qualification_cost=100.0))
+    assert set(m.N) == {("P1", "A"), ("P2", "B")}                 # pairs allowed but not bottled today
+
+
+def test_minimum_volume_for_a_new_product_site():
+    """A new product × site must carry at least min(Vmin, demand of the product)."""
+    inst = tiny(qualification_cost=1.0, min_new_volume=1e9)       # Vmin above every demand → whole demand
+    sol = solve(build_model(inst), inst, EXACT)
+    base = set(zip(inst.baseline.product_id, inst.baseline.site_id))
+    vol = sol.x.groupby(["product_id", "site_id"]).bottles.sum()
+    demand = inst.demand.groupby("product_id").bottles.sum()
+    for (p, s), v in vol.items():
+        if (p, s) not in base:
+            assert v == pytest.approx(demand[p])
+
+
+def test_one_off_transfers_reported_with_qualifications():
+    from backend.optimization.results import new_product_sites, one_off_transfers
+    inst = tiny(qualification_cost=100.0)
+    sol = solve(build_model(inst), inst, EXACT)
+    assert new_product_sites(sol, inst) == {("P1", "A")}
+    assert one_off_transfers(sol, inst) == pytest.approx(30 * 1.0 + 100.0)

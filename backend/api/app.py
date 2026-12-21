@@ -24,7 +24,7 @@ from backend.model.constraints import CONSTRAINT_TYPES, PRODUCT_KEYS, SITE_KEYS
 from backend.model.schemas import TABLES
 from backend.quality import decisions as dec
 
-from . import register
+from . import register, routes_project
 from .jobs import JobManager
 from .store import Paths, Store, clean, records
 
@@ -271,6 +271,8 @@ def create_app(root: Path | str = ROOT) -> FastAPI:
         if j is None:
             raise HTTPException(404, "job not found")
         return j.view()
+
+    routes_project.register(app, paths, store, jobs)   # Project & Data, Baseline (backlog steps 6–7)
 
     # ------------------------------------------------------------------ built dashboard
     dist = paths.root / "frontend" / "dist"

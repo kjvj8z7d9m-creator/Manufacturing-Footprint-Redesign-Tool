@@ -78,4 +78,6 @@ TABLES: dict[str, TableSpec] = {t.name: t for t in [
 # (e.g. converting cases to bottles needs the bottle sizes from `products`).
 TABLE_ORDER = list(TABLES)
 
-SOURCE_TYPES = ("client_raw", "template", "assumption")
+# consultant_correction: a value corrected by hand from the dashboard (config/manual_corrections.csv) —
+# highest priority, applied after the merge, always traced (rule A21 of docs/rules/ingestion_rules.md, proposed).
+SOURCE_TYPES = ("consultant_correction", "client_raw", "template", "assumption")

@@ -7,6 +7,7 @@ It gathers, in a single sheet (VALIDATION_LOG):
 - unrecognised labels   (site / country / product / vocabulary not recognised during ingestion)
 - data anomalies        (inconsistencies, unusual values)
 - automatic corrections (for information: negative signs flipped, duplicates removed…)
+- manual corrections    (for information: values corrected by the consultant, rule A21 — who, why, what it replaced)
 
 Each item has an owner (client or consultant), a status and empty decision columns to fill in.
 `item_id` is stable across runs (hash of the item's content), so decisions can later be
@@ -86,12 +87,25 @@ def build_validation_log(findings: pd.DataFrame, lineage: pd.DataFrame, quality_
             suggested_action="Confirm the value, or provide the actual data",
             rows_affected=len(keys), affected_keys=", ".join(keys)))
 
+    # 3) manual corrections applied during ingestion (source_type consultant_correction): one item each
+    man = lineage[lineage.source_type == "consultant_correction"] if len(lineage) else lineage
+    for _, m in man.iterrows():
+        value = "" if m.value is None else str(m.value)
+        rows.append(dict(
+            item_id=_item_id("manual_correction", m.table, m.key, m.field, value),
+            category="manual_correction", severity="info", owner="consultant", status="for_information",
+            table=m.table, key=str(m.key), field=m.field, current_value=value,
+            description=f"Manual correction {m.field} = {value} ({m.source_id}) {m.ref}",
+            suggested_action="Check the correction is documented and agreed with the client",
+            rows_affected=1, affected_keys=str(m.key)))
+
     log = pd.DataFrame(rows, columns=COLUMNS)
     for c in ("decision", "validated_by", "validation_date"):
         log[c] = ""
     order = {"blocking": 0, "warning": 1, "info": 2}
     cat_order = {"missing_data": 0, "assumption": 1, "conflict": 2, "unrecognised_label": 3, "data_anomaly": 4,
-                 "automatic_correction": 5}
+                 "automatic_correction": 5,
+                 "manual_correction": 6}
     log = log.sort_values(["severity", "category", "table", "key"],
                           key=lambda s: s.map(order) if s.name == "severity"
                           else s.map(cat_order) if s.name == "category" else s).reset_index(drop=True)

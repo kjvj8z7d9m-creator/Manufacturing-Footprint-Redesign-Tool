@@ -24,7 +24,7 @@ fill:
       liquid_type: {clear: 1.0, aged: 1.10}
     round: 3
     owner: consultant
-    rationale: "Conversion complexity = quality factor × maturation factor. Premium is the most complex, then Flavours; aged (gold) products are more complex than clear (crystal) ones. Validated in principle by Andoni (2026-10-20); to be calibrated with operations."
+    rationale: "Conversion complexity = quality factor × maturation factor. Premium is the most complex, then Flavours; aged (gold) products are more complex than clear (crystal) ones. Validated in principle by the tool lead (2026-10-20); to be calibrated with operations."
 
   lines.is_active:
     rule: constant

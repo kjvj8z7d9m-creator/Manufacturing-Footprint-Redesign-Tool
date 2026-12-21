@@ -12,13 +12,13 @@ rules:
       The cost per bottle therefore falls when the site is better filled (fixed-cost absorption).
     owner: consultant
     status: validated
-    source: "Andoni, 2026-10-20"
+    source: "Tool lead, 2026-10-20"
 
   complexity:
     statement: "Complexity coefficient = quality factor × maturation factor (see config/assumptions.yaml)."
     owner: consultant
     status: validated
-    source: "Andoni, 2026-10-20"
+    source: "Tool lead, 2026-10-20"
 
   baseline_line_split:
     statement: >

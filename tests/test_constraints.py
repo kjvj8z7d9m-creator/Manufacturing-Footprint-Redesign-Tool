@@ -1,8 +1,6 @@
 """P3 tests: constraint register loading, compilation and feasibility checks."""
 from __future__ import annotations
 
-from pathlib import Path
-
 import pandas as pd
 import yaml
 
@@ -106,7 +104,7 @@ def test_only_validated_constraints_are_applied():
     assert comp.production_bounds[comp.production_bounds.constraint_id == "C007"].applied.eq(False).all()
     assert comp.options == {"greenfield": False, "copacking": False, "line_conversion": False}
     assert comp.limits == {"max_capex": None, "max_closures": None, "max_line_utilisation": 0.85}
-    # validating C007 (as Andoni did on 2026-10-21) makes it apply, with a bound equal to the product's demand
+    # validating C007 (as the tool lead did on 2026-10-21) makes it apply, with a bound equal to the product's demand
     reg2 = Register([c.model_copy(update={"status": "validated"}) if c.id == "C007" else c
                      for c in reg.constraints], [])
     comp2 = _compiled(register=reg2)
@@ -132,7 +130,7 @@ def test_unknown_liquid_type_blocks_the_product():
 
 
 def test_min_site_volume_and_utilisation_cap_compiled():
-    from backend.model.constraints import Constraint, Register
+    from backend.model.constraints import Register
     d = truth()
     reg = Register([Constraint(id="U", type="max_line_utilisation", value=0.85, status="validated"),
                     Constraint(id="M", type="min_site_volume", scope={"country": "FR"}, min_share=0.5,
@@ -150,7 +148,6 @@ def test_min_site_volume_and_utilisation_cap_compiled():
 
 def test_utilisation_value_must_be_a_share():
     import pytest
-    from backend.model.constraints import Constraint
     with pytest.raises(Exception):
         Constraint(id="U", type="max_line_utilisation", value=1.5)
     with pytest.raises(Exception):

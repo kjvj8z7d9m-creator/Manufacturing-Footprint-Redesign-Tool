@@ -26,28 +26,28 @@ def haversine_km(lat1, lon1, lat2, lon2):
 
 
 # --------------------------------------------------------------------------- #
-# Fictional geography (real cities, invented sites)
+# Fictional geography (generic real cities, invented sites — not modelled on any real company network)
 # --------------------------------------------------------------------------- #
 # (city, iso2, lat, lon, n_lines, share of "aged" lines)
 BOTTLING = [
-    ("Glasgow", "GB", 55.86, -4.25, 5, 1.0), ("Kilmarnock", "GB", 55.61, -4.50, 4, 1.0),
-    ("Leven", "GB", 56.20, -3.00, 4, 0.75), ("Elgin", "GB", 57.65, -3.32, 2, 1.0),
-    ("Park Royal", "GB", 51.53, -0.27, 3, 0.0), ("Runcorn", "GB", 53.34, -2.73, 3, 0.34),
-    ("Dublin", "IE", 53.35, -6.26, 3, 0.67), ("Cork", "IE", 51.90, -8.47, 2, 0.5),
-    ("Angers", "FR", 47.47, -0.55, 3, 0.34), ("Jarnac", "FR", 45.68, -0.17, 4, 1.0),
-    ("Marseille", "FR", 43.30, 5.37, 2, 0.0), ("Rotterdam", "NL", 51.92, 4.48, 3, 0.34),
-    ("Hamburg", "DE", 53.55, 9.99, 2, 0.5), ("Turin", "IT", 45.07, 7.69, 3, 0.34),
-    ("Milan", "IT", 45.46, 9.19, 2, 0.0), ("Valencia", "ES", 39.47, -0.38, 2, 0.5),
-    ("Poznan", "PL", 52.41, 16.93, 4, 0.0), ("Zielona Gora", "PL", 51.94, 15.51, 2, 0.0),
-    ("Ahus", "SE", 55.92, 14.28, 3, 0.0), ("Rajamaki", "FI", 60.52, 24.75, 2, 0.0),
-    ("Bardstown", "US", 37.81, -85.47, 4, 1.0), ("Plainfield", "US", 41.62, -88.20, 4, 0.5),
-    ("Baltimore", "US", 39.29, -76.61, 3, 0.34), ("Los Angeles", "US", 34.05, -118.24, 3, 0.34),
-    ("Gimli", "CA", 50.63, -96.99, 2, 1.0), ("Tequila", "MX", 20.88, -103.84, 4, 0.5),
-    ("Arandas", "MX", 20.70, -102.35, 3, 0.67), ("Guadalajara", "MX", 20.67, -103.35, 3, 0.34),
-    ("Sao Paulo", "BR", -23.55, -46.63, 3, 0.34), ("Bangalore", "IN", 12.97, 77.59, 4, 0.75),
-    ("Nashik", "IN", 19.99, 73.79, 3, 0.67), ("Huntingwood", "AU", -33.80, 150.88, 3, 0.34),
-    ("Stellenbosch", "ZA", -33.93, 18.86, 2, 0.5), ("Nairobi", "KE", -1.29, 36.82, 2, 0.5),
-    ("Lagos", "NG", 6.52, 3.38, 2, 0.5),
+    ("Stirling", "GB", 56.12, -3.94, 5, 1.0), ("Perth", "GB", 56.40, -3.43, 4, 1.0),
+    ("Dundee", "GB", 56.46, -2.97, 4, 0.75), ("Inverness", "GB", 57.48, -4.22, 2, 1.0),
+    ("Reading", "GB", 51.45, -0.97, 3, 0.0), ("Leeds", "GB", 53.80, -1.55, 3, 0.34),
+    ("Galway", "IE", 53.27, -9.05, 3, 0.67), ("Limerick", "IE", 52.66, -8.63, 2, 0.5),
+    ("Tours", "FR", 47.39, 0.69, 3, 0.34), ("Angouleme", "FR", 45.65, 0.16, 4, 1.0),
+    ("Lyon", "FR", 45.76, 4.84, 2, 0.0), ("Utrecht", "NL", 52.09, 5.12, 3, 0.34),
+    ("Hanover", "DE", 52.37, 9.73, 2, 0.5), ("Bologna", "IT", 44.49, 11.34, 3, 0.34),
+    ("Verona", "IT", 45.44, 10.99, 2, 0.0), ("Zaragoza", "ES", 41.65, -0.89, 2, 0.5),
+    ("Lodz", "PL", 51.76, 19.46, 4, 0.0), ("Wroclaw", "PL", 51.11, 17.03, 2, 0.0),
+    ("Malmo", "SE", 55.60, 13.00, 3, 0.0), ("Tampere", "FI", 61.50, 23.76, 2, 0.0),
+    ("Lexington", "US", 38.04, -84.50, 4, 1.0), ("Indianapolis", "US", 39.77, -86.16, 4, 0.5),
+    ("Atlanta", "US", 33.75, -84.39, 3, 0.34), ("Phoenix", "US", 33.45, -112.07, 3, 0.34),
+    ("Winnipeg", "CA", 49.90, -97.14, 2, 1.0), ("Zapopan", "MX", 20.72, -103.39, 4, 0.5),
+    ("Tepatitlan", "MX", 20.82, -102.76, 3, 0.67), ("Leon", "MX", 21.12, -101.68, 3, 0.34),
+    ("Curitiba", "BR", -25.43, -49.27, 3, 0.34), ("Hyderabad", "IN", 17.39, 78.49, 4, 0.75),
+    ("Pune", "IN", 18.52, 73.86, 3, 0.67), ("Brisbane", "AU", -27.47, 153.03, 3, 0.34),
+    ("Durban", "ZA", -29.86, 31.02, 2, 0.5), ("Mombasa", "KE", -4.04, 39.67, 2, 0.5),
+    ("Abuja", "NG", 9.08, 7.40, 2, 0.5),
 ]
 
 # (code, city, iso2, lat, lon, specialities)
@@ -68,8 +68,8 @@ DISTILLERIES = [
 ]
 
 # Geographic zones narrower than a country, used by rules of origin
-ZONES = {"Glasgow": "Scotland", "Kilmarnock": "Scotland", "Leven": "Scotland", "Elgin": "Scotland",
-         "Speyside": "Scotland", "Islay": "Scotland", "Jarnac": "Cognac", "Grande Champagne": "Cognac"}
+ZONES = {"Stirling": "Scotland", "Perth": "Scotland", "Dundee": "Scotland", "Inverness": "Scotland",
+         "Speyside": "Scotland", "Islay": "Scotland", "Angouleme": "Cognac", "Grande Champagne": "Cognac"}
 
 # Complexity coefficient = quality factor × maturation factor (Premium highest, then Flavours; aged > clear)
 QUALITY_FACTOR = {"Original": 1.0, "Flavours": 1.15, "Premium": 1.30}
@@ -143,7 +143,7 @@ def build_truth(seed: int = 42) -> Truth:
 
     # ---------------------------- Sites ----------------------------------- #
     site_rows = []
-    for i, (city, iso, lat, lon, n_lines, aged_share) in enumerate(BOTTLING, start=1):
+    for i, (city, iso, lat, lon, n_lines, _aged_share) in enumerate(BOTTLING, start=1):
         labor = LABOR_INDEX[iso]
         site_rows.append(dict(
             site_id=f"BTL_{i:03d}", name=f"Arventis {city}", city=city, country=iso,
@@ -165,7 +165,7 @@ def build_truth(seed: int = 42) -> Truth:
 
     # ---------------------------- Lines ----------------------------------- #
     line_rows = []
-    for (city, iso, lat, lon, n_lines, aged_share), site_id in zip(BOTTLING, btl.site_id):
+    for (_city, iso, _lat, _lon, n_lines, aged_share), site_id in zip(BOTTLING, btl.site_id):
         n_aged = int(round(n_lines * aged_share))
         for j in range(n_lines):
             liquid = "aged" if j < n_aged else "clear"
@@ -280,11 +280,11 @@ def build_truth(seed: int = 42) -> Truth:
         p = pidx.loc[pid]
         cand = lines[lines.liquid_type == p.liquid_type].merge(site_xy, left_on="site_id", right_index=True)
         if "single_malt_scotch" in p.origin_tag:
-            cand = cand[cand.site_id.isin(btl[btl.city.isin(["Glasgow", "Kilmarnock", "Leven", "Elgin"])].site_id)]
+            cand = cand[cand.site_id.isin(btl[btl.city.isin(["Stirling", "Perth", "Dundee", "Inverness"])].site_id)]
         if "agave_100" in p.origin_tag:
             cand = cand[cand.country == "MX"]
         if "cognac" in p.origin_tag:
-            cand = cand[cand.site_id.isin(btl[btl.city == "Jarnac"].site_id)]
+            cand = cand[cand.site_id.isin(btl[btl.city == "Angouleme"].site_id)]
         dlat, dlon = dist_xy[p.distillery_id]
         km_dist = haversine_km(dlat, dlon, cand.lat.values, cand.lon.values)
         mlat, mlon = top_dc_xy[pid]

@@ -53,7 +53,7 @@ def test_all_tables_present_with_unique_keys():
 def test_site_alias_table_resolves_internal_code():
     res, truth, man = ctx()
     assert not (res.issues.kind == "site_unresolved").any()
-    alias_site = man["pnl"]["unresolvable_alias"]["KMK"]
+    alias_site = man["pnl"]["unresolvable_alias"]["PTH"]
     lin = res.lineage[(res.lineage.source_id == "raw_pnl") & (res.lineage.key == alias_site)]
     if alias_site not in man["pnl"]["missing_sites"]:
         assert len(lin) == 1
@@ -69,7 +69,7 @@ def test_without_alias_table_the_code_is_flagged(tmp_path=None):
         res = run(tmp, exclude_deliveries=ROUND1)
     finally:
         tmp.unlink()
-    assert set(res.issues[res.issues.kind == "site_unresolved"].value) == {"KMK"}
+    assert set(res.issues[res.issues.kind == "site_unresolved"].value) == {"PTH"}
 
 
 def test_countries_resolved_including_namibia():

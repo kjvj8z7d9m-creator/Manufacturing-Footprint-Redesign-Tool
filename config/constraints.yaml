@@ -24,7 +24,7 @@ constraints:
     type: liquid_segregation
     description: "Gold (aged) and crystal (clear, non-matured) products never share a bottling line"
     status: validated
-    source: "Andoni, 2026-10-20"
+    source: "Tool lead, 2026-10-20"
 
   # ---------------------------------------------------------------- rules of origin
   - id: C002
@@ -34,7 +34,7 @@ constraints:
     distill_in: {zone: Scotland}
     bottle_in: {zone: Scotland}
     status: validated
-    source: "Andoni, 2026-10-20"
+    source: "Tool lead, 2026-10-20"
     rationale: "Scotch whisky rules of origin — to be confirmed legally for the real client"
 
   - id: C003
@@ -44,7 +44,7 @@ constraints:
     distill_in: {country: MX}
     bottle_in: {country: MX}
     status: validated
-    source: "Andoni, 2026-10-20"
+    source: "Tool lead, 2026-10-20"
 
   - id: C004
     type: origin_rule
@@ -52,7 +52,7 @@ constraints:
     scope: {origin_tag: irish_whiskey}
     distill_in: {country: IE}
     status: validated
-    source: "Andoni, 2026-10-20"
+    source: "Tool lead, 2026-10-20"
 
   - id: C005
     type: origin_rule
@@ -61,7 +61,7 @@ constraints:
     distill_in: {zone: Cognac}
     bottle_in: {zone: Cognac}
     status: validated
-    source: "Andoni, 2026-10-20"
+    source: "Tool lead, 2026-10-20"
 
   # ---------------------------------------------------------------- site locks
   - id: C006
@@ -69,16 +69,16 @@ constraints:
     description: "French sites cannot be closed"
     scope: {country: FR}
     status: validated
-    source: "Andoni, 2026-10-20"
+    source: "Tool lead, 2026-10-20"
 
   # ---------------------------------------------------------------- production locks
   - id: C007
     type: min_production
-    description: "Example — Kelavell Gin Original stays fully bottled in Milan"
+    description: "Example — Kelavell Gin Original stays fully bottled in Verona"
     scope: {product_id: PRD_0136, site_id: BTL_015}
     min_share: 1.0
     status: validated
-    source: "Claude, example requested by Andoni (2026-10-20); validated by Andoni (2026-10-21)"
+    source: "Example (2026-10-20); validated by the tool lead (2026-10-21)"
     rationale: "Illustrates a product that must remain on a given site (e.g. licence, local brand, key customer). Validate or reject."
 
   - id: C013
@@ -87,7 +87,7 @@ constraints:
     scope: {country: FR}
     min_share: 0.5
     status: validated
-    source: "Andoni, 2026-10-21"
+    source: "Tool lead, 2026-10-21"
     rationale: "A site that cannot be closed must keep a real activity, not only its fixed costs."
 
   # ---------------------------------------------------------------- capacity
@@ -96,7 +96,7 @@ constraints:
     description: "Bottling lines are filled to at most 85% of their annual capacity"
     value: 0.85
     status: validated
-    source: "Andoni, 2026-10-21"
+    source: "Tool lead, 2026-10-21"
     rationale: "Buffer for changeovers, maintenance and demand peaks."
 
   # ---------------------------------------------------------------- global limits
@@ -105,14 +105,14 @@ constraints:
     description: "No capex ceiling for now"
     value: null
     status: disabled
-    source: "Andoni, 2026-10-20"
+    source: "Tool lead, 2026-10-20"
 
   - id: C009
     type: max_closures
     description: "Limit on the number of site closures — set per scenario in config/scenarios.yaml (now / opti / bold)"
     value: null
     status: disabled
-    source: "Andoni, 2026-10-20; scenarios Andoni, 2026-10-21"
+    source: "Tool lead, 2026-10-20; scenarios 2026-10-21"
 
   # ---------------------------------------------------------------- options (open questions)
   - id: C010
@@ -120,18 +120,18 @@ constraints:
     description: "Allow new greenfield bottling sites"
     value: false
     status: proposed
-    source: "Claude — open question for Andoni"
+    source: "Open question for the tool lead"
 
   - id: C011
     type: enable_copacking
     description: "Allow sending volumes to co-packers"
     value: false
     status: proposed
-    source: "Claude — open question for Andoni"
+    source: "Open question for the tool lead"
 
   - id: C012
     type: enable_line_conversion
     description: "Allow converting a line from clear to aged (or the reverse), at the line_conversion capex"
     value: false
     status: proposed
-    source: "Claude — open question for Andoni"
+    source: "Open question for the tool lead"

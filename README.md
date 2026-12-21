@@ -5,7 +5,7 @@ Manufacturing footprint optimisation tool (spirits bottling): ingestion → data
 Training version — **100% fictional data** (invented group "Maison Arventis Spirits").
 
 - Spec: [`docs/specs/00_scoping.md`](docs/specs/00_scoping.md)
-- Ingestion rules (owned by Andoni): [`docs/rules/ingestion_rules.md`](docs/rules/ingestion_rules.md)
+- Ingestion rules (owned by the tool lead): [`docs/rules/ingestion_rules.md`](docs/rules/ingestion_rules.md)
 - Rules for the AI writing code: [`CLAUDE.md`](CLAUDE.md)
 - **How the tool works** (dashboard, YAML, constraints → equations, Pyomo, determinism): [`docs/guide/how_the_tool_works.md`](docs/guide/how_the_tool_works.md)
 
@@ -23,10 +23,12 @@ macOS / Linux, in the VS Code terminal at the project root (or double-click `sta
 ```bash
 ./start.sh
 ```
-It activates (or creates) the conda environment `footprint` (Python 3.12), stops a dashboard still running, fetches
-the latest version, installs the packages, generates the fictional demo data if there is none, and opens the
-dashboard at http://127.0.0.1:8000. Keep the window open; Ctrl+C stops it. Options: `--no-update`, `--port 8001`.
-Windows: `start.bat` (same steps — not yet tested on Windows).
+It activates (or creates) the conda environment `footprint` (Python 3.12) — or a local `.venv` when conda is not
+installed —, checks that the port is free, installs the packages, generates the fictional demo data if there is
+none, and opens the dashboard at http://127.0.0.1:8000. Keep the window open; Ctrl+C stops it.
+Options: `--update` (fetch the latest code first, `git pull --ff-only`), `--port 8001`.
+The script never stops other programs: if the port is busy, it says so and exits.
+Windows: `start.bat` (same steps and options — not yet tested on Windows).
 
 **Data and results are never synchronised with Git** (`data/` is ignored, see `data/README.md`): syncing the code
 never conflicts with your results, and real client files can never be pushed.
@@ -50,8 +52,12 @@ python -m backend.optimization.run --all      # scenarios now / opti / bold (≈
 python -m backend.optimization.sensitivity --scenario opti   # one assumption changed at a time (config/sensitivities.yaml)
 python -m backend.optimization.check --scenario bold         # runs a scenario twice: IDENTICAL or DIFFERENT
 python -m backend.reporting.deck              # PowerPoint pack of every scenario → data/reports/
-python -m pytest                              # ≈ 100 tests (≈ 5 min)
+python -m pytest                              # ≈ 100 tests (≈ 4 min)
 ```
+
+## Code checks
+`pip install -r requirements-dev.txt`, then `ruff check && mypy && python -m pytest`. The same three checks run on
+GitHub for every pull request (`.github/workflows/ci.yml`).
 Round-1 view only (before the client's answers): `python -m backend.ingestion.run --exclude-delivery round2`.
 The optimisation refuses to run while READINESS = NO; `--allow-not-ready` is for demos only (results stamped
 NOT VALIDATED DATA). Guided tour: notebooks `01` → `04`. How it all works: `docs/guide/how_the_tool_works.md`.

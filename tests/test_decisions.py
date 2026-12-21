@@ -28,7 +28,7 @@ def test_decisions_are_harvested_and_reapplied(tmp_path):
         ws.cell(row=2, column=cols["status"], value="validated")
         ws.cell(row=2, column=cols["decision"], value="OK, confirmed with the plant manager")
         ws.cell(row=3, column=cols["status"], value="rejected")
-        ws.cell(row=3, column=cols["validated_by"], value="Andoni")
+        ws.cell(row=3, column=cols["validated_by"], value="Consultant A")
         wb.save(tmp_xlsx)
 
         assert decisions.harvest(tmp_xlsx, tmp_dec) == 2
@@ -38,7 +38,7 @@ def test_decisions_are_harvested_and_reapplied(tmp_path):
         log = rep2.validation_log.set_index("item_id")
         assert log.loc[ids[0], "status"] == "validated"
         assert log.loc[ids[0], "decision"] == "OK, confirmed with the plant manager"
-        assert log.loc[ids[1], "status"] == "rejected" and log.loc[ids[1], "validated_by"] == "Andoni"
+        assert log.loc[ids[1], "status"] == "rejected" and log.loc[ids[1], "validated_by"] == "Consultant A"
         assert rep2.orphan_decisions.empty
         # a decision can be changed later
         d = decisions.load(tmp_dec)
@@ -73,7 +73,7 @@ def test_dashboard_decision_not_overwritten_by_an_older_excel(tmp_path):
     pd.DataFrame([dict(item_id="V-1", status="rejected", decision="old", validated_by="", validation_date="",
                        description="x")]).to_excel(xlsx, sheet_name="VALIDATION_LOG", index=False)
     os.utime(xlsx, (0, 0))   # the Excel is old
-    decisions.save(pd.DataFrame([dict(item_id="V-1", status="validated", decision="new", validated_by="Andoni",
+    decisions.save(pd.DataFrame([dict(item_id="V-1", status="validated", decision="new", validated_by="Consultant A",
                                       validation_date="", description="x", recorded_at="2026-10-21 10:00")]), dec_path)
     assert decisions.harvest(xlsx, dec_path) == 0
     assert decisions.load(dec_path).set_index("item_id").at["V-1", "status"] == "validated"

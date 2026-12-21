@@ -78,13 +78,13 @@ Data arrives in rounds, as on a real project:
 ### Ingestion principles: template + client data
 
 We usually receive a **half-filled template** and **raw client files**. The detailed rules the AI must
-follow are in [`docs/rules/ingestion_rules.md`](../rules/ingestion_rules.md) (written by Andoni).
+follow are in [`docs/rules/ingestion_rules.md`](../rules/ingestion_rules.md) (written by the tool lead).
 
 - **Default priority**: `client_raw` > `template` > `assumption`. Configurable per table.
 - Each source file is described in `config/mapping.yaml`: file → sheet, source column → target field, unit, transformations.
 - When two sources contradict each other, the gap is **reported** (`_conflicts`, then VALIDATION_LOG). A conflict is never settled silently.
 - Distances are computed as haversine × detour factor, unless a lane exists.
-- **Site master**: the `sites` sheet of the template (identifiers BTL_xxx / DST_xxx / DC_xxx). Free-text labels in client files ("Glasgow Plant", "ARVENTIS - GLASGOW"…) are matched automatically; labels that cannot be matched (e.g. an internal code like "KMK") go in the correspondence table `config/site_aliases.csv`.
+- **Site master**: the `sites` sheet of the template (identifiers BTL_xxx / DST_xxx / DC_xxx). Free-text labels in client files ("Stirling Plant", "ARVENTIS - STIRLING"…) are matched automatically; labels that cannot be matched (e.g. an internal code like "PTH") go in the correspondence table `config/site_aliases.csv`.
 - **Units**: volumes in bottles, 9 L cases or hl → converted into bottles with the product's average bottle size (`config/reference/vocabulary.yaml`). If the bottle size is unknown, 0.75 L is used and the conversion is flagged.
 - **No silent completion**: a missing value stays missing unless a rule of `config/assumptions.yaml` applies; every assumption applied is listed in VALIDATION_LOG for validation.
 - **Control sheets** of the consolidated Excel: `_conflicts`, `_issues`, `_sources`, `_lineage`.
@@ -181,7 +181,7 @@ data: ~16,000 x, ~105,000 y, 35 + 103 binaries.
 **Global limits** (only when validated): Σ_s (1 − o[s]) ≤ max_closures; one-off costs ≤ max_capex, where the
 one-off costs counted are set in `config/optimisation.yaml` (`max_capex_counts`: closures, transfers, options).
 
-**Scenarios** (Andoni, 2026-10-21), `config/scenarios.yaml`: each scenario = the register + overrides of the
+**Scenarios** (tool lead, 2026-10-21), `config/scenarios.yaml`: each scenario = the register + overrides of the
 status / value of existing constraints (never a new rule). **now** — no closure (C009 = 0): re-allocation and
 line stops only; **opti** — at most 8 closures; **bold** — no limit. The effective register is saved with the results.
 
@@ -241,7 +241,7 @@ Rules in `config/cost_model.yaml`, code in `backend/model/costs.py`.
 | Bulk transport | distance distillery → site × detour × bulk rate (EUR/L/km) × litres per bottle | |
 | Finished goods transport | lane cost if any, else distance site → DC × detour × FG rate | |
 
-**Fixed-cost absorption** (Andoni, 2026-10-20): the conversion cost per bottle of a site is
+**Fixed-cost absorption** (tool lead, 2026-10-20): the conversion cost per bottle of a site is
 `(site fixed + Σ line fixed) / volume + average variable cost per bottle`, so it **falls when the site is
 better filled**. The optimisation captures it exactly because fixed costs are paid once per open site /
 active line whatever the volume. The model review shows each site's absorption curve.
@@ -265,7 +265,7 @@ Constraints are stored in a single versioned file, `config/constraints.yaml`.
 They can be edited in three ways: the dashboard form, the chatbot (as a proposal only), or by hand.
 **The solver only reads constraints with `status: validated`.**
 
-Current register (Andoni, 2026-10-20):
+Current register (tool lead, 2026-10-20):
 
 | ID | Rule | Status |
 |---|---|---|
@@ -275,7 +275,7 @@ Current register (Andoni, 2026-10-20):
 | C004 | Irish whiskey distilled in Ireland, bottled anywhere | validated |
 | C005 | Cognac distilled and bottled in the Cognac region | validated |
 | C006 | French sites cannot be closed | validated |
-| C007 | Example: Kelavell Gin Original stays 100% in Milan | validated (2026-10-21) |
+| C007 | Example: Kelavell Gin Original stays 100% in Verona | validated (2026-10-21) |
 | C008 | No capex ceiling | disabled |
 | C009 | Limit on site closures — set per scenario (now: 0, opti: 8, bold: none) | disabled in the register, overridden by `config/scenarios.yaml` |
 | C013 | French sites keep ≥ 50 % of their current volume (C006 = not closed **and** not emptied) | validated (2026-10-21) |
@@ -295,7 +295,7 @@ production above the allowed capacity, demand above the capacity of the allowed 
   distill_in: {zone: Scotland}
   bottle_in: {zone: Scotland}
   status: validated
-  source: "Andoni, 2026-10-20"
+  source: "Tool lead, 2026-10-20"
 ```
 
 **Supported types**: `liquid_segregation`, `origin_rule`, `forbid_product_site`, `site_lock_open`, `site_force_close`, `min_production`, `max_production`, `min_site_volume` (share of the site's current volume), `max_line_utilisation` (share of line capacity), `max_capex`, `max_closures`, `enable_greenfield`, `enable_copacking`, `enable_line_conversion` (`backend/model/constraints.py`). The effect of every constraint is previewed whatever its status; only `validated` ones are applied.
@@ -320,7 +320,7 @@ Each assumption is stored in `config/assumptions.yaml` with its value, rationale
 
 - Fictional group "Maison Arventis Spirits". No resemblance to any real client.
 - **Volumes**:
-  - 35 bottling sites (103 lines, including Jarnac in the Cognac region), 13 distilleries, 20 DCs;
+  - 35 bottling sites (103 lines, including Angouleme in the Cognac region), 13 distilleries, 20 DCs;
   - 212 brands × up to 3 qualities = 383 products (Whisky, Vodka, Liqueur, Gin, Tequila, Cognac);
   - 130 countries, 900 M bottles.
 - **Deliberate pollution**:
@@ -403,7 +403,7 @@ manufacturing-footprint-redesign-tool/
 
 | Phase | Deliverable | Acceptance criterion |
 |---|---|---|
-| P0 | This spec, repo structure, CLAUDE.md | Validated by Andoni |
+| P0 | This spec, repo structure, CLAUDE.md | Validated by the tool lead |
 | P1 | Fictional data generator + ingestion | Consolidated Excel produced in one command, every value traced to its source |
 | P2 | Quality checks + validation log | Every deliberate defect detected; everything to validate listed |
 | P3 | Constraint register + assumptions + cost model | Baseline cost recomputed and consistent |

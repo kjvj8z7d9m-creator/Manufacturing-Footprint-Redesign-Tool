@@ -37,7 +37,11 @@ never conflicts with your results, and real client files can never be pushed.
 Pages: **Overview** (readiness; buttons to run the pipeline, the optimisation, the sensitivity analysis, the
 reproducibility check and the PowerPoint pack), **Scenarios & map** (now / opti / bold, near-optimal footprints,
 map, savings bridge, sensitivity, sites, transfers), **Constraints** (change a status or a value, propose a rule),
-**Data quality** (validation log and decisions), **Data** (tables and lineage), **Assumptions**, **Center of Gravity**
+**Project & Data** (download the data-collection template, drag-and-drop client files into `data/raw/`, see which
+mapping source each file feeds, include / exclude a delivery), **Data quality** (validation log and decisions),
+**Baseline** (today's cost, map and Sankey of the flows; approve a named baseline snapshot into `data/baselines/`),
+**Data** (tables, lineage, correct one value with author and reason — applied at the next pipeline run as
+`consultant_correction`), **Assumptions**, **Center of Gravity**
 (ideal footprint from demand + a generic benchmark database: benchmark status, template, run, map of the sites).
 API documentation: http://127.0.0.1:8000/docs. No LLM key needed. To change the dashboard's code (Node.js 20+):
 `python -m backend.api.run` in one terminal, `cd frontend && npm run dev` in another (http://localhost:5173).
@@ -46,7 +50,8 @@ API documentation: http://127.0.0.1:8000/docs. No LLM key needed. To change the 
 ```bash
 python -m demo_data_generator.messy           # round 1: fictional client files (data/raw 01–07, data/templates)
 python -m demo_data_generator.client_answers  # round 2: the client's answers to the validation log (data/raw/08)
-python -m backend.ingestion.run               # → data/consolidated/consolidated.xlsx
+python -m backend.ingestion.run               # → data/consolidated/consolidated.xlsx (deliveries: config/project.yaml)
+python -m backend.ingestion.template          # blank data-collection template from the data contract → data/templates/
 python -m backend.quality.run                 # + VALIDATION_LOG, QA sheets, qa_report.json
 python -m backend.model.run                   # → data/model/model_review.xlsx (READINESS)
 python -m backend.optimization.run --all      # scenarios now / opti / bold with alternatives (≈ 11 min) → data/scenarios/<name>-<date-time>/ (never overwritten)

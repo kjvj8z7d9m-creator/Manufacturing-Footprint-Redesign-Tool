@@ -2,20 +2,22 @@ import { useState } from "react";
 import { cell, fmt } from "../api";
 import { useApi } from "../hooks";
 import { ErrorBox, Panel, Table, PageHead } from "../components/ui";
+import { CorrectionForm, CorrectionsList } from "../components/Corrections";
 
 export default function Data() {
   const tables = useApi<any[]>("/data/tables");
   const [name, setName] = useState("sites");
   const [q, setQ] = useState("");
   const [offset, setOffset] = useState(0);
-  const [sel, setSel] = useState<{ key: string } | null>(null);
+  const [sel, setSel] = useState<{ key: string; row?: any } | null>(null);
+  const [saved, setSaved] = useState(0);
   const table = useApi<any>(`/data/tables/${name}?offset=${offset}&limit=200&q=${encodeURIComponent(q)}`);
   const lineage = useApi<any[]>(sel ? `/data/lineage?table=${name}&key=${encodeURIComponent(sel.key)}` : null);
   const keyOf = (r: any) => (table.data?.key ?? []).map((k: string) => r[k]).join("|");
 
   return (
     <>
-      <PageHead overline="Consolidated data" title="Data">The consolidated Excel, table by table. Click a row to see where each value comes from — file, sheet and row.</PageHead>
+      <PageHead overline="Consolidated data" title="Data">The consolidated Excel, table by table. Click a row to see where each value comes from — file, sheet and row — and to correct a value (with your name and a reason).</PageHead>
       <ErrorBox error={tables.error} />
       <Panel title="Tables">
         <Table rows={tables.data ?? []} onRowClick={(r) => { setName(r.name); setOffset(0); setQ(""); setSel(null); }}
@@ -39,7 +41,7 @@ export default function Data() {
         </div>}>
         <ErrorBox error={table.error} />
         {table.data && (
-          <Table rows={table.data.rows} onRowClick={(r) => setSel({ key: keyOf(r) })}
+          <Table rows={table.data.rows} onRowClick={(r) => setSel({ key: keyOf(r), row: r })}
             cols={table.data.columns.map((c: string) => ({ key: c, align: typeof table.data.rows[0]?.[c] === "number" ? "right" : "left" }))} />
         )}
       </Panel>
@@ -52,6 +54,11 @@ export default function Data() {
           ]} />
         </Panel>
       )}
+      {sel?.row && table.data && (
+        <CorrectionForm key={`${name}|${sel.key}`} table={name} rowKey={sel.key} keyFields={table.data.key} row={sel.row}
+          onSaved={() => setSaved((n) => n + 1)} />
+      )}
+      <CorrectionsList refresh={saved} />
     </>
   );
 }

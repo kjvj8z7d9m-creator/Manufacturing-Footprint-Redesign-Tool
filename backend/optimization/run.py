@@ -35,6 +35,7 @@ from backend.model.io import ROOT
 from backend.model.run import run as model_review
 from backend.model.schemas import TABLES
 
+from . import library
 from .model import (
     Solution,
     baseline_solution,
@@ -141,15 +142,23 @@ def _alternatives_table(best: Solution, alts: list[Solution]) -> pd.DataFrame:
 def run(scenario: str | None = None, xlsx: Path | str = DEFAULT_XLSX, register_path: Path | str | None = None,
         allow_not_ready: bool = False, cfg: dict | None = None, out_root: Path | str | None = None,
         model_dir: Path | str | None = None, scenarios_path: Path | str = DEFAULT_SCENARIOS,
-        alternatives: int | None = None) -> dict:
+        alternatives: int | None = None, run_id: str | None = None, parent: str | None = None) -> dict:
     """Runs one scenario. A name defined in config/scenarios.yaml applies its overrides to the register;
-    any other name runs the register as is (or `register_path`)."""
+    any other name runs the register as is (or `register_path`).
+
+    Each run gets its own folder `<out_root>/<run_id>` (see library.py): a rerun never overwrites an earlier
+    run. `parent` links a rerun to the run it was derived from (e.g. after the consultant changed a constraint)."""
     t0 = time.time()
     cfg = cfg or load_config()
     xlsx = Path(xlsx)
     scenario = scenario or cfg.get("scenario", {}).get("default_name", "base")
     out_root = Path(out_root) if out_root else ROOT / cfg.get("scenario", {}).get("output_dir", "data/scenarios")
-    out_dir = out_root / scenario
+    if parent is not None and library.resolve(out_root, parent) is None:
+        raise ValueError(f"parent run '{parent}' not found in {out_root}")
+    if run_id is not None and not library.valid_id(run_id):
+        raise ValueError(f"invalid run id '{run_id}'")
+    run_id = run_id or library.new_run_id(out_root, scenario)
+    out_dir = out_root / run_id
     model_dir = Path(model_dir) if model_dir else out_dir / "review"
     defs = load_scenarios(scenarios_path)
     base_register = Path(register_path) if register_path else DEFAULT_REGISTER
@@ -215,7 +224,7 @@ def run(scenario: str | None = None, xlsx: Path | str = DEFAULT_XLSX, register_p
 
     # 5. outputs
     label = (defs.get(scenario) or {}).get("label", scenario)
-    common = dict(scenario=scenario, scenario_label=label,
+    common = dict(scenario=scenario, scenario_label=label, run_id=run_id, parent_run_id=parent,
                   scenario_description=(defs.get(scenario) or {}).get("description", ""),
                   run_at=datetime.now().strftime("%Y-%m-%d %H:%M"), stamp=stamp, data=data, instance=inst,
                   baseline=base, baseline_check=check, solver_cfg=cfg.get("solver", {}), constraints=comp.impact,
@@ -231,13 +240,23 @@ def run(scenario: str | None = None, xlsx: Path | str = DEFAULT_XLSX, register_p
            "run_seconds": time.time() - t0}
     out = write_results(ctx, out_dir)
     ctx["run_seconds"] = time.time() - t0
-    return {**ctx, **out, "out_dir": out_dir}
+    fp = common["fingerprints"]
+    baseline = library.approved_baseline(out_root.parent / "baselines", fp["data"])
+    library.write_meta(out_dir, dict(
+        run_id=run_id, scenario=scenario, label=label, description=common["scenario_description"],
+        parent_run_id=parent, created_at=datetime.now().isoformat(timespec="seconds"), stamp=stamp,
+        solver_status=sol.status, data_fingerprint=fp["data"], register_fingerprint=fp["register"],
+        model_fingerprint=fp["model"], baseline_id=baseline["id"] if baseline else None,
+        baseline_name=baseline["name"] if baseline else None, alternatives=len(alts),
+        run_seconds=round(ctx["run_seconds"], 1), archived=False))
+    return {**ctx, **out, "out_dir": out_dir, "run_id": run_id}
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Bottling footprint optimisation (Pyomo + HiGHS)")
     ap.add_argument("--scenario", default=None, help="scenario name: one of config/scenarios.yaml (now, opti, bold) "
-                                                     "or any name (register as is); output in data/scenarios/<name>")
+                                                     "or any name (register as is); output in "
+                                                     "data/scenarios/<name>-<date-time> (never overwritten)")
     ap.add_argument("--all", action="store_true", help="run every scenario of config/scenarios.yaml")
     ap.add_argument("--xlsx", default=str(DEFAULT_XLSX))
     ap.add_argument("--constraints", default=None, help="constraint register to use (default config/constraints.yaml)")
@@ -246,6 +265,7 @@ def main(argv=None):
     ap.add_argument("--time-limit", type=float, default=None, help="override solver.time_limit_s")
     ap.add_argument("--mip-gap", type=float, default=None, help="override solver.mip_gap")
     ap.add_argument("--alternatives", type=int, default=None, help="override alternatives.max (0 = best only)")
+    ap.add_argument("--parent", default=None, help="run id this run is derived from (rerun after a change)")
     args = ap.parse_args(argv)
     cfg = load_config()
     if args.time_limit:
@@ -255,7 +275,8 @@ def main(argv=None):
     names = list(load_scenarios()) if args.all else [args.scenario]
     for name in names:
         try:
-            res = run(name, args.xlsx, args.constraints, args.allow_not_ready, cfg, alternatives=args.alternatives)
+            res = run(name, args.xlsx, args.constraints, args.allow_not_ready, cfg, alternatives=args.alternatives,
+                      parent=args.parent)
         except NotReady as e:
             print(str(e))
             raise SystemExit(2) from None
@@ -263,7 +284,7 @@ def main(argv=None):
 
 
 def _print(res: dict):
-    print(f"Scenario '{res['scenario']}' ({res['scenario_label']}) — {res['stamp']}")
+    print(f"Scenario '{res['scenario']}' ({res['scenario_label']}) — run {res['run_id']} — {res['stamp']}")
     print(f"Results: {Path(res['xlsx']).relative_to(ROOT) if Path(res['xlsx']).is_relative_to(ROOT) else res['xlsx']}")
     s = res["tables"]["SUMMARY"]
     for _, r in s[s.item != ""].iterrows():

@@ -80,6 +80,10 @@ button:active { transform: translateY(1px); }
 button.secondary { background: transparent; color: var(--ink); border: 1px solid var(--line-strong); }
 button.secondary:hover { border-color: var(--ink); }
 button:disabled { opacity: .4; cursor: default; }
+a.button { display: inline-block; background: var(--ink); color: var(--bg); border-radius: 999px; padding: 8px 18px;
+  font-weight: 600; font-size: 13px; letter-spacing: .01em; text-decoration: none; }
+a.button.secondary { background: transparent; color: var(--ink); border: 1px solid var(--line-strong); }
+a.button.disabled { opacity: .4; pointer-events: none; }
 select, input, textarea { background: var(--surface); border: 1px solid var(--line-strong); border-radius: 10px; padding: 7px 10px; }
 select:focus, input:focus, button:focus-visible { outline: 2px solid var(--copper); outline-offset: 1px; }
 

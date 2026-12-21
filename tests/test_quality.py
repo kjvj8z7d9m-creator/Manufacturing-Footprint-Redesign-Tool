@@ -107,11 +107,14 @@ def test_missing_regional_costs_detected():
     data, rep, man = ctx()
     flagged = _flagged(rep)
     have = set(data["transport_rates"][["region", "flow_type"]].astype(str).agg("|".join, axis=1))
-    used = set(data["sites"][data["sites"].site_type.isin(["bottling", "dc"])].region)
+    s = data["sites"]
+    # bulk rates are needed where bottling sites are; finished-goods rates where bottling sites or DCs are
+    used = {"bulk": set(s[s.site_type == "bottling"].region),
+            "finished": set(s[s.site_type.isin(["bottling", "dc"])].region)}
     for reg in man["logistics"]["missing_rate_regions"]:
         for flow in ("bulk", "finished"):
             key = f"{reg}|{flow}"
-            if reg in used and key not in have:
+            if reg in used[flow] and key not in have:
                 assert key in flagged, key
 
 

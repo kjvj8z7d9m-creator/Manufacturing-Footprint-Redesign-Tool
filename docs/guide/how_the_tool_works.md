@@ -31,7 +31,8 @@ VALIDATION_LOG, QA sheets, qa_report.json      what a human must confirm; status
 data/model/model_review.xlsx                   READINESS, constraints and their effect, baseline cost
         │
         ▼  python -m backend.optimization.run  config/optimisation.yaml, config/scenarios.yaml
-data/scenarios/<now|opti|bold>/                results.xlsx, results.json, model.lp.gz, constraints_snapshot.yaml
+data/scenarios/<run_id>/                       results.xlsx, results.json, model.lp.gz, constraints_snapshot.yaml,
+                                               meta.json (run_id = scenario + date-time: one folder per run)
         │
         ▼  python -m backend.api.run
 dashboard (http://127.0.0.1:8000)              reads all of the above; writes decisions and constraints
@@ -122,7 +123,7 @@ Three places show what a constraint does:
    (e.g. "minimum above the usable capacity").
 2. **Results, sheet MODEL**: each block of the model, how many variables / equations it holds and which
    constraint it comes from.
-3. **`data/scenarios/<name>/model.lp.gz`**: the exact equations sent to the solver, in plain text (open it with
+3. **`data/scenarios/<run_id>/model.lp.gz`**: the exact equations sent to the solver, in plain text (open it with
    any text editor after unzipping). Names are readable: `x(PRD_0136_BTL_015_L2)`, `c_u_capacity(BTL_001_L1)_`.
 
 ### The variables (what the solver decides)
@@ -294,7 +295,7 @@ is a tie.
 - **Which rules were applied?** Results → sheet CONSTRAINTS (and `constraints_snapshot.yaml` next to the
   results: the exact register used, including the scenario's overrides).
 - **What does the model contain?** Results → sheet MODEL (blocks, sizes, origin).
-- **What are the exact equations?** `data/scenarios/<name>/model.lp.gz` — search for a site or a product name.
+- **What are the exact equations?** `data/scenarios/<run_id>/model.lp.gz` — search for a site or a product name.
 - **Is the cost model consistent?** SUMMARY → "Baseline check": today's allocation costed with the optimisation's
   objective equals the baseline cost of the model review (within 1 %).
 - **Same result as last time?** Compare the fingerprints and the annual cost in SUMMARY.

@@ -2,22 +2,23 @@
 # =============================================================================
 # Footprint redesign tool — start everything in one command (macOS / Linux).
 #
-#   ./start.sh                 update, install, (re)build demo data if missing, open the dashboard
-#   ./start.sh --no-update     do not fetch the latest version from GitHub
+#   ./start.sh                 install, (re)build demo data if missing, open the dashboard
+#   ./start.sh --update        also fetch the latest version of the code first (git pull, fast-forward only)
 #   ./start.sh --port 8001     use another port
 #
-# Steps: 1) Python environment (conda env "footprint", created with Python 3.12 if missing; else .venv)
-#        2) stop a dashboard still running on the port   3) git pull (fast-forward only)
+# Steps: 1) Python environment (conda env "footprint" if conda is installed, else a local .venv)
+#        2) check that the port is free (nothing is ever killed)   3) optional git pull
 #        4) install / update the packages   5) demo data + pipeline if there is no data yet
 #        6) start the dashboard (Ctrl+C to stop)
 # =============================================================================
 set -euo pipefail
 cd "$(dirname "$0")"
 PORT=8000
-UPDATE=1
+UPDATE=0
 while [ $# -gt 0 ]; do
   case "$1" in
-    --no-update) UPDATE=0 ;;
+    --update) UPDATE=1 ;;
+    --no-update) UPDATE=0 ;;   # kept for compatibility (no update is the default)
     --port) PORT="$2"; shift ;;
     *) echo "Unknown option: $1"; exit 2 ;;
   esac
@@ -33,7 +34,11 @@ if command -v conda >/dev/null 2>&1; then
     conda create -y -q -n footprint python=3.12
     conda activate footprint
   fi
-elif [ -f .venv/bin/activate ]; then
+else
+  if [ ! -f .venv/bin/activate ]; then
+    echo "conda not found: creating a local virtual environment in .venv — first time only…"
+    python3 -m venv .venv
+  fi
   # shellcheck disable=SC1091
   . .venv/bin/activate
 fi
@@ -44,15 +49,19 @@ if sys.version_info < (3, 11):
 print(f"Python {sys.version.split()[0]} ({sys.executable})")
 PY
 
-say "2/6 Stopping a dashboard still running on port $PORT (if any)"
-PIDS=$(lsof -ti :"$PORT" 2>/dev/null || true)
-if [ -n "$PIDS" ]; then kill -9 $PIDS && echo "stopped"; else echo "none"; fi
+say "2/6 Checking that port $PORT is free"
+if command -v lsof >/dev/null 2>&1 && lsof -ti :"$PORT" >/dev/null 2>&1; then
+  echo "Port $PORT is already in use (a dashboard may still be running in another window)."
+  echo "Stop it with Ctrl+C in that window, or start on another port:  ./start.sh --port $((PORT + 1))"
+  exit 1
+fi
+echo "free"
 
 if [ "$UPDATE" = 1 ] && git rev-parse --git-dir >/dev/null 2>&1; then
   say "3/6 Fetching the latest version"
   git pull --ff-only || echo "WARNING: could not update (local changes to the code?) — continuing with the current version"
 else
-  say "3/6 Update skipped"
+  say "3/6 Code update skipped (use --update to fetch the latest version)"
 fi
 
 say "4/6 Packages"

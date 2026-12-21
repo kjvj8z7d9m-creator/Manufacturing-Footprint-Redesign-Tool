@@ -235,6 +235,19 @@ of the DC's region, or a finished lane DC → market if quoted), DC closure Σ A
 in V1 (assumption). The baseline keeps today's DCs and assignment; the baseline check compares without the DC
 components. On the fictional data a run with the DC layer takes about 10 minutes (vs about 1).
 
+**Greenfield** (step 12, run option `greenfield`, `max_greenfields`): candidates generated from the benchmark
+database (`backend/location`, `greenfield_candidates`), best of each region by cost per bottle at full module use, up to
+`greenfield.max_candidates` (8), each with up to `greenfield.max_modules` (4) modules per liquid type. A candidate is a
+site `GF_<location>` closed today (o = 0 in the baseline; not counted as a closure), its modules are lines of one
+module's capacity; variable cost = benchmark labour + energy per bottle × product complexity; dry goods of its region
+(consolidated data); bulk and finished-goods transport from the benchmark logistics rates (road, sea beyond the
+threshold). One-off capex (site + modules built) is annualised in `greenfield_capex_annualised`; new product × site
+pairs pay the qualification cost like any transfer. Products under an applied rule of origin with a bottling zone are
+never allowed on a greenfield (conservative, to validate); other site-scoped rules are not evaluated for candidates.
+Results: GREENFIELD sheet, SUMMARY rows, map status GREENFIELD. Fictional data, `opti` + greenfield: 4 greenfields
+opened, 8 sites closed, savings 12.5 % (vs 7.5 % without) — benchmark labour costs are lower than the fictional client's
+line costs, so treat greenfield economics as a direction until the benchmarks are calibrated.
+
 **Client rules the model cannot express** (step 8): type `custom` in the register — kept visible as *NOT SUPPORTED —
 backend adaptation required*, never applied even if validated; a mandatory one raises a warning and is listed on every
 result's SUMMARY ("Client rules NOT modelled"). The client workshop template (`backend/model/constraints_template.py`,

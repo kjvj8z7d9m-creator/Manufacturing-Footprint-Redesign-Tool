@@ -151,6 +151,8 @@ RUN_SETTINGS = {
     "max_site_closures": "int or null — overrides the scenario's closure cap",
     "optimise_dc": "bool — open / close DCs and re-assign markets (config/network.yaml)",
     "max_dc_closures": "int or null",
+    "greenfield": "bool — the optimiser may open greenfield bottling sites (candidates from the benchmark database)",
+    "max_greenfields": "int or null",
 }
 
 
@@ -161,10 +163,10 @@ def check_settings(settings: dict) -> dict:
     s = dict(settings)
     if "objective" in s and s["objective"] not in OBJECTIVES:
         raise ValueError(f"objective must be one of {OBJECTIVES}")
-    for k in ("allow_site_closures", "optimise_dc"):
+    for k in ("allow_site_closures", "optimise_dc", "greenfield"):
         if k in s and not isinstance(s[k], bool):
             raise ValueError(f"{k} must be true or false")
-    for k in ("max_site_closures", "max_dc_closures"):
+    for k in ("max_site_closures", "max_dc_closures", "max_greenfields"):
         if s.get(k) is not None and (not isinstance(s[k], int) or isinstance(s[k], bool) or s[k] < 0):
             raise ValueError(f"{k} must be a non-negative integer or null")
     if s.get("optimise_dc") and not network_layers().get("dc", {}).get("supported", False):
@@ -179,7 +181,7 @@ def network_layers(path: Path = ROOT / "config" / "network.yaml") -> dict:
     return (yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}).get("layers", {}) or {}
 
 
-def apply_settings(inst: Instance, settings: dict, data, uc, cfg: dict) -> Instance:
+def apply_settings(inst: Instance, settings: dict, data, uc, cfg: dict, comp=None) -> Instance:
     """Applies the launch options to the instance (never to the register file)."""
     limits = dict(inst.limits)
     sites = inst.sites.copy()
@@ -196,8 +198,12 @@ def apply_settings(inst: Instance, settings: dict, data, uc, cfg: dict) -> Insta
                                                   for g in dc.gaps.itertuples()])], ignore_index=True)
         if settings.get("max_dc_closures") is not None:
             limits["max_dc_closures"] = settings["max_dc_closures"]
-    return replace(inst, sites=sites, limits=limits, dc=dc, exclusions=excl,
+    inst = replace(inst, sites=sites, limits=limits, dc=dc, exclusions=excl,
                    objective=settings.get("objective", inst.objective))
+    if settings.get("greenfield"):
+        from .greenfield import add_greenfield
+        inst = add_greenfield(inst, data, uc, comp, cfg, settings.get("max_greenfields"))
+    return inst
 
 
 class Infeasible(RuntimeError):
@@ -216,9 +222,10 @@ def diagnose_infeasibility(data, comp, uc, settings: dict, cfg: dict, max_tests:
         reg = Register([x.model_copy(update={"status": "disabled"}) if x.id == c.id else x
                         for x in comp.register.constraints], comp.register.errors)
         try:
-            inst = apply_settings(build_instance(data, compile_constraints(data, reg), uc,
+            reg_comp = compile_constraints(data, reg)
+            inst = apply_settings(build_instance(data, reg_comp, uc,
                                                  min_new_volume=cfg.get("min_volume_new_product_site", 0.0)),
-                                  settings, data, uc, cfg)
+                                  settings, data, uc, cfg, reg_comp)
             solve(build_model(inst), inst, quick)
             ok = True
         except RuntimeError:
@@ -273,7 +280,7 @@ def run(scenario: str | None = None, xlsx: Path | str = DEFAULT_XLSX, register_p
     # 2. instance — nothing is filled in silently
     data, comp, uc = review["data"], review["compiled"], review["unit_costs"]
     inst = build_instance(data, comp, uc, min_new_volume=cfg.get("min_volume_new_product_site", 0.0))
-    inst = apply_settings(inst, settings, data, uc, cfg)
+    inst = apply_settings(inst, settings, data, uc, cfg, comp)
     if len(inst.exclusions) and stamp != NOT_VALIDATED:
         raise NotReady("READINESS = YES but some inputs needed by the optimisation are missing "
                        f"({len(inst.exclusions)} item(s), e.g. {inst.exclusions.head(3).to_dict('records')}). "

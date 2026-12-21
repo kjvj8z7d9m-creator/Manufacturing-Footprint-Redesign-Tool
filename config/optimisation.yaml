@@ -41,6 +41,12 @@ min_volume_new_product_site: 1000000
 # DC layer (run option optimise_dc): each market may be served by its current DC or one of its N nearest DCs
 dc_candidates_per_market: 3
 
+# Greenfield (run option greenfield): best candidate of each region from the benchmark database, up to
+# max_candidates, each with up to max_modules modules per liquid type (clear / aged)
+greenfield:
+  max_candidates: 8
+  max_modules: 4
+
 max_capex_counts: [closures, transfers, options]
 
 # Consistency check: the "baseline" scenario (production fixed to today's allocation) is costed with the

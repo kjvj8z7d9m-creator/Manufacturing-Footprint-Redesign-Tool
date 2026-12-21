@@ -11,7 +11,7 @@ export const ROLE_LABEL: Record<Role, string> = {
 
 /** Role of a site in the scenario: closed, receiving (+5 %), losing (−5 %) or stable. */
 export function siteRole(s: any): Role {
-  if (s.status !== "open") return "closure";
+  if (s.status === "CLOSED") return "closure";   // a GREENFIELD site receives volume
   const b = s.volume_before ?? 0, a = s.volume_after ?? 0;
   if (a > b * 1.05 + 1) return "receiving";
   if (a < b * 0.95 - 1) return "losing";

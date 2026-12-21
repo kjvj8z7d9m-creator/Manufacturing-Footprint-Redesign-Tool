@@ -84,7 +84,7 @@ def load_results(root: Path = SCEN_DIR) -> list[dict]:
 
 
 def site_role(s: dict) -> str:
-    if s["status"] != "open":
+    if s["status"] == "CLOSED":          # a GREENFIELD site receives volume
         return "closure"
     b, a = s.get("volume_before") or 0, s.get("volume_after") or 0
     return "receiving" if a > b * 1.05 + 1 else "losing" if a < b * 0.95 - 1 else "stable"

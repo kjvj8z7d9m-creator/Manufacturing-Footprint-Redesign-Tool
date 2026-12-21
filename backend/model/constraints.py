@@ -137,7 +137,7 @@ def _match(df: pd.DataFrame, filters: dict, keys: set[str]) -> pd.Series:
         wanted = set(_as_list(v))
         col = df[k].astype("string").fillna("")
         if k == "origin_tag":  # tags are ";"-separated
-            mask &= col.apply(lambda s: bool(wanted & set(t for t in s.split(";") if t)))
+            mask &= col.apply(lambda s, w=wanted: bool(w & {t for t in s.split(";") if t}))
         else:
             mask &= col.isin(wanted)
     return mask
@@ -180,7 +180,7 @@ def compile_constraints(data: Consolidated, register: Register | None = None) ->
     locked: dict[str, list[str]] = {}
     closed: dict[str, list[str]] = {}
     bounds, site_bounds = [], []
-    limits = {"max_capex": None, "max_closures": None, "max_line_utilisation": None}
+    limits: dict[str, Any] = {"max_capex": None, "max_closures": None, "max_line_utilisation": None}
     options = {v: False for v in OPTION_TYPES.values()}
     # usable share of each line's capacity (validated max_line_utilisation), used by the capacity checks below
     util = min([float(c.value) for c in register.constraints
@@ -287,6 +287,7 @@ def compile_constraints(data: Consolidated, register: Register | None = None) ->
                 finding(c, "warning", "", "Scope matches no bottling site")
             for sid in btl.site_id[sm]:
                 cur = float(site_base.get(sid, 0.0))
+                assert c.min_share is not None   # required for this type, checked when the register is read
                 need = c.min_share * cur
                 site_bounds.append(dict(constraint_id=c.id, site_id=sid, baseline_bottles=cur, bottles=need,
                                         applied=c.is_applied))

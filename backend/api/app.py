@@ -97,6 +97,10 @@ def create_app(root: Path | str = ROOT) -> FastAPI:
     def health():
         return {"ok": True, "time": datetime.now().isoformat(timespec="seconds")}
 
+    def _running_view() -> dict | None:
+        job = jobs.running()
+        return job.view(20) if job else None
+
     @app.get("/api/overview")
     def overview():
         qa, rv = store.qa(), store.review()
@@ -108,7 +112,7 @@ def create_app(root: Path | str = ROOT) -> FastAPI:
             baseline_totals=(rv or {}).get("baseline_totals", []),
             to_validate=int((log.status == "to_validate").sum()) if len(log) else 0,
             blocking=int((log.severity == "blocking").sum()) if len(log) else 0,
-            scenarios=_scenario_list(store, paths), running_job=(jobs.running().view(20) if jobs.running() else None)))
+            scenarios=_scenario_list(store, paths), running_job=_running_view()))
 
     # ------------------------------------------------------------------ data
     @app.get("/api/data/tables")
@@ -202,9 +206,9 @@ def create_app(root: Path | str = ROOT) -> FastAPI:
         try:
             return register.update(paths.constraints, cid, changes, author)
         except KeyError:
-            raise HTTPException(404, f"constraint {cid} not found")
+            raise HTTPException(404, f"constraint {cid} not found") from None
         except register.RegisterError as e:
-            raise HTTPException(422, str(e))
+            raise HTTPException(422, str(e)) from e
 
     @app.post("/api/constraints", status_code=201)
     def new_constraint(body: ConstraintNew):
@@ -213,7 +217,7 @@ def create_app(root: Path | str = ROOT) -> FastAPI:
         try:
             return register.create(paths.constraints, entry, author)
         except register.RegisterError as e:
-            raise HTTPException(422, str(e))
+            raise HTTPException(422, str(e)) from e
 
     # ------------------------------------------------------------------ scenarios / results
     @app.get("/api/scenarios")
@@ -253,9 +257,9 @@ def create_app(root: Path | str = ROOT) -> FastAPI:
         try:
             return jobs.start(body.kind, body.scenario, body.allow_not_ready).view()
         except ValueError as e:
-            raise HTTPException(422, str(e))
+            raise HTTPException(422, str(e)) from e
         except RuntimeError as e:
-            raise HTTPException(409, str(e))
+            raise HTTPException(409, str(e)) from e
 
     @app.get("/api/jobs")
     def list_jobs():

@@ -23,8 +23,8 @@ from openpyxl.worksheet.datavalidation import DataValidation
 from backend.model.io import Consolidated, load_consolidated
 from backend.model.schemas import TABLES
 
-from .checks import CHECKS, SEVERITIES
 from . import decisions
+from .checks import CHECKS, SEVERITIES
 from .validation import build_validation_log, summary
 
 ROOT = Path(__file__).resolve().parents[2]

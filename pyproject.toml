@@ -1,0 +1,27 @@
+# Tooling configuration (lint, typing). Dependencies stay in requirements.txt.
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["frontend", "notebooks"]
+
+[tool.ruff.lint]
+# pyflakes, pycodestyle, import order, bugbear, pyupgrade
+select = ["F", "E", "W", "I", "B", "UP"]
+ignore = [
+    "E501",   # long lines are allowed in tables and messages; the formatter is not enforced
+    "E741",   # `l` is the conventional name for a line in the model's notation (x[p,l])
+    "E731",   # short lambdas assigned to names are kept where they read like formulas
+    "B905",   # zip() over columns of the same DataFrame: lengths are equal by construction
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["B017"]   # pytest.raises(Exception) is used on purpose for "must fail" checks
+
+[tool.mypy]
+python_version = "3.12"
+files = ["backend", "demo_data_generator"]
+ignore_missing_imports = true      # pyomo, highspy and pandera ship no complete type stubs
+check_untyped_defs = true
+warn_unused_ignores = true
+no_implicit_optional = true

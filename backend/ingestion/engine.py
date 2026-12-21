@@ -157,6 +157,7 @@ def _record_from_row(ctx: _Ctx, src: dict, spec: TableSpec, row: pd.Series, shee
                     ctx.issue(kind="product_unresolved", message="Unreadable item code",
                               source_id=src["id"], ref=ref, table=spec.name, value=raw)
             elif how == "market":
+                assert ctx.country_resolver is not None   # set by run() before any source is read
                 iso = ctx.country_resolver.resolve(raw)
                 val = f"MKT_{iso}" if iso else None
                 if val is None and not nz.is_missing(raw):
@@ -303,7 +304,7 @@ def _merge(ctx: _Ctx, spec: TableSpec, cands: list[tuple[str, str, dict]],
             row[f] = val
             used.add(st)
             lineage.append(dict(table=spec.name, key=kstr, field=f, value=val, source_type=st, source_id=sid, ref=ref))
-            for st2, sid2, val2, ref2 in filled[1:]:
+            for _st2, sid2, val2, ref2 in filled[1:]:
                 if _differs(val, val2):
                     fa, fb = nz.to_float(val), nz.to_float(val2)
                     rel = None if fa is None or fb is None or not fa else round((fb - fa) / abs(fa), 4)
@@ -371,7 +372,8 @@ def run(mapping_path: Path | str = ROOT / "config" / "mapping.yaml", root: Path 
     ctx = _Ctx(root=root, mapping=mapping, assumptions=ld(root / "config" / "assumptions.yaml"),
                aliases=nz.load_site_aliases(aliases_path))
     ctx.country_resolver = nz.CountryResolver(nz.countries())
-    lineage, conflicts = [], []
+    lineage: list[dict] = []
+    conflicts: list[dict] = []
 
     for tname in TABLE_ORDER:
         spec = TABLES[tname]

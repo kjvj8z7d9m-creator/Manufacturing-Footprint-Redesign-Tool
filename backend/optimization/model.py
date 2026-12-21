@@ -206,7 +206,6 @@ def build_model(inst: Instance, capex_counts: tuple[str, ...] = ("closures", "tr
     sites = inst.sites.set_index("site_id")
     lines = inst.lines.set_index("line_id")
     A = inst.annualisation
-    unit = dict(zip(x_keys, pairs.unit))
     col = {c: dict(zip(x_keys, pairs[c])) for c in ("variable_conversion", "dry_goods", "bulk")}
 
     # ---- cost components (named, so the results can explain the savings lever by lever)
@@ -410,7 +409,7 @@ def write_lp(m: pyo.ConcreteModel, path) -> str:
 REPRODUCIBLE_STATUSES = ("optimal", "node_limit", "evaluated")
 
 
-def is_reproducible(sol: "Solution") -> bool:
+def is_reproducible(sol: Solution) -> bool:
     """Stopped on the MIP gap or on the node limit (both independent of the machine's speed), not on the clock."""
     return sol.status in REPRODUCIBLE_STATUSES
 

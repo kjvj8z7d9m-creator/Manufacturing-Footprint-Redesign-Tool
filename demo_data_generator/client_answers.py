@@ -26,6 +26,7 @@ from __future__ import annotations
 import json
 import tempfile
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -103,7 +104,7 @@ def build_answers(log: pd.DataFrame, truth: dict, seed: int = 8) -> tuple[dict[s
                                  replace=False)) if len(warnings) else set()
 
     answers: dict[tuple[str, str], dict] = {}   # (table, key) → {field: value, "_items": [...]}
-    manifest = dict(answered=[], derived=[], unanswered=[], master_rows=[])
+    manifest: dict[str, Any] = dict(answered=[], derived=[], unanswered=[], master_rows=[])
 
     def answer(table, key, field, value, item_id):
         a = answers.setdefault((table, key), {"_items": []})
@@ -146,13 +147,13 @@ def build_answers(log: pd.DataFrame, truth: dict, seed: int = 8) -> tuple[dict[s
             answer(it.table, it.key, f, row[f], it.item_id)
         manifest["answered"].append({**base, "answer_table": it.table, "answer_key": it.key, "answer_fields": fields})
 
-    sheets = {name: [] for name in SHEETS}
+    sheets: dict[str, list[dict[str, Any]]] = {name: [] for name in SHEETS}
     site_names = truth["sites"].set_index("site_id").name
     lpb = truth["products"].set_index("product_id").liters_per_bottle
     for (table, key), a in sorted(answers.items()):
         sheet = TABLE_SHEET[table]
         cols = SHEETS[sheet][1]
-        rec = {c: None for c in cols.values()}
+        rec: dict[str, Any] = {c: None for c in cols.values()}
         parts = key.split("|")
         if table == "sites":
             rec["Site"] = site_names[key] if rng.random() < 0.3 else key
@@ -196,10 +197,10 @@ def build_answers(log: pd.DataFrame, truth: dict, seed: int = 8) -> tuple[dict[s
         sheets[sheet].append(rec)
     out = {}
     for name, recs in sheets.items():
-        cols = list(SHEETS[name][1].values())
+        names = list(SHEETS[name][1].values())
         if name in ("Sales", "Volumes"):
-            cols = cols + ["Unit"]
-        out[name] = pd.DataFrame(recs, columns=list(dict.fromkeys(cols + ["Answer to item(s)", "Client comment"])))
+            names = names + ["Unit"]
+        out[name] = pd.DataFrame(recs, columns=list(dict.fromkeys(names + ["Answer to item(s)", "Client comment"])))
 
     n_items = len(items)
     cover = [("Maison Arventis Spirits — answers to the validation log, round 2 (fictional data)", ""),

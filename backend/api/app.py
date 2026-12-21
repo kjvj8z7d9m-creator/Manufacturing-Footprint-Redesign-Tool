@@ -24,7 +24,7 @@ from backend.model.constraints import CONSTRAINT_TYPES, PRODUCT_KEYS, SITE_KEYS
 from backend.model.schemas import TABLES
 from backend.quality import decisions as dec
 
-from . import register
+from . import register, routes_location
 from .jobs import JobManager
 from .store import Paths, Store, clean, records
 
@@ -272,6 +272,7 @@ def create_app(root: Path | str = ROOT) -> FastAPI:
             raise HTTPException(404, "job not found")
         return j.view()
 
+    routes_location.register(app, paths, store, jobs)   # Center of Gravity page (benchmarks, CoG runs)
     # ------------------------------------------------------------------ built dashboard
     dist = paths.root / "frontend" / "dist"
     if not (dist / "index.html").exists():

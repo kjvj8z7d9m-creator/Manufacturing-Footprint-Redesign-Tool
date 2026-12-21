@@ -171,7 +171,7 @@ def run(scenario: str | None = None, xlsx: Path | str = DEFAULT_XLSX, register_p
 
     # 2. instance — nothing is filled in silently
     data, comp, uc = review["data"], review["compiled"], review["unit_costs"]
-    inst = build_instance(data, comp, uc)
+    inst = build_instance(data, comp, uc, min_new_volume=cfg.get("min_volume_new_product_site", 0.0))
     if len(inst.exclusions) and stamp != NOT_VALIDATED:
         raise NotReady("READINESS = YES but some inputs needed by the optimisation are missing "
                        f"({len(inst.exclusions)} item(s), e.g. {inst.exclusions.head(3).to_dict('records')}). "

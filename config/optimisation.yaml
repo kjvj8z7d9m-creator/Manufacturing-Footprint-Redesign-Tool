@@ -5,7 +5,9 @@
 
 solver:
   name: highs              # HiGHS, open source (through Pyomo's appsi interface)
-  mip_gap: 0.005           # relative gap between the solution and the best possible bound (0.005 = 0.5 %)
+  mip_gap: 0.01            # relative gap between the solution and the best possible bound (0.01 = 1 %).
+                           # 1 % ≈ 12 M EUR on the fictional data, ≈ 10 % of the savings: a 0.5 % gap can take 20 min
+                           # since the qualification binaries were added (step 2), for a result within the same 1 %.
   # Stopping rules. The search stops on the MIP gap (normal case) or after max_nodes branch-and-bound nodes:
   # both give the same result on every run. The time limit is only a safety net: a run stopped by the clock
   # depends on the machine's speed and is flagged "Reproducible: NOT GUARANTEED".
@@ -30,6 +32,12 @@ alternatives:
 # closures  = closure cost of every site closed
 # transfers = transfer cost per bottle moved out of its current site
 # options   = capex of the options (greenfield lines, co-packing set-up, line conversion) — not available in V1
+# A product bottled on a site where it is not bottled today must reach at least this annual volume there
+# (bottles; smaller products: their whole demand). Below it, qualifying the product on a new site is not worth
+# it in practice (trials, registrations, short runs). Assumption to validate — 0 switches the rule off.
+# The one-off qualification cost itself is client data: capex_catalog → product_site_qualification.
+min_volume_new_product_site: 1000000
+
 max_capex_counts: [closures, transfers, options]
 
 # Consistency check: the "baseline" scenario (production fixed to today's allocation) is costed with the

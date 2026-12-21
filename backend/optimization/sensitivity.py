@@ -26,11 +26,11 @@ from backend.model.io import ROOT
 from backend.model.run import run as model_review
 
 from .model import Instance, baseline_solution, build_instance, build_model, is_reproducible, solve
-from .results import _write
+from .results import _write, one_off_transfers
 from .run import DEFAULT_REGISTER, DEFAULT_XLSX, NotReady, effective_register, load_config, load_scenarios
 
 DEFAULT_CFG = ROOT / "config" / "sensitivities.yaml"
-MULTIPLIERS = {"transfer_cost_per_bottle", "fg_transport", "bulk_transport", "site_fixed", "line_fixed",
+MULTIPLIERS = {"transfer_cost_per_bottle", "qualification_cost", "fg_transport", "bulk_transport", "site_fixed", "line_fixed",
                "closure_cost", "variable_conversion", "dry_goods"}
 ABSOLUTE = {"max_line_utilisation"}
 
@@ -40,11 +40,13 @@ def apply_changes(inst: Instance, changes: dict) -> Instance:
     if bad:
         raise ValueError(f"unknown sensitivity parameter(s): {sorted(bad)} (allowed: {sorted(MULTIPLIERS | ABSOLUTE)})")
     sites, lines, pairs, fg = inst.sites.copy(), inst.lines.copy(), inst.pairs.copy(), inst.fg.copy()
-    limits, tc = dict(inst.limits), inst.transfer_cost_per_bottle
+    limits, tc, qc = dict(inst.limits), inst.transfer_cost_per_bottle, inst.qualification_cost
     for k, v in changes.items():
         v = float(v)
         if k == "transfer_cost_per_bottle":
             tc *= v
+        elif k == "qualification_cost":
+            qc *= v
         elif k == "fg_transport":
             fg["fg_eur_per_bottle"] *= v
         elif k == "bulk_transport":
@@ -64,7 +66,8 @@ def apply_changes(inst: Instance, changes: dict) -> Instance:
             if not 0 < v <= 1:
                 raise ValueError("max_line_utilisation must be in (0, 1]")
             limits["max_line_utilisation"] = v
-    return replace(inst, sites=sites, lines=lines, pairs=pairs, fg=fg, limits=limits, transfer_cost_per_bottle=tc)
+    return replace(inst, sites=sites, lines=lines, pairs=pairs, fg=fg, limits=limits, transfer_cost_per_bottle=tc,
+                   qualification_cost=qc)
 
 
 def run_sensitivity(scenario: str | None = None, xlsx: Path | str = DEFAULT_XLSX, cfg_path: Path | str = DEFAULT_CFG,
@@ -81,7 +84,8 @@ def run_sensitivity(scenario: str | None = None, xlsx: Path | str = DEFAULT_XLSX
         review = model_review(xlsx, out_dir=Path(tmp) / "review", register_path=register)
         if not review["ready"]:
             raise NotReady("The sensitivity analysis refuses to run: READINESS = NO (see data/model/model_review.xlsx).")
-        inst0 = build_instance(review["data"], review["compiled"], review["unit_costs"])
+        inst0 = build_instance(review["data"], review["compiled"], review["unit_costs"],
+                               min_new_volume=opt_cfg.get("min_volume_new_product_site", 0.0))
         if len(inst0.exclusions):
             raise NotReady("Inputs needed by the optimisation are missing — see the model review.")
     names = review["data"]["sites"].set_index("site_id").name.str.replace("Arventis ", "", regex=False)
@@ -95,7 +99,7 @@ def run_sensitivity(scenario: str | None = None, xlsx: Path | str = DEFAULT_XLSX
         if ref_closed is None:
             ref_closed = set(closed)
         closures = float((inst.sites.set_index("site_id").closure_cost_eur * (1 - sol.o)).sum())
-        transfers = float(inst.transfer_cost_per_bottle * sol.t.bottles.sum())
+        transfers = one_off_transfers(sol, inst)
         rec_base = base.objective - base.costs["closure_annualised"] - base.costs["transfer_annualised"]
         rec_scen = sol.objective - sol.costs["closure_annualised"] - sol.costs["transfer_annualised"]
         rows.append(dict(

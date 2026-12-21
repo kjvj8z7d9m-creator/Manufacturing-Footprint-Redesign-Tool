@@ -20,6 +20,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -222,7 +223,7 @@ def baseline_cost(data: Consolidated, uc: UnitCosts | None = None, grid: list[fl
     site["complete"] = site[COMPONENTS].notna().all(axis=1)
     site = site.reset_index()
 
-    totals = []
+    totals: list[dict[str, Any]] = []
     for c in COMPONENTS:
         known = site[c].notna()
         cov_basis = site.volume_bottles if c not in ("site_fixed", "line_fixed") else pd.Series(1.0, index=site.index)

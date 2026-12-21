@@ -12,9 +12,9 @@ from pathlib import Path
 
 import yaml
 
-from .engine import ROOT, run
 from backend.quality import decisions
 
+from .engine import ROOT, run
 from .export import write_consolidated
 
 

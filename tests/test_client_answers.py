@@ -1,8 +1,6 @@
 """Round 2: the client's answers to the VALIDATION_LOG clear every blocking point, through ingestion."""
 from __future__ import annotations
 
-import pandas as pd
-
 from backend.model.run import run as model_review
 
 ANSWERS_FILE = "08_Client_answers_round2.xlsx"

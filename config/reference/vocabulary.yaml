@@ -44,6 +44,6 @@ rate_units:
   "eur/btl/km": {factor: 1, unit: EUR/bottle/km}
   "eur/bottle/km": {factor: 1, unit: EUR/bottle/km}
 
-# Words ignored when recognising a site name ("Glasgow Plant" ≡ "ARVENTIS - GLASGOW" ≡ "Arv. Glasgow")
+# Words ignored when recognising a site name ("Stirling Plant" ≡ "ARVENTIS - STIRLING" ≡ "Arv. Stirling")
 site_stopwords: [arventis, arv, bottling, plant, site, factory, dc, warehouse, distillery, dist,
                  usine, de, du, entrepot, distillerie]

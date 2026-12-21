@@ -356,7 +356,7 @@ def build(results: list[dict], out: Path) -> Path:
         _title(s, f"{label.split(' — ')[0]} {msg}", label)
         s.shapes.add_picture(map_png(r), MX, Inches(1.85), width=Inches(7.9))
         legend = [("Closed", CLOSURE), ("Receives volume", RECEIVING), ("Gives volume", LOSING), ("Stable", STABLE)]
-        lx = MX
+        lx: int = MX
         for name, colour in legend:
             dot = s.shapes.add_shape(MSO_SHAPE.OVAL, lx, Inches(6.72), Inches(0.14), Inches(0.14))
             dot.fill.solid()
@@ -478,7 +478,7 @@ def build(results: list[dict], out: Path) -> Path:
     ], size=18, color="E6E2D8")
 
     out.parent.mkdir(parents=True, exist_ok=True)
-    prs.save(out)
+    prs.save(str(out))
     return out
 
 
@@ -502,7 +502,10 @@ def _bridge(slide, lev: list[dict]):
         tot.append(0.0)
         level = nxt
     cats.append("Scenario")
-    base.append(0.0), up.append(0.0), down.append(0.0), tot.append(round(total["scenario_eur"] / 1e6, 1))
+    base.append(0.0)
+    up.append(0.0)
+    down.append(0.0)
+    tot.append(round(total["scenario_eur"] / 1e6, 1))
     cd = CategoryChartData()
     cd.categories = cats
     cd.add_series("base", base)

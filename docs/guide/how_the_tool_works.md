@@ -1,6 +1,6 @@
 # How the tool works — a guide for the consultant
 
-> Audience: Andoni (and any consultant taking over the tool). No programming knowledge assumed.
+> Audience: the tool lead (and any consultant taking over the tool). No programming knowledge assumed.
 > Fictional data only. Last update: 2026-10-21 (P5).
 
 Contents
@@ -144,7 +144,7 @@ Three places show what a constraint does:
 | `forbid_product_site` | — | Same: no x for those pairs | idem |
 | `site_lock_open` | C006 French sites | o[s] fixed to 1 | `build_model`, `m.o[s].fix(1)` |
 | `site_force_close` | — | o[s] fixed to 0 | idem |
-| `min_production` | C007 Kelavell Gin in Milan | Σ x[p,l] over the lines of the sites ≥ share × demand of p | `m.bounds` |
+| `min_production` | C007 Kelavell Gin in Verona | Σ x[p,l] over the lines of the sites ≥ share × demand of p | `m.bounds` |
 | `max_production` | — | Σ x[p,l] over the sites ≤ share × demand | `m.bounds` |
 | `min_site_volume` | C013 French sites keep 50 % | Σ_p Σ_{l∈s} x[p,l] ≥ 50 % × today's volume of s | `m.site_volume` |
 | `max_line_utilisation` | C014 85 % | Σ_p x[p,l] ≤ 0.85 × capacity[l] × u[l] | `m.capacity` |
@@ -282,7 +282,7 @@ status, the annual cost, the sites closed and the full production plan (bottles 
 answers IDENTICAL or DIFFERENT, with the cause.
 
 What determinism does **not** mean: the solution is proven to be within 0.5 % of the true optimum, not the
-unique optimum. When two footprints cost almost the same (e.g. closing Plainfield or Gimli, +0.02 %), the
+unique optimum. When two footprints cost almost the same (e.g. closing one of two similar sites, +0.02 %), the
 solver returns one of them — always the same one for the same inputs — and the *alternatives* show the others.
 That is why the near-optimal alternatives are part of the results: they show what is a real decision and what
 is a tie.

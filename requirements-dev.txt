@@ -1,0 +1,4 @@
+# Development tools (lint and type checks). Run: ruff check && mypy && python -m pytest
+ruff>=0.6
+mypy>=1.10
+types-PyYAML

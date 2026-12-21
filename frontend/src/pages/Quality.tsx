@@ -26,7 +26,7 @@ function DecisionEditor({ item, onSaved }: { item: any; onSaved: () => void }) {
         <label>Decision / comment</label>
         <input value={decision} onChange={(e) => setDecision(e.target.value)} />
         <label>Validated by</label>
-        <input value={by} onChange={(e) => setBy(e.target.value)} placeholder="Andoni" />
+        <input value={by} onChange={(e) => setBy(e.target.value)} placeholder="Your name" />
         <span />
         <div className="row"><button onClick={save}>Save decision</button>
           <span className="small muted">Saved in config/validation_decisions.csv — validating records a decision, it does not change the data.</span></div>

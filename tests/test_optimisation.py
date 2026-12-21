@@ -241,8 +241,8 @@ def test_tiny_instance_alternative_footprint():
 
 
 def test_scenario_overrides_only_status_and_value(tmp_path):
-    from backend.optimization.run import effective_register
     from backend.model.constraints import DEFAULT_PATH, load_register
+    from backend.optimization.run import effective_register
     out = effective_register(DEFAULT_PATH, {"C009": {"status": "validated", "value": 3}}, tmp_path / "r.yaml")
     c9 = {c.id: c for c in load_register(out).constraints}["C009"]
     assert c9.is_applied and c9.value == 3
@@ -271,6 +271,7 @@ def test_model_identical_across_processes():
     import os
     import subprocess
     import sys
+
     from tests._truth import ROOT
     out = []
     for seed in ("1", "12345"):
@@ -337,6 +338,7 @@ def test_sensitivity_changes_apply_in_memory_only():
 
 def test_powerpoint_pack_from_results(result, tmp_path):
     from pptx import Presentation
+
     from backend.reporting.deck import build, load_results
     res = load_results(result["out_dir"].parent)
     assert [r["scenario"] for r in res] == ["opti"]

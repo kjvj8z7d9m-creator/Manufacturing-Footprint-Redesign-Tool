@@ -117,7 +117,7 @@ class SiteResolver:
 
     Rule: generic words ("plant", "bottling", "Arventis"…) are removed, then the site's city is
     looked up in what remains, among sites of the expected type. Entries of the correspondence
-    table `config/site_aliases.csv` take precedence (e.g. internal code "KMK").
+    table `config/site_aliases.csv` take precedence (e.g. internal code "PTH").
     """
 
     def __init__(self, sites: pd.DataFrame, aliases: dict[str, str] | None = None):
@@ -148,7 +148,7 @@ class SiteResolver:
             return None
         types = [site_type] if site_type else list(self.by_type)
         hits = {sid for t in types for k, sid in self.by_type.get(t, []) if k == key}
-        if not hits:  # the city is contained in the label ("Glasgow plant 2")
+        if not hits:  # the city is contained in the label ("Stirling plant 2")
             hits = {sid for t in types for k, sid in self.by_type.get(t, [])
                     if re.search(rf"\b{re.escape(k)}\b", key)}
         return hits.pop() if len(hits) == 1 else None

@@ -112,7 +112,7 @@ def run_sensitivity(scenario: str | None = None, xlsx: Path | str = DEFAULT_XLSX
               f"({rows[-1]['seconds']:.0f} s)")
     df = pd.DataFrame(rows)
     # how often each site is closed across the cases: "always" = robust decision, "sometimes" = swing site
-    counts = {}
+    counts: dict[str, int] = {}
     for cs in df.closed_sites:
         for n in [x for x in cs.split(", ") if x and x != "-"]:
             counts[n] = counts.get(n, 0) + 1
@@ -142,7 +142,7 @@ def main(argv=None):
         res = run_sensitivity(args.scenario, args.xlsx)
     except NotReady as e:
         print(str(e))
-        raise SystemExit(2)
+        raise SystemExit(2) from None
     print(f"Sensitivity of '{res['scenario']}': {Path(res['out_dir']) / 'sensitivity.xlsx'}")
 
 

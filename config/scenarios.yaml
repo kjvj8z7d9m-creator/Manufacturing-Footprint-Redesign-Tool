@@ -1,4 +1,4 @@
-# Optimisation scenarios (Andoni, 2026-10-21)
+# Optimisation scenarios (tool lead, 2026-10-21)
 # =====================================================================
 # Each scenario = the constraint register (config/constraints.yaml) + a few overrides of status / value.
 # Run one:  python -m backend.optimization.run --scenario opti
@@ -16,7 +16,7 @@ scenarios:
 
   opti:
     label: "Opti — targeted closures"
-    description: "At most 8 site closures (value proposed by Claude — to confirm)."
+    description: "At most 8 site closures (default value — to confirm)."
     overrides:
       C009: {status: validated, value: 8}
 

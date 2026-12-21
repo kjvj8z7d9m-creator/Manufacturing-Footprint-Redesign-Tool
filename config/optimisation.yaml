@@ -19,7 +19,7 @@ scenario:
   default_name: opti       # used without --scenario; scenarios are defined in config/scenarios.yaml
   output_dir: data/scenarios
 
-# Near-optimal alternatives (Andoni, 2026-10-21): after the best solution, look for other site footprints
+# Near-optimal alternatives (tool lead, 2026-10-21): after the best solution, look for other site footprints
 # (another set of open / closed sites) whose cost is within `within` of the best one, so they can be compared.
 # Each alternative is a new solve (about the same time as the first one).
 alternatives:

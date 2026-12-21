@@ -39,7 +39,7 @@ def test_data_table_paging_search_and_lineage(env):
     _, c = env
     t = c.get("/api/data/tables/sites?limit=5").json()
     assert t["total"] > 5 and len(t["rows"]) == 5 and t["key"] == ["site_id"]
-    assert c.get("/api/data/tables/sites?q=Jarnac").json()["total"] == 1
+    assert c.get("/api/data/tables/sites?q=Angouleme").json()["total"] == 1
     lin = c.get("/api/data/lineage?table=sites&key=BTL_010").json()
     assert lin and {"field", "source_type", "ref"} <= set(lin[0])
     assert c.get("/api/data/tables/nope").status_code == 404
@@ -48,12 +48,12 @@ def test_data_table_paging_search_and_lineage(env):
 def test_decision_saved_to_the_decisions_file(env):
     root, c = env
     item = c.get("/api/quality/validation-log").json()[0]["item_id"]
-    r = c.put(f"/api/quality/validation-log/{item}", json={"status": "validated", "decision": "ok", "validated_by": "Andoni"})
+    r = c.put(f"/api/quality/validation-log/{item}", json={"status": "validated", "decision": "ok", "validated_by": "Consultant A"})
     assert r.status_code == 200
     d = pd.read_csv(root / "config" / "validation_decisions.csv", dtype=str, keep_default_na=False)
     assert d.set_index("item_id").at[item, "status"] == "validated"
     shown = {x["item_id"]: x for x in c.get("/api/quality/validation-log").json()}
-    assert shown[item]["status"] == "validated" and shown[item]["validated_by"] == "Andoni"
+    assert shown[item]["status"] == "validated" and shown[item]["validated_by"] == "Consultant A"
     assert c.put(f"/api/quality/validation-log/{item}", json={"status": "maybe"}).status_code == 422
     assert c.put("/api/quality/validation-log/V-unknown", json={"status": "validated"}).status_code == 404
 
@@ -61,8 +61,8 @@ def test_decision_saved_to_the_decisions_file(env):
 def test_constraint_edit_keeps_comments_and_refuses_invalid(env):
     root, c = env
     path = root / "config" / "constraints.yaml"
-    r = c.put("/api/constraints/C012", json={"status": "rejected", "author": "Andoni"})
-    assert r.status_code == 200 and r.json()["status"] == "rejected" and "Andoni" in r.json()["last_change"]
+    r = c.put("/api/constraints/C012", json={"status": "rejected", "author": "Consultant A"})
+    assert r.status_code == 200 and r.json()["status"] == "rejected" and "Consultant A" in r.json()["last_change"]
     text = path.read_text(encoding="utf-8")
     assert "# Constraint register" in text and "# ---------------------------------------------------------------- rules of origin" in text
     before = text

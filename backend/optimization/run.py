@@ -33,11 +33,19 @@ import yaml
 from backend.model.constraints import DEFAULT_PATH as DEFAULT_REGISTER
 from backend.model.io import ROOT
 from backend.model.run import run as model_review
-
 from backend.model.schemas import TABLES
 
-from .model import (Solution, is_reproducible, baseline_solution, build_instance, build_model, exclude_footprint, model_card, solve,
-                    write_lp)
+from .model import (
+    Solution,
+    baseline_solution,
+    build_instance,
+    build_model,
+    exclude_footprint,
+    is_reproducible,
+    model_card,
+    solve,
+    write_lp,
+)
 from .results import NOT_VALIDATED, write_results
 
 DEFAULT_XLSX = ROOT / "data" / "consolidated" / "consolidated.xlsx"
@@ -250,7 +258,7 @@ def main(argv=None):
             res = run(name, args.xlsx, args.constraints, args.allow_not_ready, cfg, alternatives=args.alternatives)
         except NotReady as e:
             print(str(e))
-            raise SystemExit(2)
+            raise SystemExit(2) from None
         _print(res)
 
 

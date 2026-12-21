@@ -4,9 +4,9 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from backend.model.costs import COMPONENTS, annualisation_factor, baseline_cost, haversine_km, unit_costs
 from backend.ingestion.engine import run as ingest
 from backend.ingestion.export import write_consolidated
+from backend.model.costs import COMPONENTS, annualisation_factor, baseline_cost, haversine_km, unit_costs
 from backend.model.io import load_consolidated
 from tests._truth import ROUND1, copy_of, truth
 
@@ -92,15 +92,18 @@ def test_fixed_cost_absorption():
 def test_missing_inputs_are_reported_not_filled():
     d = copy_of(truth())
     d["lines"].loc[d["lines"].line_id == "BTL_001_L1", "variable_conversion_cost_eur_per_bottle"] = np.nan
-    d.tables["dry_goods_cost"] = d["dry_goods_cost"][d["dry_goods_cost"].region != "Oceania"]
+    # drop the dry goods costs of the region of a site that bottles volume today (other than BTL_001)
+    vol = d["baseline_allocation"].groupby("site_id").bottles.sum().drop("BTL_001", errors="ignore")
+    target = vol.idxmax()
+    region = d["sites"].set_index("site_id").loc[target, "region"]
+    d.tables["dry_goods_cost"] = d["dry_goods_cost"][d["dry_goods_cost"].region != region]
     uc = unit_costs(d)
     b = baseline_cost(d, uc)
     assert {"BTL_001_L1"} <= set(uc.gaps.key)
-    assert any(k.startswith("Oceania|") for k in uc.gaps.key)
+    assert any(k.startswith(f"{region}|") for k in uc.gaps.key)
     site = b.by_site.set_index("site_id")
     assert pd.isna(site.loc["BTL_001", "variable_conversion"]) and not site.loc["BTL_001", "complete"]
-    au = d["sites"][(d["sites"].country == "AU") & (d["sites"].site_type == "bottling")].site_id.iloc[0]
-    assert pd.isna(site.loc[au, "dry_goods"])
+    assert pd.isna(site.loc[target, "dry_goods"])   # left empty, never partially summed or set to 0
 
 
 def test_runs_on_messy_consolidated_data(tmp_path):

@@ -82,6 +82,7 @@ class JobManager:
                 job.log.append(f"$ python -m {job.current_step}")
                 proc = subprocess.Popen([sys.executable, "-m", *step], cwd=self.root, env=env, text=True,
                                         stdout=subprocess.PIPE, stderr=subprocess.STDOUT, bufsize=1)
+                assert proc.stdout is not None   # stdout=PIPE above
                 for line in proc.stdout:
                     job.log.append(line.rstrip("\n"))
                 job.return_code = proc.wait()

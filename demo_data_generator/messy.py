@@ -25,8 +25,8 @@ from .truth import COUNTRIES, Truth, build_truth
 
 ROOT = Path(__file__).resolve().parents[1]
 
-ACCENTED = {"Ahus": "Åhus", "Rajamaki": "Rajamäki", "Zielona Gora": "Zielona Góra", "Poznan": "Poznań",
-            "Sao Paulo": "São Paulo"}
+ACCENTED = {"Malmo": "Malmö", "Tepatitlan": "Tepatitlán",
+            "Angouleme": "Angoulême", "Leon": "León"}
 QUALITY_VARIANTS = {"Original": ["Original", "ORIGINAL", "Orig.", "Standard"],
                     "Premium": ["Premium", "PREMIUM", "Prem.", "Prémium"],
                     "Flavours": ["Flavours", "Flavoured", "Flavors", "Aromatisé"]}
@@ -113,16 +113,16 @@ class Messer:
         btl = self.t.sites[self.t.sites.site_type == "bottling"]
         drop = list(self.rng.choice(btl.site_id, 4, replace=False))
         eu, row = [], []
-        alias_site = btl[btl.city == "Kilmarnock"].site_id.iloc[0]
+        alias_site = btl[btl.city == "Perth"].site_id.iloc[0]
         for _, s in btl.iterrows():
             if s.site_id in drop:
                 continue
-            name = "KMK" if s.site_id == alias_site else self.site_label(s.site_id)
+            name = "PTH" if s.site_id == alias_site else self.site_label(s.site_id)
             if REGION_SHEET[s.region] == "EMEA" and s.country not in ("ZA", "KE", "NG"):
                 eu.append({"Site": name, "Country": s.country, "Fixed costs": s.fixed_cost_eur})
             else:  # rest of world: in kEUR and negative (accounting sign convention)
                 row.append({"Site": name, "Country": s.country, "Fixed costs": -round(s.fixed_cost_eur / 1000, 1)})
-        self.manifest["pnl"] = dict(missing_sites=drop, unresolvable_alias={"KMK": alias_site},
+        self.manifest["pnl"] = dict(missing_sites=drop, unresolvable_alias={"PTH": alias_site},
                                     sheet_units={"Europe (EUR)": "EUR", "RoW (kEUR)": "kEUR"},
                                     negative_sign_sheet="RoW (kEUR)")
         return {"Europe (EUR)": pd.DataFrame(eu), "RoW (kEUR)": pd.DataFrame(row)}

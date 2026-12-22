@@ -13,3 +13,4 @@ data/scenarios/*/model.lp.gz
 data/**
 !data/README.md
 .vscode/
+/dist/

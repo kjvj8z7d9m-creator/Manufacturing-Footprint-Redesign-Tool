@@ -8,6 +8,7 @@ Run:  python -m backend.api.run   → http://127.0.0.1:8000 (API under /api, bui
 """
 from __future__ import annotations
 
+import threading
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -82,10 +83,19 @@ class JobIn(BaseModel):
     settings: dict[str, Any] | None = None   # optimise: launch options (backend.optimization.run.RUN_SETTINGS)
 
 
+def _quiet(fn) -> None:
+    try:
+        fn()
+    except Exception:  # noqa: BLE001 — a warm-up must never stop the API
+        pass
+
+
 def create_app(root: Path | str = ROOT) -> FastAPI:
     paths = Paths(Path(root))
     store = Store(paths)
     jobs = JobManager(paths.root)
+    # warm the data-fingerprint cache (first call hashes the consolidated data: ~2 s) so pages load fast
+    threading.Thread(target=lambda: _quiet(store.data_fingerprint), daemon=True).start()
     app = FastAPI(title="Manufacturing footprint redesign tool", version="0.5")
     app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
                        allow_methods=["*"], allow_headers=["*"])

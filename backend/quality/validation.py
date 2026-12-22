@@ -7,7 +7,8 @@ It gathers, in a single sheet (VALIDATION_LOG):
 - unrecognised labels   (site / country / product / vocabulary not recognised during ingestion)
 - data anomalies        (inconsistencies, unusual values)
 - automatic corrections (for information: negative signs flipped, duplicates removed…)
-- manual corrections    (for information: values corrected by the consultant, rule A21 — who, why, what it replaced)
+- manual corrections    (for information: values corrected by the consultant, rule A21 — who, why, what it replaced;
+                         an AI-assisted estimate, rule A22, is a warning to confirm with the client)
 
 Each item has an owner (client or consultant), a status and empty decision columns to fill in.
 `item_id` is stable across runs (hash of the item's content), so decisions can later be
@@ -20,6 +21,8 @@ from pathlib import Path
 
 import pandas as pd
 import yaml
+
+from backend.ingestion.corrections import is_estimate
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -89,14 +92,20 @@ def build_validation_log(findings: pd.DataFrame, lineage: pd.DataFrame, quality_
 
     # 3) manual corrections applied during ingestion (source_type consultant_correction): one item each
     man = lineage[lineage.source_type == "consultant_correction"] if len(lineage) else lineage
+    # An AI-assisted estimate accepted by the consultant (rule A22, proposed) stays visible as an ESTIMATE:
+    # warning, owner client, to validate — until the client confirms it or provides the actual figure.
     for _, m in man.iterrows():
         value = "" if m.value is None else str(m.value)
+        est = is_estimate(m.ref)
         rows.append(dict(
             item_id=_item_id("manual_correction", m.table, m.key, m.field, value),
-            category="manual_correction", severity="info", owner="consultant", status="for_information",
+            category="manual_correction", severity="warning" if est else "info",
+            owner="client" if est else "consultant", status="to_validate" if est else "for_information",
             table=m.table, key=str(m.key), field=m.field, current_value=value,
-            description=f"Manual correction {m.field} = {value} ({m.source_id}) {m.ref}",
-            suggested_action="Check the correction is documented and agreed with the client",
+            description=(f"ESTIMATE (AI-assisted, to confirm with the client) {m.field} = {value} ({m.source_id}) "
+                         f"{m.ref}" if est else f"Manual correction {m.field} = {value} ({m.source_id}) {m.ref}"),
+            suggested_action=("Ask the client to confirm this estimate or to provide the actual figure" if est
+                              else "Check the correction is documented and agreed with the client"),
             rows_affected=1, affected_keys=str(m.key)))
 
     log = pd.DataFrame(rows, columns=COLUMNS)

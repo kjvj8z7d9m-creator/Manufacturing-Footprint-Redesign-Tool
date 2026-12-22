@@ -15,6 +15,8 @@ At each ingestion run the engine applies them as the highest-priority source typ
   (category `manual_correction`, status `for_information`, owner consultant);
 - a correction that cannot be applied (unknown table / field / key, unreadable value, no author or reason) is
   never guessed: it is reported in `_issues` (`correction_not_applied`).
+- a correction whose reason starts with `AI-assisted estimate:` (an estimate proposed by the AI assistant and
+  accepted by the consultant, rule A22) is listed in VALIDATION_LOG as an estimate to confirm with the client.
 """
 from __future__ import annotations
 
@@ -30,6 +32,13 @@ ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_PATH = ROOT / "config" / "manual_corrections.csv"
 COLUMNS = ["table", "key", "field", "value", "author", "reason", "timestamp"]
 SOURCE_TYPE = "consultant_correction"
+# Reason prefix of a correction recorded from an AI-assisted estimate the consultant accepted (rule A22, proposed):
+# the quality step lists it as an ESTIMATE to confirm with the client (warning, owner client, to_validate).
+ESTIMATE_PREFIX = "AI-assisted estimate:"
+
+
+def is_estimate(reason_or_ref: str) -> bool:
+    return ESTIMATE_PREFIX in str(reason_or_ref or "")
 
 
 class CorrectionError(ValueError):

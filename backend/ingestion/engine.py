@@ -424,7 +424,7 @@ def run(mapping_path: Path | str = ROOT / "config" / "mapping.yaml", root: Path 
     aliases_path = root / mapping.get("paths", {}).get("site_aliases", "config/site_aliases.csv")
     ctx = _Ctx(root=root, mapping=mapping, assumptions=ld(root / "config" / "assumptions.yaml"),
                aliases=nz.load_site_aliases(aliases_path))
-    ctx.country_resolver = nz.CountryResolver(nz.countries())
+    ctx.country_resolver = nz.CountryResolver(nz.countries(), nz.vocabulary().get("country_aliases"))
     ctx.corrections_path = Path(corrections_path) if corrections_path else \
         root / mapping.get("paths", {}).get("manual_corrections", "config/manual_corrections.csv")
     ctx.corrections = corr.load(ctx.corrections_path)

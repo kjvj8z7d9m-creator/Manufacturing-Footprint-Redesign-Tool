@@ -2,6 +2,7 @@ import { DragEvent, useRef, useState } from "react";
 import { api, fmt } from "../api";
 import { useApi } from "../hooks";
 import { Badge, ErrorBox, PageHead, Panel, Status, Table } from "../components/ui";
+import { AiOff, MappingSuggestion, useAiStatus } from "../components/AiSuggest";
 
 async function upload(files: File[], overwrite: boolean) {
   const body = new FormData();
@@ -94,6 +95,8 @@ export default function Project() {
   const [err, setErr] = useState<string | null>(null);
   const blank = () => api.post("/project/templates/blank", {}).then(tpl.reload).catch((e) => setErr(e.message));
   const unused = (files.data?.files ?? []).filter((f: any) => !f.used_by_mapping).length;
+  const ai = useAiStatus();
+  const [mapFile, setMapFile] = useState<string | null>(null);
 
   return (
     <>
@@ -123,9 +126,12 @@ export default function Project() {
           { key: "sources", label: "Feeds (mapping source → table)", render: (r) => r.used_by_mapping
             ? <div className="row">{r.sources.map((s: any) => (
               <Badge key={s.id} kind="neutral">{s.id} → {s.table}{s.delivery ? ` · ${s.delivery}` : ""}</Badge>))}</div>
-            : <Status value="warning" label="not used by the mapping" /> },
+            : <div className="row"><Status value="warning" label="not used by the mapping" />
+              {ai?.enabled && <button className="secondary" onClick={() => setMapFile(r.name)}>Suggest mapping</button>}</div> },
           { key: "excluded", label: "Delivery", render: (r) => r.excluded ? <Status value="warning" label="excluded" /> : "" },
         ]} />
+        {mapFile && <MappingSuggestion key={mapFile} file={mapFile} onClose={() => setMapFile(null)} onAccepted={files.reload} />}
+        {unused > 0 && <AiOff status={ai} />}
         {!!files.data?.missing?.length && (
           <>
             <h3>Declared in the mapping but not found</h3>

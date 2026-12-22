@@ -28,16 +28,17 @@ def _http_post(url: str, headers: dict[str, str], body: dict, params: dict | Non
     return r.json()
 
 
-def build_request(s: LLMSettings, system: str, messages: list[dict[str, str]]) -> tuple[str, dict, dict, dict | None]:
+def build_request(s: LLMSettings, system: str, messages: list[dict[str, str]],
+                  max_tokens: int = MAX_TOKENS) -> tuple[str, dict, dict, dict | None]:
     """(url, headers, body, query params) for the configured provider."""
     if s.provider == "anthropic":
         url = f"{s.base_url or ANTHROPIC_URL}/v1/messages"
         headers = {"x-api-key": s.api_key, "anthropic-version": "2023-06-01", "content-type": "application/json"}
-        body: dict[str, Any] = dict(model=s.model, max_tokens=MAX_TOKENS, temperature=0, system=system,
+        body: dict[str, Any] = dict(model=s.model, max_tokens=max_tokens, temperature=0, system=system,
                                     messages=messages)
         return url, headers, body, None
     chat = [{"role": "system", "content": system}, *messages]
-    body = dict(model=s.model, max_tokens=MAX_TOKENS, temperature=0, messages=chat)
+    body = dict(model=s.model, max_tokens=max_tokens, temperature=0, messages=chat)
     if s.provider == "azure_openai":
         url = f"{s.base_url}/openai/deployments/{s.model}/chat/completions"
         return url, {"api-key": s.api_key, "content-type": "application/json"}, body, {"api-version": s.api_version}
@@ -55,8 +56,8 @@ def extract_text(provider: str, payload: dict) -> str:
         raise LLMError(f"unexpected answer format from {provider}") from e
 
 
-def complete(s: LLMSettings, system: str, messages: list[dict[str, str]]) -> str:
-    url, headers, body, params = build_request(s, system, messages)
+def complete(s: LLMSettings, system: str, messages: list[dict[str, str]], max_tokens: int = MAX_TOKENS) -> str:
+    url, headers, body, params = build_request(s, system, messages, max_tokens)
     try:
         payload = _http_post(url, headers, body, params, s.timeout_s)
     except httpx.HTTPError as e:

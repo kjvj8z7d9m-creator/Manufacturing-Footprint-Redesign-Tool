@@ -564,6 +564,20 @@ one row per candidate: location_id, country, region, city, lat, lon, `annual_sit
 `df.attrs["exclusions"]`. Contract documented in the docstring of `backend/location/cog.py`; the integration into
 the network MIP is step 12.
 
+### Greenfield focus region (option, 2026-12-22) — `backend/location/greenfield_focus.py`, `focus_scoring.py`
+
+Optional module, apart from the numbered steps (sidebar "Options"): fine siting of a greenfield INSIDE a region
+already chosen on cost, on non-financial criteria. A study (`<data>/greenfield_focus/<study_id>/`: study.json,
+values.json, results.json) = one region + candidates from an optimisation run's opened greenfields (GREENFIELD
+table) and / or added by hand / imported. Criteria, groups (labour, logistics, utilities & ESG, risks & incentives),
+units, directions, default weights and scoring (min-max 0–100 across the candidates, or step thresholds) in
+`config/greenfield_focus.yaml`. Effective weight = group share × criterion share (sum 100 %). Total score = weighted
+mean over the criteria with a value; coverage = share of the weight with a value; missing values never filled and
+listed as items to collect. Robustness: seeded Monte-Carlo perturbation of the weights (share ranked first, rank
+range) and, per group / criterion, the share of the weight at which the winner changes. Benchmark cost indicators
+are shown alongside ("cost view (from benchmarks)"), never in the score. API `/api/greenfield-focus/...`
+(backend/api/routes_greenfield_focus.py); Excel export in the Strategy& look (`backend/reporting/xlsx_style.py`).
+
 ## 7quinquies. Data folder and shared use (2026-12-22)
 
 - The client data folder is resolved in one place, `backend/paths.py`: env var `FOOTPRINT_DATA_DIR`, else

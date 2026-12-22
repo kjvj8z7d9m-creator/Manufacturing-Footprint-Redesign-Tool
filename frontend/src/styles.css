@@ -138,6 +138,8 @@ body { background: var(--app-bg); background-attachment: fixed; min-height: 100v
 .side-nav button:hover { background: rgba(255, 255, 255, .07); color: #fff; opacity: 1; }
 .side-nav button.active { background: var(--brand); color: #fff; font-weight: 650; box-shadow: 0 6px 16px rgba(163, 32, 32, .35); }
 .side-nav button svg { flex: none; }
+.side-sep { margin: 12px 4px 4px; padding-top: 10px; border-top: 1px solid rgba(255, 255, 255, .12); color: #8f8f8f;
+  font-size: 10.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
 .side-label { flex: 1; line-height: 1.25; }
 .side-step { font-size: 10.5px; font-weight: 700; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center;
   background: rgba(255, 255, 255, .1); color: #d6d6d6; flex: none; }
@@ -297,7 +299,7 @@ pre.log { background: var(--surface-2); border: 1px solid var(--line); border-ra
 .dropzone:hover, .dropzone:focus-visible, .dropzone.over { border-color: var(--copper); background: var(--surface); outline: none; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
-input[type="checkbox"], input[type="radio"] { accent-color: var(--brand); }
+input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color: var(--brand); }
 .form-grid input, .form-grid select { width: 100%; min-width: 0; }
 .kpi::after { opacity: .55; height: 2px; }
 

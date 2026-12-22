@@ -1,0 +1,183 @@
+# Greenfield focus region (option) — default criteria and settings
+# =====================================================================
+# Read by backend/location/greenfield_focus.py (dashboard page "Greenfield focus", sidebar "Options").
+# Comes AFTER the network optimisation / Center of Gravity, which choose the country or region on cost: this
+# module compares a few candidate locations INSIDE one region on NON-FINANCIAL criteria.
+#
+# Each criterion:
+#   id         identifier (column of the values template; never rename once a study has values)
+#   label      shown in the dashboard and the Excel export
+#   unit       unit of the value the consultant enters
+#   direction  higher_is_better | lower_is_better
+#   weight     default weight INSIDE its group (relative; normalised so the group's criteria sum to 100 %)
+#   scoring    minmax     → 0–100 across the candidates of the study (best = 100, worst = 0)
+#              thresholds → step scale: list of [threshold, score]; higher_is_better: the best score whose
+#                           threshold is ≤ the value; lower_is_better: the best score whose threshold is ≥ the
+#                           value; no threshold met → 0
+#   definition one line: what to measure and where to find it (source hint)
+# Group `weight`: default weight of the group (relative; normalised so the groups sum to 100 %).
+# Weights are changed per study in the dashboard (workshop); this file only holds the defaults.
+#
+# A missing value is never filled: the candidate's score is computed on the criteria that have a value, its
+# coverage (share of the total weight with a value) is shown, and the missing value is listed as an item to collect.
+
+output_dir: data/greenfield_focus     # one folder per study: <data folder>/greenfield_focus/<study_id>/
+
+max_candidates: 15
+min_coverage: 0.6          # below this weight coverage a candidate is ranked but flagged "low coverage"
+no_spread_score: 50        # minmax criterion where every candidate has the same value: neutral score
+
+robustness:
+  draws: 500               # Monte-Carlo draws of the weights
+  perturbation: 0.25       # each group and criterion weight × U(1 − p, 1 + p), then renormalised
+  seed: 42                 # deterministic
+  flip_step: 0.01          # "what weight changes the winner": share of total weight scanned by steps of 1 pt
+
+groups:
+  - id: labour
+    label: Labour
+    weight: 30
+    criteria:
+      - id: skilled_operators
+        label: Skilled operators available
+        unit: thousand people within 45 min
+        direction: higher_is_better
+        weight: 35
+        scoring: minmax
+        definition: Manufacturing / food & beverage production workers within a 45-minute drive (national statistics office, labour-market studies)
+      - id: technician_availability
+        label: Technician availability
+        unit: thousand people within 45 min
+        direction: higher_is_better
+        weight: 25
+        scoring: minmax
+        definition: Maintenance, automation and electrical technicians within a 45-minute drive (statistics office, recruitment agencies)
+      - id: labour_market_tension
+        label: Labour-market tension / turnover
+        unit: "% annual turnover"
+        direction: lower_is_better
+        weight: 20
+        scoring: minmax
+        definition: Annual staff turnover in manufacturing, or vacancies per job seeker (public employment service, local employers)
+      - id: social_climate
+        label: Unionisation / social climate
+        unit: score 1–5 (5 = calm)
+        direction: higher_is_better
+        weight: 20
+        scoring: thresholds
+        thresholds: [[1, 0], [2, 25], [3, 50], [4, 80], [5, 100]]
+        definition: Team assessment of the local social climate (strike history, union density, works-council practice)
+
+  - id: logistics
+    label: Logistics
+    weight: 30
+    criteria:
+      - id: port_distance
+        label: Distance to container port
+        unit: km
+        direction: lower_is_better
+        weight: 20
+        scoring: minmax
+        definition: Road distance to the nearest deep-sea container port (route planner)
+      - id: motorway_distance
+        label: Distance to motorway
+        unit: km
+        direction: lower_is_better
+        weight: 15
+        scoring: minmax
+        definition: Road distance to the nearest motorway junction (route planner)
+      - id: rail_distance
+        label: Distance to rail freight terminal
+        unit: km
+        direction: lower_is_better
+        weight: 10
+        scoring: minmax
+        definition: Road distance to the nearest intermodal rail terminal (rail operator maps)
+      - id: lead_time_markets
+        label: Lead time to main markets
+        unit: hours by truck (demand-weighted)
+        direction: lower_is_better
+        weight: 35
+        scoring: minmax
+        definition: Truck transit time to the main markets of the site, weighted by demand (route planner, carriers)
+      - id: glass_supplier_distance
+        label: Proximity of key suppliers (glass)
+        unit: km
+        direction: lower_is_better
+        weight: 20
+        scoring: minmax
+        definition: Road distance to the nearest glass-bottle plant able to supply the volumes (procurement team)
+
+  - id: utilities_esg
+    label: Utilities & ESG
+    weight: 20
+    criteria:
+      - id: power_reliability
+        label: Power reliability (outages)
+        unit: minutes of outage a year
+        direction: lower_is_better
+        weight: 25
+        scoring: minmax
+        definition: Average interruption duration per customer a year (SAIDI) of the grid operator
+      - id: renewable_share
+        label: Renewable share of electricity
+        unit: "% of the mix"
+        direction: higher_is_better
+        weight: 25
+        scoring: minmax
+        definition: Share of renewables in the electricity available to the site (grid mix or PPA offer)
+      - id: water_stress
+        label: Water stress
+        unit: index 0–5
+        direction: lower_is_better
+        weight: 30
+        scoring: minmax
+        definition: Baseline water stress of the catchment (public water-risk atlases)
+      - id: industrial_water
+        label: Available industrial water
+        unit: thousand m³ a year
+        direction: higher_is_better
+        weight: 20
+        scoring: minmax
+        definition: Industrial water the utility or the zone can commit to the site (local utility)
+
+  - id: risks_incentives
+    label: Risks & incentives
+    weight: 20
+    criteria:
+      - id: natural_hazards
+        label: Natural hazards
+        unit: index 0–10
+        direction: lower_is_better
+        weight: 20
+        scoring: minmax
+        definition: Combined flood, seismic and storm exposure of the location (public hazard maps, insurer)
+      - id: country_risk
+        label: Country / political risk
+        unit: index 0–100 (100 = highest risk)
+        direction: lower_is_better
+        weight: 20
+        scoring: minmax
+        definition: Country or political risk rating (export-credit agencies, rating agencies)
+      - id: incentives
+        label: Available incentives / grants
+        unit: "% of capex"
+        direction: higher_is_better
+        weight: 25
+        scoring: minmax
+        definition: Grants and tax incentives available for the investment, as a share of capex (investment agency)
+      - id: permitting_lead_time
+        label: Permitting lead time
+        unit: months
+        direction: lower_is_better
+        weight: 20
+        scoring: minmax
+        definition: Expected time to obtain building and environmental permits (investment agency, local authority)
+      - id: land_availability
+        label: Land availability
+        unit: ha of serviced land
+        direction: higher_is_better
+        weight: 15
+        scoring: thresholds
+        thresholds: [[0, 0], [3, 40], [5, 80], [10, 100]]
+        definition: Serviced industrial land available on the zone (zone developer); ≥ 5 ha needed for the archetype

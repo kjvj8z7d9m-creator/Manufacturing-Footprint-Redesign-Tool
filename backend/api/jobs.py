@@ -22,7 +22,8 @@ from backend.paths import ENV_VAR, data_dir
 from . import locks, notifications
 
 PIPELINE = [["backend.ingestion.run"], ["backend.quality.run"], ["backend.model.run"]]
-DEMO_DATA = [["demo_data_generator.messy"], ["demo_data_generator.client_answers"], ["demo_data_generator.benchmarks"]]
+DEMO_DATA = [["demo_data_generator.messy"], ["demo_data_generator.client_answers"], ["demo_data_generator.benchmarks"],
+             ["demo_data_generator.greenfield_focus"]]
 
 
 def commands(kind: str, scenario: str | None = None, allow_not_ready: bool = False,

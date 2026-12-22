@@ -12,7 +12,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from openpyxl.styles import Font, PatternFill
-from openpyxl.utils import get_column_letter
+
+from backend.reporting.xlsx_style import style_table
 
 from .model import COST_COMPONENTS, ONE_OFF_COMPONENTS, Instance, Solution
 
@@ -265,18 +266,7 @@ def summary_table(ctx: dict) -> pd.DataFrame:
 
 def _write(xw, name: str, df: pd.DataFrame, widths: dict | None = None):
     df.to_excel(xw, sheet_name=name, index=False)
-    ws = xw.sheets[name]
-    for c in ws[1]:
-        c.font = Font(bold=True, color="FFFFFF")
-        c.fill = HEADER_FILL
-    for j, col in enumerate(df.columns, start=1):
-        w = (widths or {}).get(col)
-        if w is None:
-            sample = df[col].astype(str).head(100)
-            w = min(60, max(len(str(col)), *(sample.str.len().tolist() or [0])) + 2)
-        ws.column_dimensions[get_column_letter(j)].width = w
-    ws.freeze_panes = "B2"
-    ws.auto_filter.ref = ws.dimensions
+    style_table(xw.sheets[name], widths=widths)
 
 
 def dc_table(base: Solution, scen: Solution, inst: Instance) -> pd.DataFrame:

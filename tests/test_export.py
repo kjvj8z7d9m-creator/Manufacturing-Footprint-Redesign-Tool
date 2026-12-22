@@ -12,7 +12,7 @@ def test_export_xlsx_roundtrip(tmp_path):
     r = client.post("/api/export/xlsx", json=body)
     assert r.status_code == 200
     assert "sites_today.xlsx" in r.headers["content-disposition"]
-    df = pd.read_excel(io.BytesIO(r.content), sheet_name=None)
+    df = pd.read_excel(io.BytesIO(r.content), sheet_name=None, header=3)
     assert list(df) == ["Sites  today"]
     assert df["Sites  today"].volume.sum() == 3.5
 

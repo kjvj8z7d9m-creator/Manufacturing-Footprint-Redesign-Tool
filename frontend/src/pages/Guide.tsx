@@ -7,8 +7,8 @@ type Step = { n: string; title: string; page: string; shot: string; what: string
 const STEPS: Step[] = [
   { n: "0", title: "Get your bearings", page: "overview", shot: "overview",
     what: "The menu on the left follows the engagement, step 1 to 6. The top bar shows the page's tabs, data changes and the bell.",
-    clicks: ["Bell (top right): new files, data updates, finished runs", "\"n file(s) changed\": the data updates itself after a minute — or click Update data",
-      "Dark / Light: theme", "« at the bottom of the menu: collapse it to icons"] },
+    clicks: ["Bell (top right): new files, data updates, finished runs", "\"n file(s) changed\" (when shown): the data updates itself after a minute — or click Update data",
+      "Dark / Light: theme", "📌 Pin open (bottom of the menu): keep the menu open — otherwise it stays a thin rail and opens on hover"] },
   { n: "1", title: "Bring the client's data in", page: "project", shot: "project",
     what: "Send the data-collection template, then drop the client's files. Each file shows which table it feeds.",
     clicks: ["Project & Data → Import", "Generate blank template / download the partial one", "Drop the files in \"Drop the client's files here\"",
@@ -52,7 +52,8 @@ export default function Guide() {
   return (
     <>
       <PageHead overline="Tutorial" title="How to use the tool, step by step">
-        One card per step, in the order of the menu. Click a screenshot to enlarge it, or the button to open the page.
+        One card per step, in the order of the menu. The red numbers on each screenshot match the numbered actions.
+        Click a screenshot to enlarge it, or the button to open the page.
       </PageHead>
       <div className="guide">
         {STEPS.map((s) => (

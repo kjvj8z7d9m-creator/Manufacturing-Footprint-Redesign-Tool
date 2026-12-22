@@ -136,13 +136,16 @@ export default function App() {
   const Current = (PAGES.find((p) => p[0] === page) ?? PAGES[0])[2];
   const section = sectionOf(page);
   const ready = ov.data?.ready;
-  const [collapsed, setCollapsed] = useState<boolean>(() => {
-    try { return localStorage.getItem("navCollapsed") === "1"; } catch { return false; }
+  // menu: a thin rail by default; it opens while hovered and can be pinned open (bottom-left button)
+  const [pinned, setPinned] = useState<boolean>(() => {
+    try { return localStorage.getItem("navPinned") === "1"; } catch { return false; }
   });
-  useEffect(() => { try { localStorage.setItem("navCollapsed", collapsed ? "1" : "0"); } catch { /* */ } }, [collapsed]);
+  useEffect(() => { try { localStorage.setItem("navPinned", pinned ? "1" : "0"); } catch { /* */ } }, [pinned]);
+  const [peek, setPeek] = useState(false);
+  const collapsed = !pinned && !peek;
   return (
-    <div className={`shell ${collapsed ? "collapsed" : ""}`}>
-      <aside className="sidebar" aria-label="Main navigation">
+    <div className={`shell ${pinned ? "" : "rail"} ${collapsed ? "collapsed" : ""}`}>
+      <aside className="sidebar" aria-label="Main navigation" onMouseEnter={() => setPeek(true)} onMouseLeave={() => setPeek(false)}>
         <div className="side-brand">
           <BrandLogo />
           <div className="side-brand-text">
@@ -185,8 +188,10 @@ export default function App() {
               <span className="side-label">{ready ? "Ready to optimise" : "Not ready"}</span>
             </span>
           )}
-          <button className="collapse" onClick={() => setCollapsed(!collapsed)} title={collapsed ? "Expand" : "Collapse"}>
-            {collapsed ? "»" : "«"}
+          <button className={`collapse ${pinned ? "on" : ""}`} onClick={() => { setPinned(!pinned); setPeek(false); }}
+            title={pinned ? "Unpin: the menu folds back into a thin rail" : "Pin the menu open"}
+            aria-pressed={pinned}>
+            {pinned ? "«" : <>📌<span className="side-label"> Pin open</span></>}
           </button>
         </div>
       </aside>

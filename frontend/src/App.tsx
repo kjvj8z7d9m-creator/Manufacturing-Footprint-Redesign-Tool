@@ -2,6 +2,7 @@ import { useEffect, useState, type ComponentType } from "react";
 import { useApi } from "./hooks";
 import { api } from "./api";
 import ErrorBoundary from "./components/ErrorBoundary";
+import NotificationBell from "./components/NotificationBell";
 import Overview from "./pages/Overview";
 import Data from "./pages/Data";
 import Quality from "./pages/Quality";
@@ -182,6 +183,7 @@ export default function App() {
               </span>
             )}
             <DataFreshness />
+            <NotificationBell />
             <ThemeToggle theme={theme} setTheme={setTheme} />
           </div>
         </header>

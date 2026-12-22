@@ -19,7 +19,7 @@ from pathlib import Path
 
 from backend.paths import ENV_VAR, data_dir
 
-from . import locks
+from . import locks, notifications
 
 PIPELINE = [["backend.ingestion.run"], ["backend.quality.run"], ["backend.model.run"]]
 DEMO_DATA = [["demo_data_generator.messy"], ["demo_data_generator.client_answers"], ["demo_data_generator.benchmarks"]]
@@ -66,6 +66,7 @@ class Job:
     current_step: str = ""
     return_code: int | None = None
     log: list[str] = field(default_factory=list)
+    trigger: str = ""               # "" (a person clicked) | "automatic — <reason>"
 
     def view(self, tail: int = 200) -> dict:
         return dict(id=self.id, kind=self.kind, scenario=self.scenario, status=self.status,
@@ -123,3 +124,6 @@ class JobManager:
             locks.release(self.lock_path)   # before the status changes: a finished job never holds the lock
         job.finished_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         job.status = status
+        secs = (datetime.strptime(job.finished_at, "%Y-%m-%d %H:%M:%S")
+                - datetime.strptime(job.started_at, "%Y-%m-%d %H:%M:%S")).total_seconds()
+        notifications.job_finished(self.data, job.kind, job.scenario, status, job.trigger, secs)

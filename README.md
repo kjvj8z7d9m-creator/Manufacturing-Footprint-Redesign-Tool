@@ -12,7 +12,8 @@ Training version — **100 % fictional data** (invented group "Maison Arventis S
 | Run a new client project from scratch (copy, data folder / OneDrive, folder map, what to adapt, run order, checklist) | [`docs/guide/new_project_playbook.md`](docs/guide/new_project_playbook.md) |
 | Understand how the tool works (pages, YAML, constraints → equations, solver, determinism, Center of Gravity) | [`docs/guide/how_the_tool_works.md`](docs/guide/how_the_tool_works.md) |
 | Switch on the AI assistant (constraints, ingestion, imports) | [`docs/guide/ai_assistant.md`](docs/guide/ai_assistant.md) |
-| Move the tool to the corporate environment | [`docs/guide/transfer_to_corporate.md`](docs/guide/transfer_to_corporate.md) |
+| **Update the corporate repository from the development one** (commands to copy) | [`docs/guide/transfer_to_corporate.md` §6](docs/guide/transfer_to_corporate.md#6-update-the-corporate-repository-from-the-development-one) |
+| Install the tool for the first time in the corporate environment | [`docs/guide/transfer_to_corporate.md`](docs/guide/transfer_to_corporate.md) |
 | Know what the engine may and may not do with client data (rules A01–A2x, owned by the tool lead) | [`docs/rules/ingestion_rules.md`](docs/rules/ingestion_rules.md) |
 | Read the full functional spec | [`docs/specs/00_scoping.md`](docs/specs/00_scoping.md) |
 | Know what each config file decides | [`config/README.md`](config/README.md) |

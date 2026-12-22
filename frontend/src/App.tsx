@@ -14,6 +14,7 @@ import Project from "./pages/Project";
 import Library from "./pages/Library";
 import RunSetup from "./pages/RunSetup";
 import CenterOfGravity from "./pages/CenterOfGravity";
+import GreenfieldFocus from "./pages/GreenfieldFocus";
 
 /** Navigation in the order of an engagement: sections in the sidebar, their pages as tabs on top. */
 type Page = readonly [string, string, ComponentType];
@@ -30,8 +31,12 @@ const SECTIONS: readonly Section[] = [
   { id: "results", label: "Scenarios & results", icon: "chart", pages: [
     ["results", "Scenarios & map", Results], ["library", "Scenario library", Library]] },
 ];
+/** Optional modules, listed apart under "Options" (no step number). */
+const OPTIONS: readonly Section[] = [
+  { id: "greenfield", label: "Greenfield focus", icon: "pin", pages: [["greenfield", "Greenfield focus region", GreenfieldFocus]] },
+];
 
-const PAGES: readonly Page[] = SECTIONS.flatMap((s) => s.pages);
+const PAGES: readonly Page[] = [...SECTIONS, ...OPTIONS].flatMap((s) => s.pages);
 
 const ICONS: Record<string, string> = {
   home: "M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z",
@@ -41,6 +46,7 @@ const ICONS: Record<string, string> = {
   sliders: "M4 6h10m4 0h2M4 12h4m4 0h8M4 18h12m4 0h0M16 4v4M10 10v4M18 16v4",
   play: "M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM10 8.5v7l6-3.5z",
   chart: "M4 20V10m6 10V4m6 16v-8m4 8H3",
+  pin: "M12 21s-6.5-6.1-6.5-11.2a6.5 6.5 0 0 1 13 0C18.5 14.9 12 21 12 21zm0-8.7a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z",
 };
 
 function Icon({ name }: { name: string }) {
@@ -51,7 +57,7 @@ function Icon({ name }: { name: string }) {
 }
 
 type PageId = string;
-const sectionOf = (p: string) => SECTIONS.find((s) => s.pages.some((x) => x[0] === p)) ?? SECTIONS[0];
+const sectionOf = (p: string) => [...SECTIONS, ...OPTIONS].find((s) => s.pages.some((x) => x[0] === p)) ?? SECTIONS[0];
 
 /** Official logo files dropped in config/brand/ (never redrawn): black on light theme, white on dark. */
 function BrandLogo() {
@@ -146,6 +152,14 @@ export default function App() {
               <Icon name={s.icon} />
               <span className="side-label">{s.label}</span>
               {i > 0 && <span className="side-step">{i}</span>}
+            </button>
+          ))}
+          <div className="side-sep" role="separator"><span className="side-label">Options</span></div>
+          {OPTIONS.map((s) => (
+            <button key={s.id} className={s.id === section.id ? "active" : ""} title={s.label}
+              onClick={() => (location.hash = s.pages[0][0])} aria-current={s.id === section.id ? "page" : undefined}>
+              <Icon name={s.icon} />
+              <span className="side-label">{s.label}</span>
             </button>
           ))}
         </nav>

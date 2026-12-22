@@ -35,6 +35,7 @@ from . import (
     routes_assistant,
     routes_constraints,
     routes_export,
+    routes_greenfield_focus,
     routes_location,
     routes_project,
     routes_runs,
@@ -332,6 +333,7 @@ def create_app(root: Path | str = ROOT, data_dir: Path | str | None = None) -> F
     routes_location.register(app, paths, store, jobs)   # Center of Gravity page (benchmarks, CoG runs)
     routes_export.register(app)                          # Excel download of any table / chart
     routes_project.register(app, paths, store, jobs)   # Project & Data, Baseline (backlog steps 6–7)
+    routes_greenfield_focus.register(app, paths, store)  # option: Greenfield focus region (non-financial siting)
 
     @app.get("/api/brand/logo", include_in_schema=False)
     def brand_logo(variant: str = "black"):

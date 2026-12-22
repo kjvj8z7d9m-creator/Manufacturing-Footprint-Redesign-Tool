@@ -83,6 +83,7 @@ in `/api/overview` as `data_dir`). Restart the dashboard after changing the sett
 | PowerPoint packs, scenario comparison | `<data>/reports/` | Scenario library / `backend.reporting.deck`, `backend.reporting.compare` |
 | Benchmark database | `<data>/benchmarks/benchmarks.xlsx` (`path` in `config/benchmarks.yaml`) | The team (from the template) — fictional one from `demo_data_generator.benchmarks` |
 | Benchmark template | `<data>/templates/benchmarks_template.xlsx` | Center of Gravity page / `backend.location.benchmarks --template` |
+| Greenfield focus studies (study.json, values.json, results.json) | `<data>/greenfield_focus/<study_id>/` (`output_dir` in `config/greenfield_focus.yaml`) | Greenfield focus page (option) — demo study from `demo_data_generator.greenfield_focus` |
 | Lock file | `<data>/.footprint.lock` | Dashboard jobs (§2) |
 | Demo truth (tests only) | `<data>/truth/` — absent on a client project | `demo_data_generator.messy` |
 
@@ -158,6 +159,32 @@ Order of the dashboard sidebar. Run times: laptop, fictional demo data (a larger
 | 8 | **Scenarios & results → Scenarios & map** | Read each run: savings bridge, map, sites, transfers, near-optimal alternatives; run the sensitivity analysis | sensitivity: one solve per case of `config/sensitivities.yaml` |
 | 9 | **Scenarios & results → Scenario library** | Compare runs, rerun with a change (linked run), archive, download; generate the PowerPoint pack (`<data>/reports/`) | — |
 
+### Greenfield focus region (option)
+
+Sidebar → **Options → Greenfield focus**. Use it once the network optimisation (greenfield option) or the Center of
+Gravity has chosen a country or region on cost: it compares a few precise locations (3–8 cities or industrial zones)
+inside that region on **non-financial** criteria.
+
+1. **New study**: label + region, and candidates either from a run of the Scenario library (the greenfield sites it
+   opened) or added by hand (name, ISO2 country, region / zone, lat, lon). Both can be mixed: start from the run's
+   greenfield, then add the nearby zones.
+2. **Values**: download the **values template** (sheet `values`: one row per candidate, one column per criterion,
+   rows 2–3 = unit and label; sheet `criteria`: definitions and source hints), fill it, import it back — or type the
+   values in the *Criteria values* table. A row without `candidate_id` (but with name, country, lat, lon) is imported
+   as a new candidate. Every value keeps its source (column `source`, or "manual entry (dashboard)").
+3. **Weights** (workshop): sliders per group and per criterion, normalised to 100 %; the scorecard and the robustness
+   are recomputed live; **Save weights** stores them in the study.
+4. Read the **scorecard** (score 0–100, stacked by group), the **robustness** (share of weight draws where each
+   candidate ranks first, rank range) and **what weight changes the winner**. **Excel export** gives the scorecard,
+   weights, values, scores, robustness, items to collect and the cost view.
+
+Criteria groups, criteria, units, directions, default weights, scoring method (min-max or thresholds) and the
+robustness settings are in `config/greenfield_focus.yaml` — adapt them to the client before the workshop (never
+rename a criterion id once a study holds values). A missing value is never filled: the score uses the criteria that
+have a value, the coverage is shown (flag below `min_coverage`) and the value appears in *Items to collect*. The
+**cost view (from benchmarks)** shows the benchmark labour, energy and land costs of each candidate's country next
+to the score; it is never part of it.
+
 ---
 
 ## 7. Checklist before showing numbers to the client
@@ -171,5 +198,7 @@ Order of the dashboard sidebar. Run times: laptop, fictional demo data (a larger
       (`python -m backend.optimization.check --scenario opti` if in doubt).
 - [ ] Sensitivity run on the recommended scenario: the recommendation holds on the main assumptions.
 - [ ] Benchmark database sourced (not the fictional one) if a Center of Gravity or greenfield result is shown.
+- [ ] Greenfield focus (if shown): values sourced (no FICTIONAL demo value), coverage ≥ `min_coverage` for the
+      candidates discussed, weights agreed in the workshop and saved.
 - [ ] Pack generated from the final runs; numbers on slides match `results.xlsx`.
 - [ ] No client data in Git (`git status` clean of data files; data folder outside the repo).

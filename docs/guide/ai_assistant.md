@@ -7,6 +7,9 @@ deterministic:
 2. **Ingestion** (rule A22, *proposed — to be validated by the tool lead*) — mapping suggestions for a new client
    file, matching of unrecognised labels, gap-bridging hypotheses for missing values (section
    [Ingestion suggestions](#ingestion-suggestions)).
+3. **Benchmark and greenfield-focus data in any format** (rule A23, *proposed — to be validated by the tool lead*) —
+   column mapping of a benchmark extract or a public statistics file (section
+   [Import another format](#import-another-format-benchmarks-and-greenfield-focus)).
 
 ## Constraints — describe a rule in plain words
 
@@ -57,6 +60,31 @@ API: `POST /api/assistant/suggest-mapping {file}`, `accept-mapping {file, source
 `accept-estimate {item_id, method, peers, driver, rationale, question, author}`. The suggest endpoints answer 503
 when the assistant is off; the accept endpoints re-check everything (the estimate is recomputed).
 
+## Import another format (benchmarks and greenfield focus)
+
+Where: **Center of Gravity → Benchmark database → Import another format (AI)** (target: the benchmark workbook) and
+**Greenfield focus → Import another format (AI)** (target: the values of the selected study). Drop any `.xlsx` /
+`.csv`; it waits in `<data>/imports/<upload_id>/` until you accept.
+
+1. If a **saved recipe** fits the file (same sheets and headers), *Apply saved recipe* previews the import **without
+   the assistant** (works with `LLM_ENABLED=false`).
+2. Otherwise *Suggest mapping (AI)*: the assistant proposes, for each sheet, the target table (benchmarks) or
+   criterion ids (study), the key column (country, region, location, candidate…), a unit conversion of the allow-list
+   (`config/ai_assistant.yaml` → `import.units`), the currency of money fields, unmapped columns with reasons and
+   questions. The tool checks it against the schema and the real headers and checks the key resolves (one retry,
+   then an error).
+3. The **preview** lists every cell that would be written — values read from the file and converted **by the tool**:
+   *new row*, *fills an empty cell*, *same value*, *conflict* (tick *overwrite* per cell, or *Tick all*), *other
+   currency* (never written). Rows whose key does not resolve are listed, not imported.
+4. **Accept** (your name; for benchmarks also the confidence of new rows; optionally a recipe name): the benchmark
+   workbook is copied to `benchmarks_<timestamp>.xlsx` first, every value gets
+   `source = <file> (AI-assisted import, accepted by <you> <date>)`, the benchmark checks run and their findings are
+   shown; the recipe is saved in `config/import_recipes/<name>.yaml`. An event appears under the bell.
+
+API: `POST /api/import-assist/upload` (multipart file, target, study_id), `suggest`, `preview` (mapping or recipe),
+`accept {upload_id, target, study_id, mapping, author, overwrite, confidence, recipe_name}`, `GET recipes`.
+Code: `backend/chatbot/import_assist.py`, `backend/api/routes_import_assist.py`.
+
 ## Set-up with a personal key (tests, fictional data only)
 
 1. Copy `.env.example` to `.env` at the repo root (`.env` is git-ignored and refused by `tools/export_clean_copy.sh`).
@@ -100,6 +128,13 @@ what is missing (key, model, base URL).
 > **Mapping suggestions and estimates send data VALUES** (sample rows of the file; peer rows with the value of the
 > missing field). With a personal API key use **only the fictional demo data**. Real client data requires the
 > **corporate-approved gateway** (section above) — never a personal key.
+
+**Import another format** (benchmarks, greenfield focus): the file name, sheet names, column headers and
+`import.sample_rows` (default 5) data rows per sheet, each truncated to `import.max_cell_chars` (default 40)
+characters — so **data values are sent**; plus the target schema (benchmark tables and fields, or the study's
+criteria with units / directions and its candidates: id, name, country, region) and the unit allow-list. The full
+file is read locally; the values written are never taken from the answer. With a personal key use **fictional data
+only**; real benchmark extracts or client-related files go through the **corporate gateway**.
 
 **Constraints** (Describe a rule):
 

@@ -160,6 +160,13 @@ Order of the dashboard sidebar. Run times: laptop, fictional demo data (a larger
 | 8 | **Scenarios & results → Scenarios & map** | Read each run: savings bridge, map, sites, transfers, near-optimal alternatives; run the sensitivity analysis | sensitivity: one solve per case of `config/sensitivities.yaml` |
 | 9 | **Scenarios & results → Scenario library** | Compare runs, rerun with a change (linked run), archive, download; generate the PowerPoint pack (`<data>/reports/`) | — |
 
+**Center of Gravity — where to put the data.** The page reads one workbook, `<data>/benchmarks/benchmarks.xlsx`
+(the panel *Benchmark database* shows the exact folder, whether it is the fictional demo or team-provided data, its
+last change and its findings). Either download the empty template, fill it and drop it on the panel (it replaces the
+workbook after validation, the previous one is kept as `benchmarks_<timestamp>.xlsx`; blocking findings need your
+confirmation), or save it at that path yourself — or use **Import another format (AI)** for an extract in another
+layout (rule A23, proposed; see `docs/guide/ai_assistant.md`).
+
 ### Greenfield focus region (option)
 
 Sidebar → **Options → Greenfield focus**. Use it once the network optimisation (greenfield option) or the Center of
@@ -172,7 +179,10 @@ inside that region on **non-financial** criteria.
 2. **Values**: download the **values template** (sheet `values`: one row per candidate, one column per criterion,
    rows 2–3 = unit and label; sheet `criteria`: definitions and source hints), fill it, import it back — or type the
    values in the *Criteria values* table. A row without `candidate_id` (but with name, country, lat, lon) is imported
-   as a new candidate. Every value keeps its source (column `source`, or "manual entry (dashboard)").
+   as a new candidate. Statistics in another format (employment by region, labour availability, logistics, energy…):
+   **Import another format (AI)** maps their columns to criterion ids and matches the rows to the candidates by name,
+   region or country (rule A23, proposed). The study files live in `<data>/greenfield_focus/<study_id>/` (shown on
+   the page). Every value keeps its source (column `source`, or "manual entry (dashboard)").
 3. **Weights** (workshop): sliders per group and per criterion, normalised to 100 %; the scorecard and the robustness
    are recomputed live; **Save weights** stores them in the study.
 4. Read the **scorecard** (score 0–100, stacked by group), the **robustness** (share of weight draws where each

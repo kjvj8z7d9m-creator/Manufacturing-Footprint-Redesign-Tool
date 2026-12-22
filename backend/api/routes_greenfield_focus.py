@@ -15,6 +15,7 @@ from pydantic import BaseModel, Field
 
 from backend.location import benchmarks as bm
 from backend.location import greenfield_focus as gf
+from backend.paths import display
 
 from .store import Paths, Store, clean
 
@@ -111,7 +112,8 @@ def register(app: FastAPI, paths: Paths, store: Store) -> None:
         return clean(dict(groups=[g.__dict__ for g in st.groups],
                           criteria=[{**c.__dict__, "thresholds": [list(t) for t in c.thresholds]} for c in st.crits],
                           robustness=st.cfg.get("robustness", {}), min_coverage=st.cfg.get("min_coverage"),
-                          max_candidates=st.cfg.get("max_candidates")))
+                          max_candidates=st.cfg.get("max_candidates"),
+                          studies_dir=display(st.root, paths.root, paths.data), studies_dir_abs=str(st.root.resolve())))
 
     @app.get("/api/greenfield-focus/runs")
     def focus_runs():

@@ -3,6 +3,7 @@ import { CircleMarker, MapContainer, TileLayer, Tooltip } from "react-leaflet";
 import { api, fmt } from "../api";
 import { useApi } from "../hooks";
 import { ErrorBox, Kpi, PageHead, Panel, Status, Table } from "../components/ui";
+import { ImportAssist } from "../components/ImportAssist";
 
 /** Strategy& palette: rank 1–3 in brand reds, others in greys; one colour per criteria group. */
 const RANK_COLOURS = ["#A32020", "#DB536A", "#E38597"];
@@ -262,6 +263,7 @@ export default function GreenfieldFocus() {
   const [note, setNote] = useState<string | null>(null);
   const [weights, setWeights] = useState<Weights>({ groups: {}, criteria: {} });
   const [live, setLive] = useState<any>(null);
+  const [aiOpen, setAiOpen] = useState(false);
 
   useEffect(() => {
     if (list.data?.length && (!sid || !list.data.some((s) => s.study_id === sid))) setSid(list.data[0].study_id);
@@ -318,11 +320,19 @@ export default function GreenfieldFocus() {
             <a className="button secondary" href={`/api/greenfield-focus/studies/${sid}/template`}>⤓ Values template</a>
             <Uploader sid={sid} onDone={(r) => r.error ? setErr(r.error) : apply(Promise.resolve(r),
               `Imported ${r.import_report.values} value(s), ${r.import_report.candidates_added} new candidate(s)`)} />
+            <button className="secondary" onClick={() => setAiOpen(!aiOpen)}>Import another format (AI)</button>
             <a className="button secondary" href={`/api/greenfield-focus/studies/${sid}/export`}>⤓ Excel export</a>
           </>}
           <button onClick={() => setCreating(true)}>+ New study</button>
         </div>
         {note && <p className="small" style={{ margin: "8px 0 0" }}><Status value="info" label={note} /></p>}
+        {cfg.data?.studies_dir && <p className="small muted" style={{ margin: "8px 0 0" }}>
+          Study files: <code>{cfg.data.studies_dir_abs}/{sid ?? "<study_id>"}/</code> (study.json, values.json, results.json —
+          written by this page). Values come in through the <b>values template</b> (⤓ then ⤒), the <i>Criteria values</i> table,
+          or <b>Import another format (AI)</b> for any statistics file (employment by region, labour availability, logistics, energy…).
+        </p>}
+        {aiOpen && sid && <div style={{ marginTop: 10 }}><ImportAssist target="greenfield_focus" studyId={sid}
+          onDone={() => load(sid)} onClose={() => setAiOpen(false)} /></div>}
       </section>
 
       {creating && <NewStudy onCancel={() => setCreating(false)} onCreated={(id) => { setCreating(false); list.reload(); setSid(id); }} />}

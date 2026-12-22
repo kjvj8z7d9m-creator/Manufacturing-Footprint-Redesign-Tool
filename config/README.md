@@ -24,6 +24,7 @@ The code never hard-codes these choices: adapt the tool to a client here (see
 | `center_of_gravity.yaml` | Center of Gravity settings | Tool lead |
 | `greenfield_focus.yaml` | Non-financial criteria, groups and default weights | Tool lead / workshop |
 | `ai_assistant.yaml` | Allow-lists for the AI assistant (estimate methods…) | Tool lead |
+| `import_recipes/` | Saved column mappings of AI-assisted imports (rule A23), re-applied without the assistant | Consultant (via the dashboard) |
 | `brand/` | Firm logo and slide template — not committed in the personal repo | Tool lead |
 
 `validation_decisions.csv`, `manual_corrections.csv` and `constraints.yaml` hold client choices: commit them only in

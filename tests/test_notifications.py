@@ -18,5 +18,6 @@ def test_job_finished_titles(tmp_path):
 
 
 def test_unreadable_line_skipped(tmp_path):
+    (tmp_path / n.FILE).parent.mkdir(parents=True, exist_ok=True)
     (tmp_path / n.FILE).write_text('{"title": "a"}\nnot json\n')
     assert [e["title"] for e in n.read(tmp_path)] == ["a"]

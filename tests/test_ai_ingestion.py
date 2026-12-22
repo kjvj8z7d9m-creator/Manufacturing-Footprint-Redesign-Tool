@@ -58,7 +58,7 @@ ITEMS = [
 def data_dir(tmp_path_factory):
     """Consolidated data with BTL_003 fixed cost blanked, the validation log + test items, one unmapped raw file."""
     d = tmp_path_factory.mktemp("ai_data")
-    src = ROOT / "data" / "consolidated"
+    src = ROOT / "data" / "03_consolidated"
     (d / "consolidated").mkdir()
     sheets = pd.read_excel(src / "consolidated.xlsx", sheet_name=None, keep_default_na=False, na_values=[""])
     s = sheets["sites"]

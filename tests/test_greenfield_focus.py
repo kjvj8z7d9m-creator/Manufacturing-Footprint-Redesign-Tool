@@ -15,6 +15,7 @@ from openpyxl import load_workbook
 from backend.api.app import create_app
 from backend.location import focus_scoring as fs
 from backend.location import greenfield_focus as gf
+from backend.paths import sub
 from demo_data_generator import greenfield_focus as demo
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -161,7 +162,7 @@ def test_api_create_from_run_compute_and_export(tmp_path):
     root = tmp_path / "root"
     shutil.copytree(ROOT / "config", root / "config")
     data = root / "data"
-    rid = _fixture_run(data / "scenarios")
+    rid = _fixture_run(sub(data, "scenarios"))
     c = TestClient(create_app(root, data_dir=data))
     cfg = c.get("/api/greenfield-focus/config").json()
     assert len(cfg["groups"]) == 4 and cfg["criteria"][0]["definition"]
@@ -178,7 +179,7 @@ def test_api_create_from_run_compute_and_export(tmp_path):
     cands = out["study"]["candidates"]
     assert out["study"]["region"] == "Europe East" and out["study"]["source_run_id"] == rid
     assert [(x["name"], x["origin"]) for x in cands] == [("Lodz", "run"), ("Wroclaw", "manual")]
-    assert (data / "greenfield_focus" / sid / "study.json").exists()
+    assert (sub(data, "greenfield_focus") / sid / "study.json").exists()
     # no value yet: everything is to collect, no score
     assert len(out["result"]["missing"]) == 2 * len(cfg["criteria"])
     assert all(x["total_score"] is None for x in out["result"]["scorecard"])
@@ -201,7 +202,7 @@ def test_api_create_from_run_compute_and_export(tmp_path):
     assert c.put(f"/api/greenfield-focus/studies/{sid}/weights", json=dict(groups={"nope": 1})).status_code == 422
     saved = c.put(f"/api/greenfield-focus/studies/{sid}/weights", json=dict(groups={"logistics": 100})).json()
     assert saved["study"]["weights"]["groups"] == {"logistics": 100}
-    js = json.loads((data / "greenfield_focus" / sid / "results.json").read_text())
+    js = json.loads((sub(data, "greenfield_focus") / sid / "results.json").read_text())
     assert js["weights"]["groups"]["logistics"] == 100
 
     # cost view: no benchmark workbook → empty cells, never filled

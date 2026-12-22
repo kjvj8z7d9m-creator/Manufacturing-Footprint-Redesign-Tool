@@ -25,7 +25,7 @@ TOL = 0.005
 def ctx():
     manifest = generate()
     res = run(exclude_deliveries=ROUND1)
-    truth = {n: pd.read_csv(DATA / "truth" / f"{n}.csv", keep_default_na=False, na_values=[""])
+    truth = {n: pd.read_csv(DATA / "_system" / "demo_truth" / f"{n}.csv", keep_default_na=False, na_values=[""])
              for n in TABLES}
     return res, truth, manifest
 

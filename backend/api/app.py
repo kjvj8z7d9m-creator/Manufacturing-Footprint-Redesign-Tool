@@ -24,7 +24,7 @@ from pydantic import BaseModel
 from backend.model.constraints import CONSTRAINT_TYPES, PRODUCT_KEYS, SITE_KEYS
 from backend.model.schemas import TABLES
 from backend.optimization import library
-from backend.paths import configured_data_dir
+from backend.paths import configured_data_dir, ensure_layout
 from backend.quality import decisions as dec
 
 from . import (
@@ -108,6 +108,10 @@ def create_app(root: Path | str = ROOT, data_dir: Path | str | None = None) -> F
     """`root`: repo root (code + config/). `data_dir`: client data folder; default resolved by backend/paths.py
     (FOOTPRINT_DATA_DIR, then `data_dir:` in config/project.yaml, then <root>/data)."""
     paths = Paths.of(root, data_dir)
+    try:
+        ensure_layout(paths.data)        # numbered folders + README; moves a former flat layout
+    except OSError:
+        pass
     data_source = "argument" if data_dir is not None else configured_data_dir(paths.root)[1]
     store = Store(paths)
     jobs = JobManager(paths.root, paths.data)

@@ -3,29 +3,30 @@ import time
 from pathlib import Path
 
 from backend.api import freshness
+from backend.paths import data_path, sub
 
 
 class P:
     def __init__(self, root: Path):
         self.root, self.data = root, root / "data"
-        self.consolidated = self.data / "consolidated" / "consolidated.xlsx"
+        self.consolidated = sub(self.data, "consolidated") / "consolidated.xlsx"
 
     def resolve(self, rel):
         rel = str(rel)
-        return self.data / rel[5:] if rel.startswith("data/") else self.root / rel
+        return data_path(rel, self.root, self.data)
 
 
 def setup(tmp_path):
     (tmp_path / "config").mkdir()
     (tmp_path / "config" / "mapping.yaml").write_text(
         "paths: {raw: data/raw}\nsources:\n  - {id: s1, file: '{raw}/a.xlsx', table: sites, source_type: client_raw}\n")
-    (tmp_path / "data" / "raw").mkdir(parents=True)
-    (tmp_path / "data" / "consolidated").mkdir()
-    (tmp_path / "data" / "raw" / "a.xlsx").write_text("x")
+    (tmp_path / "data" / "01_client_files").mkdir(parents=True)
+    (tmp_path / "data" / "03_consolidated").mkdir()
+    (tmp_path / "data" / "01_client_files" / "a.xlsx").write_text("x")
     old = time.time() - 3600
-    os.utime(tmp_path / "data" / "raw" / "a.xlsx", (old, old))
+    os.utime(tmp_path / "data" / "01_client_files" / "a.xlsx", (old, old))
     os.utime(tmp_path / "config" / "mapping.yaml", (old, old))
-    (tmp_path / "data" / "consolidated" / "consolidated.xlsx").write_text("x")
+    (tmp_path / "data" / "03_consolidated" / "consolidated.xlsx").write_text("x")
     return P(tmp_path)
 
 
@@ -33,7 +34,7 @@ def test_up_to_date_then_new_file_detected_and_settles(tmp_path):
     p = setup(tmp_path)
     assert freshness.state(p)["up_to_date"]
     time.sleep(1.1)
-    new = tmp_path / "data" / "raw" / "b.xlsx"
+    new = tmp_path / "data" / "01_client_files" / "b.xlsx"
     new.write_text("y")
     future = time.time() + 2
     os.utime(new, (future, future))
@@ -59,7 +60,7 @@ class FakeJobs:
 def test_auto_refresh_runs_pipeline_once_per_change(tmp_path, monkeypatch):
     monkeypatch.delenv("FOOTPRINT_AUTO_REFRESH", raising=False)
     p = setup(tmp_path)
-    f = tmp_path / "data" / "raw" / "a.xlsx"
+    f = tmp_path / "data" / "01_client_files" / "a.xlsx"
     t = time.time() + 5
     os.utime(f, (t, t))
     jobs = FakeJobs()

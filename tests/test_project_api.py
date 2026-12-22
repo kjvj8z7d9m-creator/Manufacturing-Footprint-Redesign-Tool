@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 
 from backend.api.app import create_app
 from backend.model.network import sankey
+from backend.paths import sub
 from tests._truth import DATA, ROOT
 
 XLSX = b"PK\x03\x04" + b"0" * 100
@@ -20,14 +21,14 @@ XLSX = b"PK\x03\x04" + b"0" * 100
 
 @pytest.fixture(scope="module")
 def env(tmp_path_factory):
-    if not (DATA / "raw" / "08_Client_answers_round2.xlsx").exists():   # wiped by the round-1 tests
+    if not (DATA / "01_client_files" / "08_Client_answers_round2.xlsx").exists():   # wiped by the round-1 tests
         from demo_data_generator.client_answers import generate
         generate()
     root = tmp_path_factory.mktemp("project_api")
     shutil.copytree(ROOT / "config", root / "config")
     for d in ("consolidated", "model", "raw", "templates"):
-        if (DATA / d).exists():
-            shutil.copytree(DATA / d, root / "data" / d)
+        if sub(DATA, d).exists():
+            shutil.copytree(sub(DATA, d), sub(root / "data", d))
     return root, TestClient(create_app(root, data_dir=root / "data"))
 
 
@@ -60,12 +61,12 @@ def test_upload_sanitises_names_limits_types_and_never_overwrites_silently(env):
     root, c = env
     up = lambda name, body=XLSX, **kw: c.post("/api/project/files", files=[("files", (name, io.BytesIO(body)))], **kw)
     r = up("09_New_client_file.xlsx")
-    assert r.status_code == 201 and (root / "data" / "raw" / "09_New_client_file.xlsx").read_bytes() == XLSX
+    assert r.status_code == 201 and (root / "data" / "01_client_files" / "09_New_client_file.xlsx").read_bytes() == XLSX
     f = {x["name"]: x for x in c.get("/api/project/files").json()["files"]}["09_New_client_file.xlsx"]
     assert f["used_by_mapping"] is False and f["sources"] == []
     # existing file: refused unless overwrite is explicit
     assert up("09_New_client_file.xlsx", XLSX + b"1").status_code == 409
-    assert (root / "data" / "raw" / "09_New_client_file.xlsx").read_bytes() == XLSX
+    assert (root / "data" / "01_client_files" / "09_New_client_file.xlsx").read_bytes() == XLSX
     r = up("09_New_client_file.xlsx", XLSX + b"1", data={"overwrite": "true"})
     assert r.status_code == 201 and r.json()["overwritten"] == ["09_New_client_file.xlsx"]
     # names and types
@@ -74,7 +75,7 @@ def test_upload_sanitises_names_limits_types_and_never_overwrites_silently(env):
     assert up("fake.xlsx", b"not a zip").status_code == 422
     assert up("binary.csv", b"a;b\x00c").status_code == 422
     assert up("ok.csv", b"Country;Volume\nFR;1\n").status_code == 201
-    assert not list((root / "data" / "raw").glob(".upload-*"))
+    assert not list((root / "data" / "01_client_files").glob(".upload-*"))
     assert not (root / "data" / "evil.xlsx").exists() and not (root / "evil.xlsx").exists()
 
 
@@ -83,7 +84,7 @@ def test_upload_size_limit(env, monkeypatch):
     from backend.api import routes_project
     monkeypatch.setattr(routes_project, "MAX_UPLOAD_BYTES", 1024)
     r = c.post("/api/project/files", files=[("files", ("big.csv", io.BytesIO(b"x" * 5000)))])
-    assert r.status_code == 413 and not (root / "data" / "raw" / "big.csv").exists()
+    assert r.status_code == 413 and not (root / "data" / "01_client_files" / "big.csv").exists()
 
 
 # ---------------------------------------------------------------- deliveries
@@ -122,7 +123,7 @@ def test_correction_saved_with_provenance_and_checked(env):
 def test_baseline_page_and_sankey_reconcile_with_model_review(env):
     root, c = env
     b = c.get("/api/baseline").json()
-    rv = json.loads((root / "data" / "model" / "model_review.json").read_text(encoding="utf-8"))
+    rv = json.loads((root / "data" / "04_model_review" / "model_review.json").read_text(encoding="utf-8"))
     total = sum(s["volume_bottles"] for s in rv["baseline_by_site"])
     assert b["kpis"]["volume_bottles"] == pytest.approx(total)
     assert b["kpis"]["bottling_sites"] == len(rv["baseline_by_site"]) and b["kpis"]["lines"] > 0
@@ -158,10 +159,10 @@ def test_baseline_approval_snapshot(env):
     meta = r.json()
     for k in ("id", "name", "author", "approved_at", "provisional", "data_fingerprint", "checklist"):
         assert k in meta
-    d = root / "data" / "baselines" / meta["id"]
+    d = root / "data" / "05_baselines" / meta["id"]
     assert {p.name for p in d.iterdir()} >= {"meta.json", "consolidated.xlsx", "model_review.json"}
     stored = json.loads((d / "meta.json").read_text(encoding="utf-8"))
-    rv = json.loads((root / "data" / "model" / "model_review.json").read_text(encoding="utf-8"))
+    rv = json.loads((root / "data" / "04_model_review" / "model_review.json").read_text(encoding="utf-8"))
     from backend.model.io import load_consolidated
     from backend.optimization.run import data_fingerprint
     assert stored["data_fingerprint"] == data_fingerprint(load_consolidated(d / "consolidated.xlsx"))
@@ -177,7 +178,7 @@ def test_approval_refused_when_model_review_is_stale(env):
     root, c = env
     import os
     import time
-    x = root / "data" / "consolidated" / "consolidated.xlsx"
+    x = root / "data" / "03_consolidated" / "consolidated.xlsx"
     t = time.time() + 60
     os.utime(x, (t, t))
     body = dict(name="x", author="y", checklist=dict(data_validated_with_client=True, map_reviewed_with_client=True))

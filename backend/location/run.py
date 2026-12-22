@@ -31,13 +31,13 @@ from openpyxl.utils import get_column_letter
 from backend.model.io import load_consolidated
 from backend.optimization.model import write_lp
 from backend.optimization.run import solver_version
-from backend.paths import data_dir, data_path
+from backend.paths import data_dir, data_path, sub
 
 from . import benchmarks as bm
 from .cog import COMPONENT_LABELS, COMPONENTS, build_instance, build_model, load_config, solve
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_XLSX = data_dir() / "consolidated" / "consolidated.xlsx"
+DEFAULT_XLSX = sub(data_dir(), "consolidated") / "consolidated.xlsx"
 SETTING_KEYS = ("archetype", "n_sites", "min_sites", "max_sites", "transport_only", "candidate_regions",
                 "candidate_countries", "by_category", "inbound_bulk", "max_utilisation")
 HEADER_FILL = PatternFill("solid", fgColor="1F3864")

@@ -19,7 +19,7 @@ def _restore_round2_delivery():
     """Some P1/P2 tests regenerate the round-1 client files (which wipes data/raw).
     Put the round-2 answers file back at the end so the repo stays runnable end to end."""
     yield
-    if not (DATA / "raw" / "08_Client_answers_round2.xlsx").exists():
+    if not (DATA / "01_client_files" / "08_Client_answers_round2.xlsx").exists():
         from demo_data_generator.client_answers import generate
         generate()
 

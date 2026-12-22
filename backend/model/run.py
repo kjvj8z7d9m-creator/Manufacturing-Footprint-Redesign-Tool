@@ -25,15 +25,15 @@ import yaml
 from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
 
-from backend.paths import data_dir, display
+from backend.paths import data_dir, display, sub
 
 from .constraints import compile_constraints, load_register
 from .costs import baseline_cost, load_cost_rules, unit_costs
 from .io import ROOT, load_consolidated
 from .network import baseline_network, fg_flows_by_site_dc
 
-DEFAULT_XLSX = data_dir() / "consolidated" / "consolidated.xlsx"
-DEFAULT_OUT = data_dir() / "model"
+DEFAULT_XLSX = sub(data_dir(), "consolidated") / "consolidated.xlsx"
+DEFAULT_OUT = sub(data_dir(), "model")
 
 HEADER_FILL = PatternFill("solid", fgColor="1F3864")
 STATUS_FILL = {"validated": "C6EFCE", "proposed": "FFE699", "to_validate": "FFE699", "disabled": "D9D9D9",

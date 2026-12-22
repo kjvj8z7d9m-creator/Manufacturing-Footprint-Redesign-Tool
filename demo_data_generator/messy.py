@@ -21,7 +21,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from backend.paths import data_dir
+from backend.paths import data_dir, sub
 
 from .truth import COUNTRIES, Truth, build_truth
 
@@ -316,7 +316,7 @@ def check_safe_target(out_root: Path) -> None:
     """Refuses to (re)generate the demo data in a data folder that holds client files (the demo generator wipes
     raw/, templates/ and truth/). A folder is safe when it has no raw file, only demo file names, or the marker
     written by a previous demo generation."""
-    raw = Path(out_root) / "raw"
+    raw = sub(Path(out_root), "raw")
     if (Path(out_root) / DEMO_MARKER).exists() or not raw.exists():
         return
     other = sorted(f.name for f in raw.iterdir() if not f.name.startswith(".") and f.name not in DEMO_RAW_FILES)
@@ -332,7 +332,7 @@ def generate(seed: int = 42, out_root: Path | None = None) -> dict:
     check_safe_target(out_root)
     truth = build_truth(seed)
     m = Messer(truth)
-    raw, tpl, tru = out_root / "raw", out_root / "templates", out_root / "truth"
+    raw, tpl, tru = sub(out_root, "raw"), sub(out_root, "templates"), sub(out_root, "truth")
     for d in (raw, tpl, tru):
         if d.exists():
             shutil.rmtree(d)

@@ -31,7 +31,7 @@ from backend.ingestion import project as proj
 from backend.ingestion.template import write_blank_template
 from backend.model.network import sankey
 from backend.model.schemas import TABLES
-from backend.paths import display
+from backend.paths import display, sub
 
 from .jobs import JobManager
 from .store import Paths, Store, clean
@@ -87,7 +87,7 @@ def register(app: FastAPI, paths: Paths, store: Store, jobs: JobManager) -> None
     root = paths.root
     project_yaml = root / "config" / "project.yaml"
     mapping_path = root / "config" / "mapping.yaml"
-    baselines_dir = paths.data / "baselines"
+    baselines_dir = sub(paths.data, "baselines")
 
     def mapping() -> dict:
         return yaml.safe_load(mapping_path.read_text(encoding="utf-8")) or {}

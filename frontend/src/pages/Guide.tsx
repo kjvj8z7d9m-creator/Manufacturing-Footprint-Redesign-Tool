@@ -13,7 +13,7 @@ const STEPS: Step[] = [
     what: "Send the data-collection template, then drop the client's files. Each file shows which table it feeds.",
     clicks: ["Project & Data → Import", "Generate blank template / download the partial one", "Drop the files in \"Drop the client's files here\"",
       "A file marked \"not mapped\": Suggest mapping (AI) or add it to config/mapping.yaml"],
-    tip: "Files land in <data>/raw/. With a OneDrive data folder, your colleague sees them too." },
+    tip: "Files land in <data>/01_client_files/. With a shared OneDrive data folder, your colleagues see them too." },
   { n: "1b", title: "Check the data quality", page: "quality", shot: "quality",
     what: "The validation log lists everything a human must confirm: conflicts, assumptions, missing values, unknown labels.",
     clicks: ["Project & Data → Data quality", "Filter by status / severity / owner", "Click a row to decide (accept, reject, comment)",

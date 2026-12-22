@@ -40,7 +40,9 @@ no `node_modules`. Check the content before copying it (see §4).
 3. If the corporate proxy blocks `pip`, ask for the packages of `requirements.txt` to be allowed, or install them from
    the internal mirror (`pip install -r requirements.txt --index-url <mirror>`).
 4. Checks: `pip install -r requirements-dev.txt`, then `ruff check`, `mypy`, `python -m pytest -q` (about 8 minutes).
-5. Drop the official logo files in `config/brand/` (see its README) and confirm the brand colours.
+5. Drop the official logo files (`logo-black.svg|png`, `logo-white.svg|png`) and the slide template
+   (`deck_template.pptx`) in `config/brand/` (see its README); commit them with `git add -f config/brand/*`
+   (the `.gitignore` inherited from the development repository ignores them).
 
 `start.bat` has not been tested on Windows yet: report any step that fails.
 
@@ -64,7 +66,18 @@ code.
 
 ## 6. Keeping both repositories in step
 
-Develop and test on the personal repository (fictional data only), then bring a new version to the corporate
-repository with a new clean export (§1) copied over the folder, or by cherry-picking commits. Client-specific
-adaptations happen in a copy of the corporate repository per client: step by step in
+The two repositories have separate histories (the corporate one started from a clean export). To bring a new
+version of the development repository into the corporate one, run from the corporate repository (Windows):
+
+```powershell
+.\tools\sync_from_dev.ps1 -DevUrl https://github.com/<owner>/<dev-repo>.git   # the URL is asked once, then remembered
+git push -u origin sync/dev-<date>                                             # then a pull request, review, merge
+```
+
+The script adds the development repository as a second remote (`dev`), creates a branch `sync/dev-<date>`, copies
+the files of `dev/main` and removes the ones it no longer has — except the corporate-only paths `config/brand/`,
+`.env` and `data/`. Develop in the development repository only: a change made directly in the corporate copy is
+overwritten by the next sync unless it is ported back first.
+
+Client-specific adaptations happen in a copy of the corporate repository per client: step by step in
 [`new_project_playbook.md`](new_project_playbook.md) (client copy, shared data folder, what to adapt, run order).

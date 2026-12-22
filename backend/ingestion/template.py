@@ -20,10 +20,10 @@ from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
 
 from backend.model.schemas import TABLES
-from backend.paths import data_dir
+from backend.paths import data_dir, sub
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_OUT = data_dir() / "templates" / "Data_collection_template_blank.xlsx"
+DEFAULT_OUT = sub(data_dir(), "templates") / "Data_collection_template_blank.xlsx"
 EXAMPLES = ROOT / "config" / "reference" / "template_examples.yaml"
 HEADER = PatternFill("solid", fgColor="1F3864")
 KEY = PatternFill("solid", fgColor="7F6000")

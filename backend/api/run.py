@@ -15,7 +15,7 @@ import webbrowser
 
 import uvicorn
 
-from backend.paths import ENV_VAR, configured_data_dir
+from backend.paths import ENV_VAR, configured_data_dir, sub
 
 from .app import ROOT, create_app
 
@@ -39,7 +39,7 @@ def main(argv=None):
         print("WARNING: frontend/dist not found — sync the repo (or build: cd frontend && npm install && npm run build)")
     data, origin = configured_data_dir()
     print(f"Data folder: {data}" + ("" if origin == "default" else f"  (from {ENV_VAR if origin == 'env' else 'config/project.yaml'})"))
-    if not (data / "consolidated" / "consolidated.xlsx").exists():
+    if not (sub(data, "consolidated") / "consolidated.xlsx").exists():
         print("WARNING: no consolidated data yet — run the pipeline first (see README)")
     print(f"Dashboard: {url}   (API docs: {url}/docs)   — keep this terminal open, Ctrl+C to stop")
     if not args.no_browser:

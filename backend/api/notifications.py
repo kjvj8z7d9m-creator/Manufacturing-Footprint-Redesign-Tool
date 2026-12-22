@@ -14,7 +14,7 @@ import uuid
 from datetime import datetime
 from pathlib import Path
 
-FILE = "notifications.jsonl"
+FILE = "_system/notifications.jsonl"
 MAX_EVENTS = 300
 _lock = threading.Lock()
 

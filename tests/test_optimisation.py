@@ -1,6 +1,7 @@
 """P4 tests: the MILP on a hand-made instance with a known optimum, then on the round-2 data."""
-from __future__ import os
-import annotations
+from __future__ import annotations
+
+import os
 
 import pandas as pd
 import pytest

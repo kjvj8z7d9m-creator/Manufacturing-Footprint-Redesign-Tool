@@ -1,4 +1,4 @@
-"""Classification of unrecognised labels (VALIDATION_LOG category unrecognised_label, rule A22, proposed).
+"""Classification of unrecognised labels (VALIDATION_LOG category unrecognised_label, rule A22, validated 2026-12-22).
 
 For each label the LLM proposes the best target — a site id of the site master (rules A10 / A11), a canonical
 value of the vocabulary (A13) or an ISO2 code of the country master (A12) — with a confidence and a one-line

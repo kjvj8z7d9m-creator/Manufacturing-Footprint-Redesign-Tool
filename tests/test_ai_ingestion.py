@@ -378,3 +378,19 @@ def test_estimate_correction_is_flagged_as_an_estimate_in_the_validation_log():
                                                                    "to_validate")
     assert est.description.startswith("ESTIMATE (AI-assisted, to confirm with the client)")
     assert (man.severity, man.owner, man.status) == ("info", "consultant", "for_information")
+
+
+def test_mapping_refuses_invented_numbers():
+    from backend.chatbot import mapping_assist as ma
+    errors: list[str] = []
+    ma._check_rule("sites", "fixed_cost_eur", {"const": 500000}, ["Site"], False, errors)
+    assert any("no invented data" in e for e in errors)
+    errors = []
+    ma._check_rule("sites", "site_type", {"const": "bottling"}, ["Site"], False, errors)
+    assert not any("constant" in e for e in errors)
+    errors = []
+    ma._check_rule("sites", "fixed_cost_eur", {"from": "Site", "multiply": 1.07}, ["Site"], False, errors)
+    assert any("plain unit factor" in e for e in errors)
+    errors = []
+    ma._check_rule("sites", "fixed_cost_eur", {"from": "Site", "multiply": 1000}, ["Site"], False, errors)
+    assert not any("factor" in e for e in errors)

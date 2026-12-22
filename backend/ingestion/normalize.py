@@ -163,7 +163,7 @@ class SiteResolver:
 
 class CountryResolver:
     """Country master (ISO2 / ISO3 / English / French name), then the `country_aliases` of the vocabulary
-    (label → ISO2, added by a consultant — rule A22, proposed). An alias pointing to an ISO2 code that is not in
+    (label → ISO2, added by a consultant — rule A22, validated 2026-12-22). An alias pointing to an ISO2 code that is not in
     the country master is ignored."""
 
     def __init__(self, countries: pd.DataFrame, aliases: dict | None = None):

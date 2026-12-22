@@ -1,4 +1,4 @@
-"""Dashboard API — AI-assisted import of benchmark and greenfield-focus data in any format (rule A23, proposed).
+"""Dashboard API — AI-assisted import of benchmark and greenfield-focus data in any format (rule A23, validated 2026-12-22).
 
     POST /api/import-assist/upload    multipart {file, target, study_id?} → staged file, headers, matching recipes
     POST /api/import-assist/suggest   {upload_id, target, study_id?}       → mapping proposed by the LLM + preview

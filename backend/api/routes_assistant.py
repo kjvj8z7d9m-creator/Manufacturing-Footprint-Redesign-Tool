@@ -3,7 +3,7 @@
     GET  /api/assistant/status               {enabled, provider, model, message} — never the key
     POST /api/assistant/propose-constraint   {text} → proposal + preview of its effect (nothing is saved)
 
-Ingestion (rule A22, proposed) — the suggest-* endpoints write nothing; the accept-* endpoints are the
+Ingestion (rule A22, validated 2026-12-22) — the suggest-* endpoints write nothing; the accept-* endpoints are the
 consultant's explicit act (author required) and reuse the existing writers:
     POST /api/assistant/suggest-mapping      {file}       → mapping entries for a raw file not in mapping.yaml
     POST /api/assistant/accept-mapping       {file, sources, author}       → appended to config/mapping.yaml

@@ -1,4 +1,4 @@
-"""Gap-bridging hypotheses for missing data (VALIDATION_LOG category missing_data, rule A22, proposed).
+"""Gap-bridging hypotheses for missing data (VALIDATION_LOG category missing_data, rule A22, validated 2026-12-22).
 
 For a missing non-key numeric value of an existing row (a cost, a capacity…), the LLM chooses a METHOD from the
 allow-list of config/ai_assistant.yaml (`estimates.methods`) and the PEERS (comparable rows of the same table),

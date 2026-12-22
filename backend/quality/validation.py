@@ -92,7 +92,7 @@ def build_validation_log(findings: pd.DataFrame, lineage: pd.DataFrame, quality_
 
     # 3) manual corrections applied during ingestion (source_type consultant_correction): one item each
     man = lineage[lineage.source_type == "consultant_correction"] if len(lineage) else lineage
-    # An AI-assisted estimate accepted by the consultant (rule A22, proposed) stays visible as an ESTIMATE:
+    # An AI-assisted estimate accepted by the consultant (rule A22, validated 2026-12-22) stays visible as an ESTIMATE:
     # warning, owner client, to validate — until the client confirms it or provides the actual figure.
     for _, m in man.iterrows():
         value = "" if m.value is None else str(m.value)

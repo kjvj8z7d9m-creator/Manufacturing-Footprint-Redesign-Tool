@@ -408,3 +408,6 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 .shell.rail:not(.collapsed) { grid-template-columns: 264px 1fr; }   /* hovered: opens and pushes the page */
 .side-foot .collapse.on { background: rgba(255, 255, 255, .14); }
 .side-foot .collapse { white-space: nowrap; }
+
+.guide-tree { margin: 0; padding: 18px 20px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line);
+  color: var(--ink); font-size: 13px; line-height: 1.75; overflow-x: auto; }

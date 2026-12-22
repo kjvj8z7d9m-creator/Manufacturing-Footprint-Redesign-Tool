@@ -1,7 +1,21 @@
 import { useState } from "react";
 import { PageHead } from "../components/ui";
 
-type Step = { n: string; title: string; page: string; shot: string; what: string; clicks: string[]; tip?: string };
+type Step = { n: string; title: string; page: string; shot?: string; tree?: string; what: string; clicks: string[]; tip?: string };
+
+const DATA_TREE = `footprint-data/
+  README.md               what each folder holds
+  01_client_files/        raw client files (Import page)
+  02_templates/           data-collection templates
+  03_consolidated/        clean data + validation log
+  04_model_review/        ready to optimise or not
+  05_baselines/           approved baselines
+  06_scenarios/           one folder per optimisation run
+  07_reports/             PowerPoint packs, comparisons
+  08_center_of_gravity/   Center of Gravity runs
+  09_greenfield_focus/    Greenfield focus studies
+  10_benchmarks/          benchmark database + backups
+  _system/                used by the tool, do not edit`;
 
 /** Step-by-step tutorial: one card per step of an engagement, with a screenshot of the page and where to click. */
 const STEPS: Step[] = [
@@ -9,6 +23,15 @@ const STEPS: Step[] = [
     what: "The menu on the left follows the engagement, step 1 to 6. The top bar shows the page's tabs, data changes and the bell.",
     clicks: ["Bell (top right): new files, data updates, finished runs", "\"n file(s) changed\" (when shown): the data updates itself after a minute — or click Update data",
       "Dark / Light: theme", "📌 Pin open (bottom of the menu): keep the menu open — otherwise it stays a thin rail and opens on hover"] },
+  { n: "0b", title: "Set the data folder (once per project)", page: "project", tree: DATA_TREE,
+    what: "Client data never goes to Git. The team points the tool at one shared OneDrive folder that holds raw files, clean data and scenarios. Not needed for a demo: the tool then uses the repository's own data folder.",
+    clicks: ["Create the folder in a OneDrive / SharePoint space approved for client data and share it with the team",
+      "Sync it on your PC, then right-click it → Always keep on this device",
+      "Copy its local path from the File Explorer address bar",
+      "In a terminal: setx FOOTPRINT_DATA_DIR \"<the path you copied>\"",
+      "Close and reopen the terminal / VS Code, then run start.bat",
+      "Check the folder name at the bottom of the left menu (hover it for the full path)"],
+    tip: "The tool creates the numbered folders: do not rename them. While a colleague's run is writing, yours is refused with their name." },
   { n: "1", title: "Bring the client's data in", page: "project", shot: "project",
     what: "Send the data-collection template, then drop the client's files. Each file shows which table it feeds.",
     clicks: ["Project & Data → Import", "Generate blank template / download the partial one", "Drop the files in \"Drop the client's files here\"",
@@ -66,9 +89,10 @@ export default function Guide() {
               {s.tip && <p className="guide-tip">💡 {s.tip}</p>}
               <button onClick={() => (location.hash = s.page)}>Open this page →</button>
             </div>
-            <button className="guide-shot" onClick={() => setZoom(s.shot)} aria-label={`Enlarge screenshot: ${s.title}`}>
+            {s.tree && <pre className="guide-tree">{s.tree}</pre>}
+            {s.shot && <button className="guide-shot" onClick={() => setZoom(s.shot ?? null)} aria-label={`Enlarge screenshot: ${s.title}`}>
               <img src={`/guide/${s.shot}.jpg`} alt={`Screenshot: ${s.title}`} loading="lazy" />
-            </button>
+            </button>}
           </section>
         ))}
         <section className="panel">

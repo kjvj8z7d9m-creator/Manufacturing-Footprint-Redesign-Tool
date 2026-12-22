@@ -37,7 +37,7 @@ export default function FlowSankey({ nodes, links }: { nodes: SNode[]; links: SL
   };
   const Link = (p: any) => {
     const { sourceX, targetX, sourceY, targetY, sourceControlX, targetControlX, linkWidth, payload } = p;
-    const c = payload.flow_type === "bulk" ? color.distillery : color.bottling;
+    const c = payload.flow_type === "bulk" ? css("--flow-bulk") : css("--flow-fg");
     return (
       <path d={`M${sourceX},${sourceY}C${sourceControlX},${sourceY} ${targetControlX},${targetY} ${targetX},${targetY}`}
         fill="none" stroke={c} strokeOpacity={0.28} strokeWidth={Math.max(1, linkWidth)} />
@@ -62,6 +62,8 @@ export default function FlowSankey({ nodes, links }: { nodes: SNode[]; links: SL
         <span><i className="sq" style={{ background: color.distillery }} />Distillery</span>
         <span><i className="sq" style={{ background: color.bottling }} />Bottling site</span>
         <span><i className="sq" style={{ background: color.dc }} />Distribution centre</span>
+        <span><i className="line" style={{ borderColor: css("--flow-bulk"), borderTopStyle: "solid" }} />Bulk flow</span>
+        <span><i className="line" style={{ borderColor: css("--flow-fg"), borderTopStyle: "solid" }} />Finished-goods flow</span>
         <span>Band width = bottles a year · hover for values · the table below gives the same flows by site</span>
       </div>
     </>

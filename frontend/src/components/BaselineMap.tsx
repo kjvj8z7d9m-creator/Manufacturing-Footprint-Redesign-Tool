@@ -19,6 +19,7 @@ const MAX_LINKS = 80;
  *  (drawn on top: a distillery often sits next to a bottling site). */
 export default function BaselineMap({ nodes, flows, flowType }: { nodes: NetNode[]; flows: NetFlow[]; flowType: string }) {
   const blue = css("--copper"), copper = css("--brand-3"), dc = css("--dc");
+  const fBulk = css("--flow-bulk"), fFg = css("--flow-fg");
   const byId = useMemo(() => new Map(nodes.map((n) => [n.site_id, n])), [nodes]);
   const pos = (id: string | null) => {
     const n = id ? byId.get(id) : undefined;
@@ -66,13 +67,13 @@ export default function BaselineMap({ nodes, flows, flowType }: { nodes: NetNode
           <TileLayer attribution="&copy; OpenStreetMap contributors" url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
           {bulk.map((l, i) => (
             <Polyline key={`b${i}`} positions={arc(pos(l.from)!, pos(l.to)!, 0.15)}
-              pathOptions={{ color: copper, weight: 1 + 4.5 * (l.bottles / lmax), opacity: 0.55, dashArray: "6 6" }}>
+              pathOptions={{ color: fBulk, weight: 1 + 4.5 * (l.bottles / lmax), opacity: 0.6, dashArray: "6 6" }}>
               <Tooltip sticky>Bulk: {name(l.from)} → {name(l.to)}: {fmt.mbtl(l.bottles, 2)}</Tooltip>
             </Polyline>
           ))}
           {fin.map((l, i) => (
             <Polyline key={`f${i}`} positions={arc(pos(l.from)!, pos(l.to)!, 0.12)}
-              pathOptions={{ color: blue, weight: 1 + 4.5 * (l.bottles / lmax), opacity: 0.45 }}>
+              pathOptions={{ color: fFg, weight: 1 + 4.5 * (l.bottles / lmax), opacity: 0.5 }}>
               <Tooltip sticky>Finished goods: {name(l.from)} → {name(l.to)}: {fmt.mbtl(l.bottles, 2)}</Tooltip>
             </Polyline>
           ))}
@@ -102,8 +103,8 @@ export default function BaselineMap({ nodes, flows, flowType }: { nodes: NetNode
         <span><i style={{ background: blue }} />Bottling site (size = volume)</span>
         <span><i style={{ background: copper }} />Distillery</span>
         <span><i className="sq" style={{ background: dc }} />Distribution centre</span>
-        {flowType !== "finished" && <span><i className="line" style={{ borderColor: copper }} />Bulk flow (width = bottles)</span>}
-        {flowType !== "bulk" && <span><i className="line" style={{ borderColor: blue, borderTopStyle: "solid" }} />Finished-goods flow</span>}
+        {flowType !== "finished" && <span><i className="line" style={{ borderColor: fBulk }} />Bulk flow (width = bottles)</span>}
+        {flowType !== "bulk" && <span><i className="line" style={{ borderColor: fFg, borderTopStyle: "solid" }} />Finished-goods flow</span>}
         <span>{bulk.length + fin.length} largest flows shown (max {MAX_LINKS} per type) · hover for details</span>
       </div>
     </>

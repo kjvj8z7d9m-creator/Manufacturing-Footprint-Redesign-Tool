@@ -20,14 +20,15 @@ asks questions when the rule is ambiguous and previews its effect on the current
 
 The tool works fully without it: it is **off by default** (`LLM_ENABLED=false`) and the page then shows one line.
 
-## No invented data (rules A22, A23)
+## Hypotheses, never data filled on its own (rules A22, A23)
 
-The assistant never supplies a value of its own — no figure from its own knowledge or from a benchmark it would
-make up. It maps columns that exist in the files, matches labels to our reference lists, and for a gap proposes a
-**hypothesis** (method, comparable rows, question for the client) whose value the tool computes from the client data
-or from the team's benchmark database. Only plain unit factors (×1000 for kEUR…) may be proposed
-(`mapping.allowed_factors`); a numeric constant only for a field the tool lead lists in `mapping.simple_constants`
-(empty). Anything else must come from the file or from the consultant.
+The assistant may **propose** a number that is not in the files — a hypothesis for a missing value, a numeric
+constant, a conversion factor (e.g. ×1.07 for USD → EUR) — but each one comes with its logic, is shown apart as a
+**hypothesis** and must be **confirmed one by one** by the consultant: Accept stays disabled until every hypothesis
+is ticked, and the confirmed hypotheses are written in the comment of the accepted block. It never fills a database
+by itself: gap estimates are computed by the tool from the client data or the team's benchmark database (the
+assistant picks the method and the comparable rows), and plain unit factors (×1000 for kEUR…, list
+`mapping.allowed_factors`) are not hypotheses.
 
 ## What it does / does not do
 

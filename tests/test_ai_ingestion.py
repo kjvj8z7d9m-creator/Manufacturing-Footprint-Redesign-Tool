@@ -380,17 +380,21 @@ def test_estimate_correction_is_flagged_as_an_estimate_in_the_validation_log():
     assert (man.severity, man.owner, man.status) == ("info", "consultant", "for_information")
 
 
-def test_mapping_refuses_invented_numbers():
+def test_numeric_hypotheses_need_logic_and_confirmation():
     from backend.chatbot import mapping_assist as ma
     errors: list[str] = []
     ma._check_rule("sites", "fixed_cost_eur", {"const": 500000}, ["Site"], False, errors)
-    assert any("no invented data" in e for e in errors)
+    assert any("hypothesis" in e for e in errors)                        # no logic given → refused
+    errors = []
+    ma._check_rule("sites", "fixed_cost_eur", {"const": 500000, "why": "same overhead as the sister site stated in the title"},
+                   ["Site"], False, errors)
+    assert not errors
     errors = []
     ma._check_rule("sites", "site_type", {"const": "bottling"}, ["Site"], False, errors)
-    assert not any("constant" in e for e in errors)
-    errors = []
-    ma._check_rule("sites", "fixed_cost_eur", {"from": "Site", "multiply": 1.07}, ["Site"], False, errors)
-    assert any("plain unit factor" in e for e in errors)
-    errors = []
-    ma._check_rule("sites", "fixed_cost_eur", {"from": "Site", "multiply": 1000}, ["Site"], False, errors)
-    assert not any("factor" in e for e in errors)
+    assert not errors                                                    # text constant: not a hypothesis
+    srcs = [{"id": "s1", "table": "sites", "columns": {
+        "fixed_cost_eur": {"from": "Site", "multiply": 1.07, "why": "EUR per USD at the file date"},
+        "closure_cost_eur": {"from": "Site", "multiply": 1000}}}]
+    hy = ma.find_hypotheses(srcs)
+    assert [h["key"] for h in hy] == ["s1.fixed_cost_eur"] and hy[0]["kind"] == "conversion factor"
+    assert "why" not in ma._strip_why(srcs)[0]["columns"]["fixed_cost_eur"]

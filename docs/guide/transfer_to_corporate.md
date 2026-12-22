@@ -64,20 +64,47 @@ Copilot to the same rules. Keep the habits of the development repository: one br
 `ruff check && mypy && python -m pytest -q` before every pull request, and the specs in `docs/specs/` updated with the
 code.
 
-## 6. Keeping both repositories in step
+## 6. Update the corporate repository from the development one
 
-The two repositories have separate histories (the corporate one started from a clean export). To bring a new
-version of the development repository into the corporate one, run from the corporate repository (Windows):
+**Rule: change the code in the development repository only.** A file changed directly in the corporate repository
+is overwritten by the next update.
+
+The corporate repository knows two addresses: `origin` (corporate GitHub, where you push) and `dev` (development
+repository, where you fetch new versions). The two histories stay separate: only the content of the files travels.
+
+**Once per computer**, in the corporate repository folder:
 
 ```powershell
-.\tools\sync_from_dev.ps1 -DevUrl https://github.com/<owner>/<dev-repo>.git   # the URL is asked once, then remembered
-git push -u origin sync/dev-<date>                                             # then a pull request, review, merge
+git remote add dev https://github.com/<owner>/<dev-repo>.git
 ```
 
-The script adds the development repository as a second remote (`dev`), creates a branch `sync/dev-<date>`, copies
-the files of `dev/main` and removes the ones it no longer has — except the corporate-only paths `config/brand/`,
-`.env` and `data/`. Develop in the development repository only: a change made directly in the corporate copy is
-overwritten by the next sync unless it is ported back first.
+**At each update** (replace YYYYMMDD with today's date):
+
+```powershell
+git switch main
+git pull
+git fetch dev main
+git switch -c sync/dev-YYYYMMDD
+git checkout dev/main -- .
+git commit -m "Sync from dev"
+git push -u origin sync/dev-YYYYMMDD
+```
+
+Open the pull request on the corporate GitHub, merge it, then `git switch main`, `git pull` and `start.bat`.
+Colleagues only need `git pull`, then `start.bat`.
+
+| If you see | Cause and fix |
+|---|---|
+| `urldefense.com` in the address | Link rewritten by the mail filter: `git remote set-url dev <address copied from GitHub>` |
+| `HEAD detached` | The final dot of `git checkout dev/main -- .` is missing: `git switch sync/dev-YYYYMMDD`, then run it again |
+| `nothing to commit` | Already up to date, or `git fetch dev main` failed just before: read its message |
+| `Repository not found` | Git uses the corporate account: sign in with the account that owns the development repository |
+
+- Files that exist only in the corporate repository (firm template, logos) are kept.
+- Files deleted in development are not deleted by these commands; leftovers in `frontend/dist/assets` are harmless.
+- **Never do this in a client's repository**: it would replace the client's mapping, constraints and decisions in
+  `config/` with the demo ones.
+- `tools/sync_from_dev.ps1` automates these steps and also removes deleted files, but has not been tested on Windows.
 
 Client-specific adaptations happen in a copy of the corporate repository per client: step by step in
 [`new_project_playbook.md`](new_project_playbook.md) (client copy, shared data folder, what to adapt, run order).

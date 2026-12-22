@@ -30,6 +30,7 @@ from backend.quality import decisions as dec
 from . import (
     freshness,
     locks,
+    notifications,
     register,
     routes_assistant,
     routes_constraints,
@@ -131,6 +132,10 @@ def create_app(root: Path | str = ROOT, data_dir: Path | str | None = None) -> F
     def _running_view() -> dict | None:
         job = jobs.running()
         return job.view(20) if job else None
+
+    @app.get("/api/notifications")
+    def get_notifications(limit: int = 60):
+        return notifications.read(paths.data, min(max(limit, 1), 300))
 
     @app.get("/api/data/freshness")
     def data_freshness():

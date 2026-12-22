@@ -25,6 +25,8 @@ from typing import Any
 
 import yaml
 
+from . import notifications
+
 SETTLE_S = 60
 POLL_S = 20
 CONFIG_INPUTS = ("config/mapping.yaml", "config/site_aliases.csv", "config/assumptions.yaml",
@@ -93,12 +95,22 @@ class AutoRefresher:
         if signature == self.last_attempt:      # this change was already tried (e.g. the pipeline failed)
             return None
         self.last_attempt = signature
+        new_raw = [c["name"] for c in st["changed"] if c["kind"] == "raw"]
+        if new_raw:
+            notifications.log(self.paths.data, "files", f"{len(new_raw)} client file(s) new or changed",
+                              ", ".join(new_raw[:6]), "info", "project")
+        unmapped = [n for n in st["unmapped"] if n in new_raw]
+        if unmapped:
+            notifications.log(self.paths.data, "unmapped", f"{len(unmapped)} file(s) not read by any mapping",
+                              ", ".join(unmapped[:6]) + " — add a mapping entry", "warning", "project")
         try:
             job = self.jobs.start("pipeline")
         except (RuntimeError, ValueError) as e:  # lock held by a colleague, job already running…
             self.last_message = f"auto refresh postponed: {e}"
             self.last_attempt = None
             return None
+        if hasattr(job, "trigger"):
+            job.trigger = "automatic"
         self.last_message = f"data pipeline started automatically (job {job.id}) — changed: " + \
             ", ".join(c["name"] for c in st["changed"][:5])
         return job.id

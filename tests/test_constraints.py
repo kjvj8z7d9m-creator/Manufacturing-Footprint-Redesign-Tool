@@ -116,8 +116,8 @@ def test_only_validated_constraints_are_applied():
 def test_capacity_check_flags_impossible_origin_rule():
     d = copy_of(truth())
     l = d["lines"]
-    jarnac = d["sites"][d["sites"].zone == "Cognac"].site_id
-    l.loc[l.site_id.isin(jarnac), "capacity_bottles"] = 1000  # Cognac region can no longer absorb cognac demand
+    cognac_sites = d["sites"][d["sites"].zone == "Cognac"].site_id
+    l.loc[l.site_id.isin(cognac_sites), "capacity_bottles"] = 1000  # Cognac region can no longer absorb cognac demand
     comp = _compiled(d)
     assert ((comp.findings.constraint_id == "C005") & (comp.findings.severity == "blocking")).any()
 

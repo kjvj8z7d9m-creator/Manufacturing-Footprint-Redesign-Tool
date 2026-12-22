@@ -7,6 +7,7 @@ Training version — **100% fictional data** (invented group "Maison Arventis Sp
 - Spec: [`docs/specs/00_scoping.md`](docs/specs/00_scoping.md)
 - Ingestion rules (owned by the tool lead): [`docs/rules/ingestion_rules.md`](docs/rules/ingestion_rules.md)
 - Rules for the AI writing code: [`CLAUDE.md`](CLAUDE.md)
+- **Moving to the corporate environment** (clean export, Windows install, checklist): [`docs/guide/transfer_to_corporate.md`](docs/guide/transfer_to_corporate.md)
 - **How the tool works** (dashboard, YAML, constraints → equations, Pyomo, determinism): [`docs/guide/how_the_tool_works.md`](docs/guide/how_the_tool_works.md)
 
 ## Progress

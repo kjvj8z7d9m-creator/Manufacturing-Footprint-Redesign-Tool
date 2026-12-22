@@ -6,16 +6,16 @@ from __future__ import annotations
 
 import io
 import re
+from datetime import datetime
 
 import pandas as pd
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import StreamingResponse
-from openpyxl.styles import Font, PatternFill
-from openpyxl.utils import get_column_letter
 from pydantic import BaseModel, Field
 
+from backend.reporting.xlsx_style import style_table, title_block
+
 MAX_ROWS = 200_000
-HEADER_FILL = PatternFill("solid", fgColor="A32020")
 
 
 class Sheet(BaseModel):
@@ -46,14 +46,10 @@ def workbook(req: ExportRequest) -> bytes:
                 i += 1
             used.add(name)
             df = pd.DataFrame(sh.rows)
-            df.to_excel(xw, sheet_name=name, index=False)
+            df.to_excel(xw, sheet_name=name, index=False, startrow=3)
             ws = xw.sheets[name]
-            for c in ws[1]:
-                c.font, c.fill = Font(bold=True, color="FFFFFF"), HEADER_FILL
-            for j, col in enumerate(df.columns, start=1):
-                width = max([len(str(col))] + [len(str(v)) for v in df[col].head(200)])
-                ws.column_dimensions[get_column_letter(j)].width = min(60, max(10, width + 2))
-            ws.freeze_panes = "A2"
+            title_block(ws, sh.name, f"{req.filename} · exported {datetime.now():%Y-%m-%d %H:%M} · fictional data")
+            style_table(ws, header_row=4)
     return buf.getvalue()
 
 

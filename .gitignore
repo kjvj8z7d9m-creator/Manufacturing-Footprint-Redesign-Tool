@@ -14,3 +14,9 @@ data/**
 !data/README.md
 .vscode/
 /dist/
+
+# Firm templates stay out of the personal repository (see config/brand/README.md)
+config/brand/*.pptx
+config/brand/*.potx
+config/brand/*.xlsm
+config/brand/*.xlsx

@@ -1,0 +1,58 @@
+# AI assistant for ingestion — settings of the three proposal features (rule A22, proposed)
+# =====================================================================
+# Read by backend/chatbot/ingestion_assist.py. The assistant only PROPOSES: every proposal is accepted or rejected
+# by the consultant in the dashboard, and nothing is written before that explicit act.
+# Provider settings (key, model, gateway) are NOT here: they live in .env (see docs/guide/ai_assistant.md).
+
+# 1) Mapping suggestions for a raw client file not described in config/mapping.yaml
+mapping:
+  sample_rows: 5            # data rows sent per sheet (after the header row)
+  max_cell_chars: 40        # each sample value is truncated to this length
+  max_sheets: 12            # sheets beyond this are not sent (listed by name only)
+  max_columns: 60           # columns beyond this are not sent
+  header_scan_rows: 10      # first rows scanned to find the header row (row with the most text cells)
+
+# 2) Classification of unrecognised labels (VALIDATION_LOG category unrecognised_label)
+labels:
+  max_labels: 40            # labels per request
+  # ingestion issue kind → what the label is matched to (other kinds, e.g. product_unresolved, are not supported)
+  kinds:
+    site_unresolved: site            # a site id of the site master → config/site_aliases.csv
+    country_unresolved: country      # an ISO2 code of config/reference/countries.csv → vocabulary.yaml country_aliases
+    value_unrecognised: vocabulary   # a canonical value of config/reference/vocabulary.yaml → added as a variant
+
+# 3) Gap-bridging hypotheses for missing data (VALIDATION_LOG category missing_data, non-key numeric fields)
+# The assistant chooses a METHOD from this allow-list and the PEERS (rows of the same table); the value is always
+# computed by our code from the consolidated data, never taken from the assistant's answer.
+estimates:
+  max_peers_sent: 40        # candidate peer rows sent to the provider
+  significant_digits: 4     # rounding of the computed value
+  methods:
+    peer_median:
+      description: median of the field over the chosen peer rows
+      min_peers: 2
+    peer_mean:
+      description: mean of the field over the chosen peer rows
+      min_peers: 2
+    ratio_to_peers:
+      description: target driver × median over the peers of (field / driver), e.g. fixed cost per bottle of capacity
+      min_peers: 1
+    benchmark_value:
+      description: value read from the generic benchmark database (data/benchmarks), see benchmark_fields
+      min_peers: 0
+  # peers must share these fields with the target row (units would otherwise be mixed)
+  same_as_target:
+    sites: [site_type]
+    transport_rates: [flow_type]
+  # drivers allowed for ratio_to_peers, per table. Derived drivers are computed from the consolidated data:
+  #   line_capacity_bottles = sum of the capacity of the site's lines; baseline_bottles = baseline volume of the site
+  ratio_drivers:
+    sites: [line_capacity_bottles, baseline_bottles]
+    lines: [capacity_bottles]
+  # fields that benchmark_value can estimate: benchmark table / field, and how the row is chosen
+  benchmark_fields:
+    sites.fixed_cost_eur:
+      table: site_archetypes
+      field: fixed_overhead_per_year
+      archetype_from: site_type          # sites.site_type → site_archetypes.archetype
+      times_country_cost_index: true     # × real_estate.country_cost_index of the site's country

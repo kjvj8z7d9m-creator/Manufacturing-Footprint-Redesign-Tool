@@ -1,4 +1,14 @@
-# AI assistant — describe a rule in plain words (optional)
+# AI assistant (optional)
+
+Two uses, both **proposals only** — a human accepts or rejects every output, and the optimisation stays
+deterministic:
+
+1. **Constraints** — describe a rule in plain words (below).
+2. **Ingestion** (rule A22, *proposed — to be validated by the tool lead*) — mapping suggestions for a new client
+   file, matching of unrecognised labels, gap-bridging hypotheses for missing values (section
+   [Ingestion suggestions](#ingestion-suggestions)).
+
+## Constraints — describe a rule in plain words
 
 Constraints page → panel **Describe a rule (AI assistant)**. You write a business rule in plain words; the tool
 proposes a structured constraint (type, scope, value / share), restates it in one sentence, gives a confidence,
@@ -23,6 +33,29 @@ The tool works fully without it: it is **off by default** (`LLM_ENABLED=false`) 
 API: `GET /api/assistant/status` → `{enabled, provider, model, message}` (never the key);
 `POST /api/assistant/propose-constraint {text}` → the proposal and its preview (503 when the assistant is off).
 Code: `backend/chatbot/` (config, provider-agnostic HTTPS client, translator) and `backend/api/routes_assistant.py`.
+
+## Ingestion suggestions
+
+Every output is shown with the badge **AI suggestion — to validate**, apart from the deterministic values, and is
+checked server-side. **Nothing is written before you click Accept** (your name is required and recorded).
+Settings (sample size, allow-list of estimate methods, drivers, benchmark fields): `config/ai_assistant.yaml`.
+Code: `backend/chatbot/mapping_assist.py`, `label_assist.py`, `estimate_assist.py`; writers
+`backend/ingestion/config_writers.py`.
+
+| Feature | Where | The assistant proposes | Checked by the tool | Accept writes |
+|---|---|---|---|---|
+| Mapping | Project & Data → client files → **Suggest mapping** next to a file not used by the mapping | sheet → table, column → field, unit / kEUR conversion, total rows to drop, confidence, unmapped columns with reasons, questions | data contract (`backend/model/schemas.py`), the file's real headers (header row found by the tool), rule syntax of `mapping.yaml`, key fields mapped; an invalid answer is sent back once, then an error | a YAML block appended to `config/mapping.yaml` with `# proposed by AI assistant, accepted by <author> on <date>`. Then run the data pipeline |
+| Label matching | Data quality → `unrecognised_label` items → **Suggest matches** (selected items) or the item's editor | per label: site id / vocabulary value / ISO2 code, confidence, one-line reason — or *no match* | the target must be in the site master (of the expected site type), the vocabulary or `countries.csv`; an unknown target is sent back once, then rejected | `config/site_aliases.csv` (comment `ai_suggested: accepted by …`), a variant in `config/reference/vocabulary.yaml` (comment line `# ai_suggested: …`) or a `country_aliases` entry. Then run the data pipeline |
+| Estimate | Data quality → `missing_data` item (a missing numeric value of an existing row) → **Suggest an estimate** | a method of the allow-list (`peer_median`, `peer_mean`, `ratio_to_peers`, `benchmark_value`), the peer rows, the driver, a rationale, a confidence, the question to ask the client | the method, the peers (same table, same site type, with a value) and the driver; **the value is computed by the tool** from the consolidated data — any number in the answer is ignored | a consultant correction (rule A21) with reason `AI-assisted estimate: <method> — <rationale> \| <formula> \| to confirm with the client: <question>`. After the next pipeline run it is listed in VALIDATION_LOG as an **ESTIMATE** (warning, owner client, to validate) |
+
+Not supported (the assistant says so): product codes and units that cannot be read, a missing *row* (e.g. a dry
+goods cost for a region — a correction never creates a row), a value given in another raw file (ask the client or
+add the file to the mapping).
+
+API: `POST /api/assistant/suggest-mapping {file}`, `accept-mapping {file, sources, author}`,
+`suggest-labels {item_ids}`, `accept-label {item_id, target, author, reason}`, `suggest-estimate {item_id}`,
+`accept-estimate {item_id, method, peers, driver, rationale, question, author}`. The suggest endpoints answer 503
+when the assistant is off; the accept endpoints re-check everything (the estimate is recomputed).
 
 ## Set-up with a personal key (tests, fictional data only)
 
@@ -64,6 +97,12 @@ what is missing (key, model, base URL).
 
 ## Data sent to the provider
 
+> **Mapping suggestions and estimates send data VALUES** (sample rows of the file; peer rows with the value of the
+> missing field). With a personal API key use **only the fictional demo data**. Real client data requires the
+> **corporate-approved gateway** (section above) — never a personal key.
+
+**Constraints** (Describe a rule):
+
 - the rule text you typed;
 - the list of supported constraint types and their fields;
 - ids and labels of the consolidated data: bottling sites and distilleries (id, name, country, region, zone),
@@ -71,7 +110,24 @@ what is missing (key, model, base URL).
 
 **Never sent**: costs, volumes, capacities, demand, results. The preview is computed locally.
 
+**Mapping suggestion**: the file name, sheet names, the column headers and `mapping.sample_rows` (default 5) data
+rows per sheet, each value truncated to `mapping.max_cell_chars` (default 40) characters — at most 12 sheets and
+60 columns; plus the data contract (tables, fields, types) and two existing mapping entries as examples.
+
+**Label matching**: the labels, their kind, the table and file / cell reference where they were found; the
+candidate lists: sites of the expected type (id, name, city, country, type), the canonical values of the vocabulary
+and their variants, or the country master (ISO2, names). No cost, volume or capacity.
+
+**Estimate**: the target row (key and text fields: name, city, country, region, site type…), up to
+`estimates.max_peers_sent` (default 40) candidate peer rows of the same table with their **value of the missing
+field** and their drivers (line capacity, baseline volume of a site; capacity of a line), and the allowed methods.
+The benchmark value, when chosen, is read locally — benchmarks are not sent.
+
 ## Cost (order of magnitude)
+
+Ingestion: a mapping suggestion ≈ 3–5 k input tokens and ≤ 3 k output tokens; a batch of label matches ≈ 2–8 k
+input tokens (the candidate lists); an estimate ≈ 2–4 k input tokens. A few cents at most per suggestion with a
+small model.
 
 One translation ≈ 6–8 k input tokens (the id lists) + < 0.5 k output tokens, ×2 when the answer is retried.
 With a small model (e.g. `claude-haiku-4-5`) that is about **one cent per rule**; a workshop of 50 rules costs

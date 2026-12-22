@@ -100,6 +100,7 @@ Most adaptations are configuration. Work through this list with the client's dat
 | Vocabulary (category, quality, liquid type spellings), countries | `config/reference/vocabulary.yaml`, `countries.csv` | Yes |
 | Completion assumptions (only when no source gives a value; all listed for validation) | `config/assumptions.yaml` | Yes |
 | Quality checks: severities, thresholds | `config/quality.yaml` | Yes |
+| AI suggestions for ingestion (optional): sample size sent, allowed estimate methods, ratio drivers, benchmark fields — rule A22, proposed | `config/ai_assistant.yaml` (+ `.env` for the provider) | Yes |
 | Cost model rules (fixed-cost absorption, line split, ...) | `config/cost_model.yaml` | Yes, for the parameters; a new cost component needs code |
 | Business rules (rules of origin, capacity caps, closure caps, ...) | `config/constraints.yaml` — only `status: validated` rules are applied; new ones start `proposed` | Yes, for the supported types (`backend/model/constraints.py`); a rule of type `custom` is shown as *not supported* and needs code |
 | Scenarios (now / opti / bold, overrides of the register) | `config/scenarios.yaml` | Yes |

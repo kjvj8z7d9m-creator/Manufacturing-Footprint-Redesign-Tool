@@ -47,3 +47,9 @@ rate_units:
 # Words ignored when recognising a site name ("Stirling Plant" ≡ "ARVENTIS - STIRLING" ≡ "Arv. Stirling")
 site_stopwords: [arventis, arv, bottling, plant, site, factory, dc, warehouse, distillery, dist,
                  usine, de, du, entrepot, distillerie]
+
+# Country labels the country master does not know → ISO2 code of config/reference/countries.csv
+# (rule A22, proposed). Filled only by a consultant accepting a suggestion on the Data quality page, or by hand:
+#   "label in the client file": XX   # who accepted it, when, why
+# Keep this section LAST in the file: accepted suggestions are appended at the end.
+country_aliases:

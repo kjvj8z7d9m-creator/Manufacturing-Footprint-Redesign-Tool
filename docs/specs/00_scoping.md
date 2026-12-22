@@ -88,6 +88,14 @@ follow are in [`docs/rules/ingestion_rules.md`](../rules/ingestion_rules.md) (wr
   `config/manual_corrections.csv` and applied at the next ingestion as `consultant_correction`, above every
   other source, with its author, reason and the value it replaced in `_lineage`, and an item in VALIDATION_LOG
   (`manual_correction`, for information). It never creates a row.
+- **AI suggestions for ingestion** (P6, rule A22, proposed, optional): on the Project & Data page "Suggest
+  mapping" for a raw file not in `config/mapping.yaml`; on the Data quality page "Suggest matches" for
+  unrecognised labels and "Suggest an estimate" for missing non-key numeric values. Every output is labelled
+  "AI suggestion — to validate", checked server-side and written only when the consultant accepts it (mapping →
+  `config/mapping.yaml`, labels → `config/site_aliases.csv` / `config/reference/vocabulary.yaml`, estimates →
+  `config/manual_corrections.csv` as an AI-assisted estimate, flagged in VALIDATION_LOG as a warning to confirm with
+  the client). The estimate's value is always computed by the tool (allow-list of methods in
+  `config/ai_assistant.yaml`), never by the LLM. See `docs/guide/ai_assistant.md`.
 - **Blank template**: `python -m backend.ingestion.template` (or the dashboard) writes
   `data/templates/Data_collection_template_blank.xlsx` from the data contract — one sheet per table, key and
   required fields highlighted, examples in `_FIELDS` (`config/reference/template_examples.yaml`), never in the
@@ -623,5 +631,5 @@ manufacturing-footprint-redesign-tool/
 | P3 | Constraint register + assumptions + cost model | Baseline cost recomputed and consistent |
 | P4 | Optimisation — **done** | Run < 5 min, feasible solution, savings explained by lever |
 | P5 | API + dashboard (Data, Quality, Assumptions, Constraints, Results / map pages) — **done** | Run launched from the UI |
-| P6 | Chatbot (optional, can be disabled) | Proposes constraints, applies nothing without validation — V1: Constraints page "Describe a rule", `docs/guide/ai_assistant.md` |
+| P6 | Chatbot (optional, can be disabled) | Proposes constraints, applies nothing without validation — V1: Constraints page "Describe a rule"; ingestion (rule A22, proposed): mapping suggestions, label matching, gap-bridging estimates computed by the tool — `docs/guide/ai_assistant.md` |
 | P7 | DC / hub extension, customs duties, multi-period | — |

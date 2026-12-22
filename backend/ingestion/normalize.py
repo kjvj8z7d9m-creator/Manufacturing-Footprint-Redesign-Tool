@@ -32,9 +32,16 @@ def norm_text(v) -> str:
     return re.sub(r"\s+", " ", s).strip()
 
 
+VOCABULARY_PATH = ROOT / "config" / "reference" / "vocabulary.yaml"
+
+
+def load_vocabulary(path: Path | str = VOCABULARY_PATH) -> dict:
+    return yaml.safe_load(Path(path).read_text(encoding="utf-8")) or {}
+
+
 @lru_cache
 def vocabulary() -> dict:
-    return yaml.safe_load((ROOT / "config" / "reference" / "vocabulary.yaml").read_text(encoding="utf-8"))
+    return load_vocabulary()
 
 
 def from_vocab(kind: str, v) -> str | None:
@@ -155,11 +162,20 @@ class SiteResolver:
 
 
 class CountryResolver:
-    def __init__(self, countries: pd.DataFrame):
+    """Country master (ISO2 / ISO3 / English / French name), then the `country_aliases` of the vocabulary
+    (label → ISO2, added by a consultant — rule A22, proposed). An alias pointing to an ISO2 code that is not in
+    the country master is ignored."""
+
+    def __init__(self, countries: pd.DataFrame, aliases: dict | None = None):
         self.map: dict[str, str] = {}
         for _, c in countries.iterrows():
             for col in ("iso2", "iso3", "name_en", "name_fr"):
                 self.map[norm_text(c[col])] = c.iso2
+        known = set(countries.iso2)
+        for label, iso in (aliases or {}).items():
+            key = norm_text(label)
+            if key and key not in self.map and str(iso) in known:
+                self.map[key] = str(iso)
 
     def resolve(self, v) -> str | None:
         return None if is_missing(v) else self.map.get(norm_text(v))

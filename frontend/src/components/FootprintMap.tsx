@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
-import { CircleMarker, MapContainer, Polyline, TileLayer, Tooltip, useMap } from "react-leaflet";
+import { Fragment, useMemo, useState } from "react";
+import L from "leaflet";
+import { CircleMarker, MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap } from "react-leaflet";
 import { fmt } from "../api";
 
 const css = (v: string) => getComputedStyle(document.documentElement).getPropertyValue(v).trim() || "#888";
@@ -69,6 +70,18 @@ export function arc(a: [number, number], b: [number, number], bend = 0.18): [num
   return pts;
 }
 
+/** Arrow head at the end of an arc, rotated along its last segment. */
+function arrowIcon(pts: [number, number][], color: string, size: number) {
+  const k = Math.round(pts.length * 0.72);
+  const [a, b] = [pts[k - 2], pts[k + 1]];
+  const deg = (Math.atan2(-(b[0] - a[0]), b[1] - a[1]) * 180) / Math.PI;
+  return L.divIcon({
+    className: "arrow-head", iconSize: [size, size], iconAnchor: [size / 2, size / 2],
+    html: `<svg width="${size}" height="${size}" viewBox="0 0 10 10" style="transform:rotate(${deg}deg)"><path d="M1 1 L9 5 L1 9 z" fill="${color}"/></svg>`,
+  });
+}
+const CROSS = L.divIcon({ className: "closure-cross", iconSize: [18, 18], iconAnchor: [9, 9], html: "✕" });
+
 export default function FootprintMap({ sites, flows, allocation }: { sites: any[]; flows: any[]; allocation: any[] }) {
   const [layer, setLayer] = useState<"transfers" | "flows">("transfers");
   const color: Record<Role, string> = {
@@ -107,15 +120,20 @@ export default function FootprintMap({ sites, flows, allocation }: { sites: any[
       </div>
       <div className="map">
         <MapContainer bounds={bounds} boundsOptions={{ padding: [30, 30] }} minZoom={2} style={{ height: "100%", width: "100%" }}
-          worldCopyJump scrollWheelZoom={false}>
+          worldCopyJump scrollWheelZoom>
           <ViewButtons world={bounds} />
           <TileLayer attribution="&copy; OpenStreetMap contributors" url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-          {layer === "transfers" && transfers.map((t, i) => (
-            <Polyline key={`t${i}`} positions={arc(pos.get(t.from)!, pos.get(t.to)!)}
-              pathOptions={{ color: ink, weight: 1.2 + 4 * (t.bottles / tmax), opacity: 0.55, dashArray: "6 6" }}>
-              <Tooltip sticky>{nameOf(t.from)} → {nameOf(t.to)}: {fmt.mbtl(t.bottles, 2)} ({t.products} product{t.products > 1 ? "s" : ""})</Tooltip>
-            </Polyline>
-          ))}
+          {layer === "transfers" && transfers.map((t, i) => {
+            const pts = arc(pos.get(t.from)!, pos.get(t.to)!);
+            const w = 1.4 + 4.5 * (t.bottles / tmax);
+            const tip = <Tooltip sticky>{nameOf(t.from)} → {nameOf(t.to)}: {fmt.mbtl(t.bottles, 2)} ({t.products} product{t.products > 1 ? "s" : ""})</Tooltip>;
+            return (
+              <Fragment key={`t${i}`}>
+                <Polyline positions={pts} pathOptions={{ color: ink, weight: w, opacity: 0.6, lineCap: "round" }}>{tip}</Polyline>
+                <Marker position={pts[Math.round(pts.length * 0.72)]} icon={arrowIcon(pts, ink, 7 + 1.4 * w)} interactive={false} />
+              </Fragment>
+            );
+          })}
           {layer === "flows" && topFlows.map((f, i) => (
             <Polyline key={`f${i}`} positions={arc([f.site_lat, f.site_lon], [f.dc_lat, f.dc_lon], 0.12)}
               pathOptions={{ color: color.receiving, weight: 1 + 4.5 * (f.bottles / fmax), opacity: 0.45 }}>
@@ -130,8 +148,8 @@ export default function FootprintMap({ sites, flows, allocation }: { sites: any[
           {sites.filter((s) => s.lat != null).sort((a, b) => b.volume_before - a.volume_before).map((s) => {
             const role = siteRole(s);
             return (
-              <CircleMarker key={s.site_id} center={[s.lat, s.lon]} radius={radius(role === "closure" ? s.volume_before : s.volume_after)}
-                pathOptions={{ color: "#fffefb", weight: 2, fillColor: color[role], fillOpacity: role === "closure" ? 0.75 : 0.92 }}>
+              <CircleMarker key={s.site_id} center={[s.lat, s.lon]} radius={role === "closure" ? Math.max(8, radius(s.volume_before)) : radius(s.volume_after)}
+                pathOptions={{ color: "#ffffff", weight: 2, fillColor: color[role], fillOpacity: 0.92 }}>
                 {labelled.has(s.site_id) && (
                   <Tooltip permanent direction="right" offset={[8, 0]} className="site-label">
                     {role === "closure" ? "✕ " : ""}{s.name.replace("Arventis ", "")}
@@ -147,6 +165,9 @@ export default function FootprintMap({ sites, flows, allocation }: { sites: any[
               </CircleMarker>
             );
           })}
+          {sites.filter((s) => s.lat != null && siteRole(s) === "closure").map((s) => (
+            <Marker key={`x${s.site_id}`} position={[s.lat, s.lon]} icon={CROSS} interactive={false} />
+          ))}
         </MapContainer>
       </div>
       <div className="legend">
@@ -154,7 +175,7 @@ export default function FootprintMap({ sites, flows, allocation }: { sites: any[
           <span key={r}><i style={{ background: color[r] }} />{ROLE_LABEL[r]}</span>
         ))}
         {layer === "transfers"
-          ? <span><i className="line" style={{ borderColor: ink }} />Transfer (width = bottles)</span>
+          ? <span><i className="line" style={{ borderColor: ink, borderTopStyle: "solid" }} />➤ Transfer (width = bottles)</span>
           : <><span><i className="sq" style={{ background: dc }} />Distribution centre</span>
             <span><i className="line" style={{ borderColor: color.receiving, borderTopStyle: "solid" }} />Flow (width = bottles)</span></>}
         <span>Circle size = volume after (before, for closed sites) · hover for details</span>

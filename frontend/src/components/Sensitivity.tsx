@@ -13,7 +13,7 @@ export default function Sensitivity({ data }: { data: any }) {
   const text = css("--text-2"), grid = css("--line");
   const rows = cases.map((c: any, i: number) => ({ label: c.case, value: +(c.savings_pct * 100).toFixed(1), isReference: i === 0 }))  // never name a field "ref": recharts spreads data fields onto SVG elements;
   return (
-    <Panel title={`Sensitivity — one assumption changed at a time (run ${data.run_at})`}>
+    <Panel title={`Sensitivity — one assumption changed at a time (run ${data.run_at})`} exportRows={cases}>
       <div className="grid two">
         <div>
           <ResponsiveContainer width="100%" height={36 * rows.length + 40}>
@@ -24,7 +24,7 @@ export default function Sensitivity({ data }: { data: any }) {
               <Tooltip formatter={(v: any) => [`${v} %`, "annual savings"]} cursor={{ fill: grid, opacity: .35 }}
                 contentStyle={{ background: css("--surface"), border: `1px solid ${grid}`, borderRadius: 8, color: css("--text") }} />
               <Bar dataKey="value" radius={[0, 4, 4, 0]} isAnimationActive={false}>
-                {rows.map((r: any, i: number) => <Cell key={i} fill={r.isReference ? css("--series-main") : css("--role-receiving")} />)}
+                {rows.map((r: any, i: number) => <Cell key={i} fill={r.isReference ? css("--series-main") : css("--copper")} />)}
                 <LabelList dataKey="value" position="right" style={{ fill: text, fontSize: 11 }} formatter={(v: any) => `${v} %`} />
               </Bar>
             </BarChart>

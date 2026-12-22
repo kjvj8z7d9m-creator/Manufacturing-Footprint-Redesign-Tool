@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { api } from "../api";
 import { ErrorBox, Panel, Status } from "./ui";
 
-function Reports({ refresh }: { refresh?: string }) {
+export function Reports({ refresh }: { refresh?: string }) {
   const [files, setFiles] = useState<any[]>([]);
   useEffect(() => { api.get<any[]>("/reports").then(setFiles).catch(() => setFiles([])); }, [refresh]);
   if (!files.length) return <span className="small muted">No pack yet.</span>;
@@ -10,6 +10,26 @@ function Reports({ refresh }: { refresh?: string }) {
     <span className="small">
       Latest pack: <a href={`/api/reports/${encodeURIComponent(files[0].name)}`}>{files[0].name}</a>
       <span className="muted"> ({files[0].modified}, {files[0].size_kb} KB)</span>
+    </span>
+  );
+}
+
+/** Builds the PowerPoint pack of every scenario computed, then links the newest file. */
+export function DeckButton() {
+  const [job, setJob] = useState<any>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const busy = job && (job.status === "running" || job.status === "queued");
+  useEffect(() => {
+    if (!busy) return;
+    const t = setInterval(() => api.get(`/jobs/${job.id}`).then(setJob).catch(() => undefined), 1500);
+    return () => clearInterval(t);
+  }, [job, busy]);
+  return (
+    <span className="row">
+      <button className="secondary" disabled={!!busy} title="PowerPoint pack of every scenario computed"
+        onClick={() => { setErr(null); api.post("/jobs", { kind: "report" }).then(setJob).catch((e) => setErr(e.message)); }}>
+        {busy ? "Building pack…" : "⤓ PowerPoint pack"}</button>
+      {err ? <span className="small" style={{ color: "var(--critical)" }}>{err}</span> : <Reports refresh={job?.status} />}
     </span>
   );
 }
@@ -80,15 +100,7 @@ export function JobRunner({ scenarios, onDone }: { scenarios: string[]; onDone?:
         </button>
         <button disabled={busy} onClick={() => start("optimise", scenario)}>Run optimisation</button>
       </div>
-      <div className="row" style={{ marginTop: 10 }}>
-        <button className="secondary" disabled={busy} onClick={() => start("report")}
-          title="PowerPoint pack of every scenario computed (data/reports)">Build PowerPoint pack</button>
-        <Reports refresh={job?.status} />
-      </div>
-      <p className="small muted">
-        The optimisation takes about 1–3 minutes per scenario (plus the same per near-optimal alternative).
-        It refuses to run while READINESS = NO.
-      </p>
+      <p className="small muted">Typical run time on a laptop: Now ≈ 1 min, Opti ≈ 7 min, Bold ≈ 9 min. Refused while READINESS = NO.</p>
       {job && (
         <>
           <div className="small muted">

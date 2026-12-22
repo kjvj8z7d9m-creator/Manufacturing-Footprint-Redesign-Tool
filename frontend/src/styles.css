@@ -39,9 +39,10 @@
   --glass-blur: saturate(160%) blur(14px);
 
   /* chart & map roles (validated for colour-blind readers; independent of the brand) */
-  --role-receiving: #2f6db5;
-  --role-losing: #d98a2b;
-  --role-closure: #6b2d8f;
+  /* map roles: semantic (closed = red, receives = green, gives = orange); other charts use the brand reds */
+  --role-receiving: #2e8b57;
+  --role-losing: #e07b20;
+  --role-closure: #c8102e;
   --role-none: #a7a7a7;
   --dc: #1a1a1a;
   --series-ref: #bdbdbd;
@@ -67,7 +68,7 @@
     --app-bg: radial-gradient(1200px 700px at 100% 0%, rgba(163, 32, 32, .28), transparent 60%),
               radial-gradient(900px 600px at 0% 100%, rgba(219, 83, 106, .12), transparent 60%),
               linear-gradient(160deg, #241b1e 0%, #18171a 55%, #121213 100%);
-    --role-receiving: #4a88d4; --role-losing: #c08128; --role-closure: #a678c4; --role-none: #6f6f6f;
+    --role-receiving: #4cbb7f; --role-losing: #f0994a; --role-closure: #ff5a6e; --role-none: #5c5c5c;
     --dc: #ececec; --series-ref: #555555; --series-main: #ececec;
     --good: #6cbf8a; --good-bg: #1d3326; --warning: #e0a458; --warning-bg: #3a2c18; --critical: #f08b80; --critical-bg: #3a1d1a;
     --neutral-bg: #262626; --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .25);
@@ -84,7 +85,7 @@
     --app-bg: radial-gradient(1200px 700px at 100% 0%, rgba(163, 32, 32, .28), transparent 60%),
               radial-gradient(900px 600px at 0% 100%, rgba(219, 83, 106, .12), transparent 60%),
               linear-gradient(160deg, #241b1e 0%, #18171a 55%, #121213 100%);
-  --role-receiving: #4a88d4; --role-losing: #c08128; --role-closure: #a678c4; --role-none: #6f6f6f;
+  --role-receiving: #4cbb7f; --role-losing: #f0994a; --role-closure: #ff5a6e; --role-none: #5c5c5c;
   --dc: #ececec; --series-ref: #555555; --series-main: #ececec;
   --good: #6cbf8a; --good-bg: #1d3326; --warning: #e0a458; --warning-bg: #3a2c18; --critical: #f08b80; --critical-bg: #3a1d1a;
   --neutral-bg: #262626; --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .25);
@@ -248,7 +249,7 @@ pre.log { background: var(--surface-2); border: 1px solid var(--line); border-ra
 
 /* ---------------------------------------------------------------- map */
 .map { height: 560px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: var(--surface-2); }
-.map .leaflet-tile-pane { filter: grayscale(1) sepia(.18) contrast(.88) brightness(1.06); }
+.map .leaflet-tile-pane { filter: grayscale(1) contrast(.9) brightness(1.04); }
 :root[data-theme="dark"] .map .leaflet-tile-pane { filter: grayscale(1) invert(.92) contrast(.85) brightness(.9); }
 @media (prefers-color-scheme: dark) {
   :root:where(:not([data-theme="light"])) .map .leaflet-tile-pane { filter: grayscale(1) invert(.92) contrast(.85) brightness(.9); }
@@ -258,7 +259,8 @@ pre.log { background: var(--surface-2); border: 1px solid var(--line); border-ra
   border: 1px solid var(--line); border-radius: 999px; padding: 3px; box-shadow: var(--shadow); }
 .map-views button { background: none; color: var(--text); padding: 5px 12px; font-size: 12px; }
 .map-views button:hover { background: var(--surface-2); }
-.leaflet-container { font-family: var(--font-body); background: var(--surface-2); }
+.leaflet-container { font-family: var(--font-body); background: #e6e6e6; }
+:root[data-theme="dark"] .leaflet-container { background: #1e1e1e; }
 .leaflet-tooltip { border-radius: 8px; border: 1px solid var(--line); box-shadow: var(--shadow); color: #1b2230; }
 .site-label { background: transparent; border: 0; box-shadow: none; font-weight: 600; font-size: 11px; color: var(--ink);
   text-shadow: 0 0 3px var(--bg), 0 0 3px var(--bg), 0 0 3px var(--bg); padding: 0; }
@@ -298,3 +300,20 @@ pre.log { background: var(--surface-2); border: 1px solid var(--line); border-ra
 input[type="checkbox"], input[type="radio"] { accent-color: var(--brand); }
 .form-grid input, .form-grid select { width: 100%; min-width: 0; }
 .kpi::after { opacity: .55; height: 2px; }
+
+/* ---------------------------------------------------------------- thin strip card (validation bar) */
+.panel.strip { padding: 12px 18px; }
+.strip-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.strip-title { flex: 1 1 320px; min-width: 0; }
+.strip-row input.narrow { width: 110px; }
+.strip-checks { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; font-size: 12.5px; }
+.scroll-box { max-height: 600px; overflow: auto; }
+.scroll-box .table-wrap { max-height: none; }
+.arrow-head { background: none; border: 0; }
+.closure-cross { background: none; border: 0; color: #fff; font: 800 13px/18px var(--font-body); text-align: center;
+  text-shadow: 0 0 2px rgba(0, 0, 0, .5); }
+.panel-actions { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.table-tools { display: flex; justify-content: flex-end; margin: -4px 0 6px; }
+.export-btn { background: transparent; color: var(--text-2); border: 1px solid var(--line); padding: 3px 10px;
+  font-size: 11.5px; font-weight: 600; border-radius: 8px; }
+.export-btn:hover { color: var(--ink); border-color: var(--line-strong); opacity: 1; }

@@ -158,12 +158,13 @@ export default function Baseline() {
         </div>
       )}
       {data?.network && (
-        <Panel title="Network today — sites and flows">
+        <Panel title="Network today — sites and flows" exportRows={[{ name: "sites", rows: nodes }, { name: "flows", rows: flows }]}>
           <BaselineMap nodes={nodes} flows={flows} flowType={flowType} />
         </Panel>
       )}
+      <div className="grid two">
       {data?.network && (
-        <Panel title="Flows today — distillery → bottling site → distribution" actions={
+        <Panel title="Flows today — distillery → bottling → distribution" exportRows={sk.data?.links ?? []} actions={
           <div className="segmented">
             <button className={dcLevel === "dc" ? "active" : ""} onClick={() => setDcLevel("dc")}>By DC</button>
             <button className={dcLevel === "region" ? "active" : ""} onClick={() => setDcLevel("region")}>By DC region</button>
@@ -175,6 +176,7 @@ export default function Baseline() {
       )}
       {data && (
         <Panel title="Bottling sites">
+          <div className="scroll-box">
           <Table rows={data.by_site} rowKey={(r) => r.site_id} cols={[
             { key: "name", label: "Site", render: (r) => <>{r.name} <span className="muted small">{r.site_id}</span></> },
             { key: "country", label: "Country" },
@@ -185,8 +187,10 @@ export default function Baseline() {
             { key: "conversion_eur_per_bottle", label: "Conversion / btl", align: "right", render: (r) => fmt.eur(r.conversion_eur_per_bottle) },
             { key: "complete", label: "Cost complete", render: (r) => <Status value={r.complete ? "yes" : "no"} /> },
           ]} />
+          </div>
         </Panel>
       )}
+      </div>
       {data && <Approval data={data} onDone={reload} />}
     </>
   );

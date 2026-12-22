@@ -1,5 +1,21 @@
-import { ReactNode, useMemo, useState } from "react";
-import { cell } from "../api";
+import { ReactNode, createContext, useContext, useMemo, useState } from "react";
+import { cell, downloadXlsx } from "../api";
+
+const PanelTitle = createContext<string>("export");
+const plain = (n: ReactNode) => (typeof n === "string" || typeof n === "number" ? String(n) : "export");
+
+/** "⤓ Excel" — downloads the given rows (the data behind a table or chart). */
+export function ExportButton({ name, rows, sheets }: { name: string; rows?: any[]; sheets?: { name: string; rows: any[] }[] }) {
+  const [busy, setBusy] = useState(false);
+  const data = sheets ?? [{ name, rows: rows ?? [] }];
+  if (!data.some((s) => s.rows.length)) return null;
+  return (
+    <button className="export-btn" disabled={busy} title="Download this data as Excel"
+      onClick={() => { setBusy(true); downloadXlsx(name, data).catch((e) => alert(e.message)).finally(() => setBusy(false)); }}>
+      ⤓ Excel
+    </button>
+  );
+}
 
 export function Badge({ kind, children }: { kind: string; children: ReactNode }) {
   return <span className={`badge badge-${kind}`}>{children}</span>;
@@ -53,14 +69,20 @@ export function Kpi({ label, value, sub }: { label: string; value: ReactNode; su
   );
 }
 
-export function Panel({ title, children, actions }: { title: ReactNode; children: ReactNode; actions?: ReactNode }) {
+/** Card with a title. `exportRows` adds an Excel download of the data behind a chart (tables have their own). */
+export function Panel({ title, children, actions, exportRows }: {
+  title: ReactNode; children: ReactNode; actions?: ReactNode; exportRows?: any[] | { name: string; rows: any[] }[];
+}) {
+  const name = plain(title);
+  const sheets = exportRows && (exportRows.length && (exportRows[0] as any).rows !== undefined
+    ? exportRows as { name: string; rows: any[] }[] : [{ name, rows: exportRows as any[] }]);
   return (
     <section className="panel">
       <header className="panel-head">
         <h2>{title}</h2>
-        {actions}
+        <span className="panel-actions">{actions}{sheets && <ExportButton name={name} sheets={sheets} />}</span>
       </header>
-      {children}
+      <PanelTitle.Provider value={name}>{children}</PanelTitle.Provider>
     </section>
   );
 }
@@ -86,6 +108,7 @@ export function Table({ rows, cols, onRowClick, max = 500, rowKey }: {
   rowKey?: (r: any, i: number) => string;
 }) {
   const [sort, setSort] = useState<{ key: string; dir: 1 | -1 } | null>(null);
+  const title = useContext(PanelTitle);
   const sorted = useMemo(() => {
     if (!sort) return rows;
     const col = cols.find((c) => c.key === sort.key);
@@ -97,7 +120,13 @@ export function Table({ rows, cols, onRowClick, max = 500, rowKey }: {
       return (x > y ? 1 : x < y ? -1 : 0) * sort.dir;
     });
   }, [rows, cols, sort]);
+  const exportRows = () => sorted.map((r) => Object.fromEntries(cols.filter((c) => c.key !== "sel").map((c) => {
+    const v = c.sortValue ? c.sortValue(r) : r[c.key];
+    return [c.label || c.key, v != null && typeof v === "object" ? JSON.stringify(v) : v];
+  })));
   return (
+    <>
+    {rows.length > 0 && <div className="table-tools"><ExportButton name={title} rows={exportRows()} /></div>}
     <div className="table-wrap">
       <table>
         <thead>
@@ -126,5 +155,6 @@ export function Table({ rows, cols, onRowClick, max = 500, rowKey }: {
       </table>
       {rows.length > max && <div className="muted small">{rows.length - max} more rows not shown</div>}
     </div>
+    </>
   );
 }

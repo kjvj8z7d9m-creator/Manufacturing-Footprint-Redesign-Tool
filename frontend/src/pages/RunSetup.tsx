@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api } from "../api";
+import { api, fmtDuration } from "../api";
 import { useApi } from "../hooks";
 import { Badge, ErrorBox, PageHead, Panel } from "../components/ui";
 
@@ -24,6 +24,20 @@ export default function RunSetup() {
   const [allowNotReady, setAllowNotReady] = useState(false);
   const [job, setJob] = useState<any>(null);
   const [err, setErr] = useState<string | null>(null);
+  const runs = useApi<any[]>("/scenarios");
+  const [now, setNow] = useState(Date.now());
+  // a run launched before leaving the page is picked up again
+  useEffect(() => {
+    api.get<any[]>("/jobs").then((js) => {
+      const live = js.find((j) => j.kind === "optimise" && (j.status === "running" || j.status === "queued"));
+      if (live) api.get(`/jobs/${live.id}`).then(setJob);
+    }).catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    if (!job || (job.status !== "running" && job.status !== "queued")) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [job]);
 
   useEffect(() => {
     if (!job || (job.status !== "running" && job.status !== "queued")) return;
@@ -44,6 +58,12 @@ export default function RunSetup() {
 
   const ready = ov.data?.ready;
   const running = job && (job.status === "running" || job.status === "queued");
+  const TYPICAL: Record<string, number> = { now: 60, opti: 420, bold: 540 };
+  const last = (runs.data ?? []).find((r) => r.name === preset && r.run_seconds)?.run_seconds;
+  const expected = last ?? TYPICAL[preset];
+  const startedMs = job?.started_at ? new Date(job.started_at.replace(" ", "T")).getTime() : NaN;
+  const endMs = job?.finished_at ? new Date(job.finished_at.replace(" ", "T")).getTime() : now;
+  const elapsed = Number.isNaN(startedMs) ? null : Math.max(0, (endMs - startedMs) / 1000);
   return (
     <>
       <PageHead overline="Optimisation" title="Run optimisation">
@@ -126,7 +146,9 @@ export default function RunSetup() {
           <button onClick={launch} disabled={!!running}>{running ? "Running…" : "Run optimisation"}</button>
           <label className="small"><input type="checkbox" checked={allowNotReady}
             onChange={(e) => setAllowNotReady(e.target.checked)} /> demo only: run even if READINESS = NO</label>
-          {job && <span className="small">Job {job.id}: <b>{job.status}</b> {job.current_step}</span>}
+          <span className="small muted">Expected ≈ {fmtDuration(expected)}{last ? " (last run of this preset)" : " (typical)"}
+            {(optimiseDc || greenfield) ? " + a few minutes for the DC / greenfield options" : ""}</span>
+          {job && <span className="small"><b>{job.status}</b>{elapsed != null && <> · ⏱ {fmtDuration(elapsed)}</>} {running ? job.current_step : ""}</span>}
           {job?.status === "done" && <a href="#library">→ open the Scenario library</a>}
         </div>
         {job?.log?.length > 0 && <pre className="log">{job.log.slice(-25).join("\n")}</pre>}

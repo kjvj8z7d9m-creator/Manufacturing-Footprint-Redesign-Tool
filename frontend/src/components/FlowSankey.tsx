@@ -10,7 +10,7 @@ type SLink = { source: string; target: string; value: number; flow_type: string 
 /** Distillery → bottling site → DC (or DC region). Volumes come from the API (/baseline/sankey), which
  *  reconciles each layer with the baseline volume; colours follow the map (copper / blue / ink). */
 export default function FlowSankey({ nodes, links }: { nodes: SNode[]; links: SLink[] }) {
-  const color = { distillery: css("--role-losing"), bottling: css("--role-receiving"), dc: css("--dc") };
+  const color = { distillery: css("--brand-3"), bottling: css("--copper"), dc: css("--dc") };
   const text = css("--text"), line = css("--line-strong");
   if (!links.length) return <p className="muted">No flow for this filter.</p>;
   const index = new Map(nodes.map((n, i) => [n.id, i]));
@@ -19,7 +19,7 @@ export default function FlowSankey({ nodes, links }: { nodes: SNode[]; links: SL
     links: links.map((l) => ({ source: index.get(l.source)!, target: index.get(l.target)!, value: l.value, flow_type: l.flow_type })),
   };
   const perLayer = Math.max(...(["distillery", "bottling", "dc"] as const).map((k) => nodes.filter((n) => n.layer === k).length));
-  const height = Math.max(360, Math.min(1400, perLayer * 22));
+  const height = Math.max(360, Math.min(560, perLayer * 16));
 
   const Node = (p: any) => {
     const { x, y, width, height: h, payload } = p;

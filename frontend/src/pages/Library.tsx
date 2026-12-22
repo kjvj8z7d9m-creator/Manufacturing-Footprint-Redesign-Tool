@@ -2,6 +2,8 @@ import { useState } from "react";
 import { api, fmt } from "../api";
 import { useApi } from "../hooks";
 import { Badge, ErrorBox, PageHead, Panel, Table } from "../components/ui";
+import { DeckButton } from "../components/Jobs";
+import { fmtDuration } from "../api";
 
 /** Opens a run on the Results page (read there once, then cleared). */
 export const OPEN_RUN_KEY = "openRun";
@@ -38,6 +40,7 @@ export default function Library() {
       {msg && <div className="insight">{msg}</div>}
       <Panel title={`Runs (${runs.data?.length ?? 0})`} actions={
         <div className="row">
+          <DeckButton />
           <label className="small"><input type="checkbox" checked={showArchived}
             onChange={(e) => setShowArchived(e.target.checked)} /> show archived</label>
           <a className={`button ${selected.length ? "" : "disabled"}`} aria-disabled={!selected.length}
@@ -52,6 +55,7 @@ export default function Library() {
               aria-label={`select ${r.run_id}`} />) },
           { key: "label", label: "Scenario", render: (r) => <><b>{r.label}</b><div className="small muted">{r.run_id}</div></> },
           { key: "created_at", label: "Computed", render: (r) => (r.created_at ?? r.run_at ?? "").replace("T", " ").slice(0, 16) },
+          { key: "run_seconds", label: "Run time", align: "right", render: (r) => fmtDuration(r.run_seconds) },
           { key: "parent_run_id", label: "Derived from", render: (r) => r.parent_run_id ?? "—" },
           { key: "stamp", label: "Data", render: (r) => (
             <>

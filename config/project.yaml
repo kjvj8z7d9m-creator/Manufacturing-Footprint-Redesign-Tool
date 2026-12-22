@@ -7,4 +7,8 @@
 # data_dir (optional, not set by the dashboard): the client data folder, outside Git, e.g.
 #   data_dir: "~/OneDrive - Firm/Project Orion/footprint-data"   (~ = home folder; relative = from the repo root)
 #   The environment variable FOOTPRINT_DATA_DIR wins over it; default: <repo>/data. See backend/paths.py.
+# auto_refresh: when a raw file, the template or an ingestion config file is newer than the consolidated data,
+#   the dashboard re-runs the data pipeline by itself once the files have been quiet for a minute (OneDrive sync).
+#   Optimisation runs are never re-run automatically. Set to false to update only with the "Update data" button.
+auto_refresh: true
 excluded_deliveries: []

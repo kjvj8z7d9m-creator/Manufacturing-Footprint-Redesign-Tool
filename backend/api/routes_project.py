@@ -190,7 +190,8 @@ def register(app: FastAPI, paths: Paths, store: Store, jobs: JobManager) -> None
             for part, _ in tmp:
                 part.unlink(missing_ok=True)
         return dict(saved=names, overwritten=existing,
-                    note="Files saved. Add a mapping entry for any new file, then run the data pipeline.")
+                    note="Files saved. Mapped files are ingested automatically within about a minute "
+                         "(auto_refresh in config/project.yaml); add a mapping entry for any new file.")
 
     # ------------------------------------------------------------------ deliveries
     def deliveries_view() -> dict:

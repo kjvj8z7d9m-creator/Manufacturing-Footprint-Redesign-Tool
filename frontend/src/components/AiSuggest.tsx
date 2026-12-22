@@ -22,12 +22,12 @@ export function AiOff({ status }: { status: any }) {
 
 const AUTHOR_KEY = "footprint.author";
 
-function Author({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+export function Author({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   return <input className="narrow" style={{ width: 150 }} value={value} placeholder="Your name" aria-label="Your name"
     onChange={(e) => { onChange(e.target.value); localStorage.setItem(AUTHOR_KEY, e.target.value); }} />;
 }
 
-function useAuthor(): [string, (v: string) => void] {
+export function useAuthor(): [string, (v: string) => void] {
   return useState<string>(() => localStorage.getItem(AUTHOR_KEY) ?? "");
 }
 

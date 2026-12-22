@@ -3,6 +3,7 @@ import { CircleMarker, MapContainer, Polyline, TileLayer, Tooltip } from "react-
 import { api, fmt } from "../api";
 import { useApi } from "../hooks";
 import { ErrorBox, Insight, Kpi, PageHead, Panel, Status, Table } from "../components/ui";
+import { DropZone, ImportAssist } from "../components/ImportAssist";
 
 const css = (v: string) => getComputedStyle(document.documentElement).getPropertyValue(v).trim() || "#888";
 const val = (summary: any[], item: string) => summary?.find((r) => r.item === item)?.value;
@@ -139,15 +140,66 @@ function CogMap({ sites, assignment, candidates }: { sites: any[]; assignment: a
   );
 }
 
-function Benchmarks({ b }: { b: any }) {
+async function uploadTemplate(f: File, confirm: boolean) {
+  const body = new FormData();
+  body.append("file", f, f.name);
+  body.append("confirm", confirm ? "true" : "false");
+  const r = await fetch("/api/location/benchmarks/upload", { method: "POST", body });
+  return { status: r.status, body: await r.json().catch(() => ({})) };
+}
+
+function Benchmarks({ b, onChanged }: { b: any; onChanged: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [msg, setMsg] = useState<string | null>(null);
+  const [aiOpen, setAiOpen] = useState(false);
   if (!b) return null;
+  const send = async (f: File) => {
+    setErr(null); setMsg(null);
+    if (!/\.xlsx$/i.test(f.name)) { setErr("A filled template (.xlsx) is expected — use “Import another format (AI)” for other files."); return; }
+    setBusy(true);
+    try {
+      let r = await uploadTemplate(f, false);
+      if (r.status === 409) {
+        const d = r.body.detail;
+        if (confirm(`${d.message}\n\n${d.findings_by_severity.blocking} blocking · ${d.findings_by_severity.warning} warning.\n\nReplace the workbook anyway?`))
+          r = await uploadTemplate(f, true);
+        else { setErr(`Not replaced: ${d.message}`); return; }
+      }
+      if (r.status === 201) {
+        setMsg(`Workbook replaced (${r.body.status})${r.body.backup ? ` — previous one kept as ${r.body.backup}` : ""}.`);
+        onChanged();
+      } else setErr(typeof r.body.detail === "string" ? r.body.detail : `Upload failed (${r.status})`);
+    } finally { setBusy(false); }
+  };
+  const origin = b.origin === "demo" ? "fictional demo data" : b.origin === "provided" ? "provided by the client / team" : "no workbook yet";
   return (
     <Panel title="Benchmark database" actions={<Status value={b.status === "missing" ? "no" : b.status} label={b.status} />}>
-      <div className="row" style={{ marginBottom: 10 }}>
-        <span className="small"><code>{b.path}</code></span>
-        <span className="spacer" />
-        <a href="/api/location/benchmarks/template">Download the empty template (.xlsx)</a>
+      <div className="grid two" style={{ marginBottom: 10 }}>
+        <div>
+          <p className="small" style={{ marginTop: 0 }}>
+            The Center of Gravity reads <b>one workbook</b>: <code>{b.path}</code><br />
+            Folder: <code>{b.folder_abs}</code> · file name <code>{b.file}</code>
+          </p>
+          <p className="small">
+            <Status value={b.origin === "demo" ? "warning" : b.origin === "provided" ? "ok" : "no"} label={origin} />
+            {b.modified && <> · last modified {b.modified.replace("T", " ")}</>}
+            {b.exists && <> · {b.findings_by_severity.blocking} blocking · {b.findings_by_severity.warning} warning · {b.findings_by_severity.info} info</>}
+            {!!b.backups?.length && <> · {b.backups.length} backup(s), latest <code>{b.backups[0]}</code></>}
+          </p>
+          <div className="row">
+            <a className="button secondary" href="/api/location/benchmarks/template">⤓ Download empty template</a>
+            <button className="secondary" onClick={() => setAiOpen(!aiOpen)}>Import another format (AI)</button>
+          </div>
+        </div>
+        <div>
+          <DropZone accept=".xlsx" busy={busy} onFile={send} label="Drop the filled template here"
+            hint={<>replaces <code>{b.file}</code> after validation · previous one kept as {b.file.replace(".xlsx", "")}_&lt;timestamp&gt;.xlsx</>} />
+        </div>
       </div>
+      <ErrorBox error={err} />
+      {msg && <p><Status value="done" label={msg} /></p>}
+      {aiOpen && <ImportAssist target="benchmarks" onDone={onChanged} onClose={() => setAiOpen(false)} />}
       {!b.exists && <p className="small">{b.hint}</p>}
       {b.exists && (
         <div className="grid two">
@@ -194,7 +246,7 @@ export default function CenterOfGravity() {
         (labour, energy, real estate, capex, logistics) — before the client's cost data is complete.
       </PageHead>
       <ErrorBox error={bench.error ?? runs.error ?? res.error} />
-      <Benchmarks b={bench.data} />
+      <Benchmarks b={bench.data} onChanged={bench.reload} />
       <CogRunner archetypes={bench.data?.archetypes ?? []} onDone={onDone} />
 
       {runs.data && runs.data.length === 0 && <p className="small muted">No Center of Gravity run yet.</p>}

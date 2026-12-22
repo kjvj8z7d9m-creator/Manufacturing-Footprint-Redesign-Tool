@@ -56,3 +56,34 @@ estimates:
       field: fixed_overhead_per_year
       archetype_from: site_type          # sites.site_type → site_archetypes.archetype
       times_country_cost_index: true     # × real_estate.country_cost_index of the site's country
+
+# 4) AI-assisted import of benchmark and greenfield-focus data in any format (rule A23, proposed)
+# The assistant proposes a column mapping (source sheet / column → target table / field or criterion id), a unit
+# conversion of this allow-list per column and the key used to join the rows. Keys (country names, regions,
+# candidate names) are resolved by our code; the VALUES are read from the file and converted by our code — never
+# taken from the assistant's answer. Accepted mappings are saved as recipes (config/import_recipes/<name>.yaml) and
+# re-applied without the assistant when the same file format comes back.
+import:
+  staging_dir: data/imports     # uploaded files waiting for review: <data folder>/imports/<upload_id>/<file>
+  recipes_dir: config/import_recipes
+  max_upload_mb: 20
+  sample_rows: 5                # data rows sent per sheet (after the header row found by the tool)
+  max_cell_chars: 40
+  max_sheets: 12
+  max_columns: 60
+  header_scan_rows: 10
+  default_confidence: medium    # benchmark rows created by an import (the consultant can change it at Accept)
+  # unit conversions the assistant may choose (value in the file × factor = value written)
+  units:
+    none: {factor: 1, description: "already in the target unit"}
+    thousand_to_unit: {factor: 1000, description: "thousands → units (kEUR → EUR, k people → people)"}
+    million_to_unit: {factor: 1000000, description: "millions → units (MEUR → EUR)"}
+    unit_to_thousand: {factor: 0.001, description: "units → thousands (people → thousand people)"}
+    percent_to_share: {factor: 0.01, description: "percent → share 0-1 (a '%' sign is read by the tool)"}
+    share_to_percent: {factor: 100, description: "share 0-1 → percent"}
+    per_month_to_per_year: {factor: 12, description: "monthly amount → yearly amount (e.g. monthly wage)"}
+    per_week_to_per_year: {factor: 52, description: "weekly amount → yearly amount"}
+    per_kwh_to_per_mwh: {factor: 1000, description: "price per kWh → price per MWh"}
+    per_gj_to_per_mwh: {factor: 3.6, description: "price per GJ → price per MWh"}
+  # currencies are NOT converted here: benchmark rows carry their currency (a column of the file, or a constant read
+  # from a header such as "Cost (USD)") and the benchmark import converts it with fx_to_eur of the locations sheet

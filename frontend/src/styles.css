@@ -403,9 +403,8 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 @media (max-width: 1100px) { .guide-step { grid-template-columns: 1fr; } }
 
 /* ---------------------------------------------------------------- menu: thin rail, opens on hover, can be pinned */
+.shell { transition: grid-template-columns .16s ease; }
 .shell.rail { grid-template-columns: 76px 1fr; }
-.shell.rail .sidebar { width: 76px; transition: width .16s ease; }
-.shell.rail:not(.collapsed) .sidebar { width: 264px; }          /* hovered: opens over the page */
-.shell.rail:not(.collapsed) .sidebar::before { box-shadow: 0 18px 50px rgba(0, 0, 0, .35); }
+.shell.rail:not(.collapsed) { grid-template-columns: 264px 1fr; }   /* hovered: opens and pushes the page */
 .side-foot .collapse.on { background: rgba(255, 255, 255, .14); }
 .side-foot .collapse { white-space: nowrap; }

@@ -17,6 +17,7 @@ import io
 import json
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 import matplotlib
 
@@ -313,7 +314,7 @@ class Deck:
                 lst.remove(sid)
 
     def _replace_dates(self):
-        parts = list(self.prs.slide_layouts) + [self.prs.slide_master] + list(self.prs.slides)
+        parts: list[Any] = list(self.prs.slide_layouts) + [self.prs.slide_master] + list(self.prs.slides)
         for part in parts:
             for sh in part.shapes:
                 if sh.has_text_frame:

@@ -125,7 +125,7 @@ export function Table({ rows, cols, onRowClick, max = 500, rowKey }: {
     return [c.label || c.key, v != null && typeof v === "object" ? JSON.stringify(v) : v];
   })));
   return (
-    <>
+    <div className="table-block">
     {rows.length > 0 && <div className="table-tools"><ExportButton name={title} rows={exportRows()} /></div>}
     <div className="table-wrap">
       <table>
@@ -155,6 +155,6 @@ export function Table({ rows, cols, onRowClick, max = 500, rowKey }: {
       </table>
       {rows.length > max && <div className="muted small">{rows.length - max} more rows not shown</div>}
     </div>
-    </>
+    </div>
   );
 }

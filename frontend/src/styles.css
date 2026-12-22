@@ -380,3 +380,4 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 .side-foot { flex-wrap: wrap; }
 .side-data { width: 100%; font-size: 11px; color: #a9a9a9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .shell.collapsed .side-data { display: none; }
+.table-block { min-width: 0; }

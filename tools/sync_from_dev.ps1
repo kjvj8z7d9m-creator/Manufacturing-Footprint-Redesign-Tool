@@ -8,7 +8,7 @@ without mixing the two Git histories. Run it from the root of the CORPORATE repo
 What it does:
   1. adds the development repo as a second remote named "dev" (once) and fetches its main branch;
   2. creates a branch sync/dev-<date> from the corporate main;
-  3. copies every file of dev/main over the working tree and deletes the files that dev/main no longer has —
+  3. copies every file of dev/main over the working tree and deletes the files that dev/main no longer has -
      EXCEPT the corporate-only files listed in $Keep (firm template and logos, .env, local data);
   4. commits. You then push the branch and open a pull request on the corporate GitHub as usual.
 
@@ -54,7 +54,7 @@ foreach ($k in $Keep) {
 
 git add -A
 if (-not (git status --porcelain)) {
-    Write-Host "Already up to date with dev/main — nothing to commit."
+    Write-Host "Already up to date with dev/main - nothing to commit."
     git switch main; git branch -D $branch
     exit 0
 }

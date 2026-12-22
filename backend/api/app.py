@@ -26,7 +26,7 @@ from backend.model.schemas import TABLES
 from backend.optimization import library
 from backend.quality import decisions as dec
 
-from . import register, routes_constraints, routes_location, routes_project, routes_runs
+from . import register, routes_constraints, routes_export, routes_location, routes_project, routes_runs
 from .jobs import JobManager
 from .store import Paths, Store, clean, records
 
@@ -293,6 +293,7 @@ def create_app(root: Path | str = ROOT) -> FastAPI:
     routes_runs.register_setup(app, paths)
     routes_constraints.register(app, paths, store, jobs)
     routes_location.register(app, paths, store, jobs)   # Center of Gravity page (benchmarks, CoG runs)
+    routes_export.register(app)                          # Excel download of any table / chart
     routes_project.register(app, paths, store, jobs)   # Project & Data, Baseline (backlog steps 6–7)
 
     @app.get("/api/brand/logo", include_in_schema=False)
@@ -373,6 +374,9 @@ def _run_view(store: Store, paths: Paths, meta: dict) -> dict:
             cost=_summary_value(s, "Optimised annual cost (EUR)"),
             savings=_summary_value(s, "Annual savings (EUR)"), savings_pct=_summary_value(s, "Annual savings (%)"),
             one_off=_summary_value(s, "One-off total (EUR)"), payback_years=_summary_value(s, "Simple payback (years)"),
+            recurring_savings=_summary_value(s, "Recurring savings before one-offs (EUR/year)"),
+            recurring_savings_pct=_summary_value(s, "Recurring savings (%)"),
+            run_seconds=meta.get("run_seconds") or _summary_value(s, "Total run time (s)"),
             sites_open=_summary_value(s, "Bottling sites open (before → after)"),
             sites_closed=_summary_value(s, "Sites closed"),
             lines_active=_summary_value(s, "Lines active (before → after)"),

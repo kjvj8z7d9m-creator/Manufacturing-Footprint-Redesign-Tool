@@ -209,7 +209,10 @@ def summary_table(ctx: dict) -> pd.DataFrame:
         ("Optimised annual cost (EUR)", scen.objective, "including annualised one-off costs"),
         ("Annual savings (EUR)", base.objective - scen.objective, "net of annualised one-off costs"),
         ("Annual savings (%)", (base.objective - scen.objective) / base.objective, ""),
-        ("Recurring savings before one-offs (EUR/year)", recurring_savings, "operating costs only"),
+        ("Recurring savings before one-offs (EUR/year)", recurring_savings,
+         "cash view: operating costs only (fixed, conversion, dry goods, transport) — excludes annualised one-offs; "
+         "cash as long as the client's fixed costs exclude depreciation (D&A)"),
+        ("Recurring savings (%)", recurring_savings / recurring_base if recurring_base else None, "of today's operating cost"),
         ("One-off: closures (EUR)", closures, "bottling sites"),
         ("One-off: DC closures (EUR)", dc_closures, "" if inst.dc is not None else "DC layer not optimised"),
         ("One-off: transfers (EUR)", transfers,
@@ -219,7 +222,7 @@ def summary_table(ctx: dict) -> pd.DataFrame:
          "products bottled on a site where they are not bottled today"),
         ("One-off: greenfield capex (EUR)", gf_capex,
          "site + modules built" if gfs else "greenfield option not enabled for this run"),
-        ("One-off total (EUR)", one_off, ""),
+        ("One-off total (EUR)", one_off, "cash, spent once: closures + transfers + qualifications + greenfield capex"),
         ("Simple payback (years)", one_off / recurring_savings if recurring_savings > 0 else None,
          "one-off total / recurring savings"),
         ("", "", ""),
@@ -292,6 +295,62 @@ def dc_table(base: Solution, scen: Solution, inst: Instance) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+def projects_table(sites: pd.DataFrame, alloc: pd.DataFrame, inst: Instance) -> pd.DataFrame:
+    """Log of the projects a scenario implies — the building blocks of a later roadmap / cash curve.
+
+    One row per site closure, greenfield opening, site → site volume transfer (a product's losses spread over its
+    gains pro rata, as on the map) and site with lines stopped. One-off costs are those the model counts; annual
+    savings are not split by project (they come from the network as a whole)."""
+    rows: list[dict] = []
+    name = sites.set_index("site_id").name.to_dict()
+    for r in sites.itertuples():
+        if r.status == "CLOSED" and r.volume_before > 0:
+            rows.append(dict(type="Site closure", from_site=r.site_id, to_site="", bottles=float(r.volume_before),
+                             products=None, new_qualifications=None, one_off_eur=float(r.closure_one_off_eur),
+                             description=f"Close {r.name} ({r.country})"))
+        elif r.status == "GREENFIELD":
+            rows.append(dict(type="Greenfield opening", from_site="", to_site=r.site_id, bottles=float(r.volume_after),
+                             products=None, new_qualifications=None, one_off_eur=None,
+                             description=f"Build a new site at {r.name} (capex annualised in the recurring cost)"))
+        elif r.status == "open" and (r.lines_active_after or 0) < (r.lines_active_before or 0):
+            n = int(r.lines_active_before - r.lines_active_after)
+            rows.append(dict(type="Lines stopped", from_site=r.site_id, to_site="", bottles=None, products=None,
+                             new_qualifications=None, one_off_eur=None, description=f"Stop {n} line(s) at {r.name}"))
+    new_pairs = new_product_sites_from_alloc(alloc)
+    pairs: dict[tuple, dict] = {}
+    for _, g in alloc.groupby("product_id"):
+        losers, gainers = g[g.change < -1], g[g.change > 1]
+        gain = gainers.change.sum()
+        if not gain:
+            continue
+        for lo in losers.itertuples():
+            for ga in gainers.itertuples():
+                p = pairs.setdefault((lo.site_id, ga.site_id), dict(bottles=0.0, products=0, new_q=0))
+                p["bottles"] += -lo.change * ga.change / gain
+                p["products"] += 1
+                p["new_q"] += int((ga.product_id, ga.site_id) in new_pairs)
+    for (src, dst), p in sorted(pairs.items(), key=lambda kv: -kv[1]["bottles"]):
+        rows.append(dict(type="Volume transfer", from_site=src, to_site=dst, bottles=p["bottles"], products=p["products"],
+                         new_qualifications=p["new_q"],
+                         one_off_eur=inst.transfer_cost_per_bottle * p["bottles"] + inst.qualification_cost * p["new_q"],
+                         description=f"Move {p['products']} product(s) from {name.get(src, src)} to {name.get(dst, dst)}"))
+    cols = ["project_id", "type", "from_site", "from_name", "to_site", "to_name", "bottles", "products",
+            "new_qualifications", "one_off_eur", "description"]
+    if not rows:
+        return pd.DataFrame(columns=cols)
+    df = pd.DataFrame(rows)
+    df["from_name"] = df.from_site.map(name).fillna("")
+    df["to_name"] = df.to_site.map(name).fillna("")
+    df.insert(0, "project_id", [f"PRJ_{i:03d}" for i in range(1, len(df) + 1)])
+    return df[cols]
+
+
+def new_product_sites_from_alloc(alloc: pd.DataFrame) -> set[tuple[str, str]]:
+    """(product, site) pairs with no volume today and volume in the scenario."""
+    a = alloc[(alloc.bottles_before <= 0) & (alloc.bottles_after > 0)]
+    return set(zip(a.product_id, a.site_id))
+
+
 def write_results(ctx: dict, out_dir: Path) -> dict:
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -302,9 +361,11 @@ def write_results(ctx: dict, out_dir: Path) -> dict:
         "SITES": site_table(base, scen, inst, data),
         "LINES": line_table(base, scen, inst),
         "ALLOCATION": allocation_table(base, scen, inst, data),
+        "PROJECTS": None,
         "FLOWS": flow_table(scen, inst, data),
         "CONSTRAINTS": ctx["constraints"],
     }
+    tables["PROJECTS"] = projects_table(tables["SITES"], tables["ALLOCATION"], inst)
     if inst.dc is not None:
         tables["DCS"] = dc_table(base, scen, inst)
     if inst.greenfield is not None:

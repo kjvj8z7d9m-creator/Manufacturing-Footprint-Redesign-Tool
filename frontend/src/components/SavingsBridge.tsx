@@ -23,7 +23,7 @@ export default function SavingsBridge({ rows }: { rows: any[] }) {
     level = next;
   });
   data.push({ label: "Scenario", base: 0, value: total.scenario_eur / 1e6, kind: "total" });
-  const fill = { total: css("--series-main"), saving: css("--role-receiving"), cost: css("--role-losing") } as Record<string, string>;
+  const fill = { total: css("--series-main"), saving: css("--copper"), cost: css("--brand-3") } as Record<string, string>;
   const text = css("--text-2"), grid = css("--line");
   return (
     <>

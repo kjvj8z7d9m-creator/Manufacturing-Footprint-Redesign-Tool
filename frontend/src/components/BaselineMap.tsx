@@ -18,7 +18,7 @@ const MAX_LINKS = 80;
  *  curved flows with width ∝ bottles, DCs in ink, quick views. Bottling sites = blue, distilleries = copper
  *  (drawn on top: a distillery often sits next to a bottling site). */
 export default function BaselineMap({ nodes, flows, flowType }: { nodes: NetNode[]; flows: NetFlow[]; flowType: string }) {
-  const blue = css("--role-receiving"), copper = css("--role-losing"), dc = css("--dc");
+  const blue = css("--copper"), copper = css("--brand-3"), dc = css("--dc");
   const byId = useMemo(() => new Map(nodes.map((n) => [n.site_id, n])), [nodes]);
   const pos = (id: string | null) => {
     const n = id ? byId.get(id) : undefined;
@@ -61,7 +61,7 @@ export default function BaselineMap({ nodes, flows, flowType }: { nodes: NetNode
     <>
       <div className="map">
         <MapContainer bounds={bounds} boundsOptions={{ padding: [30, 30] }} minZoom={2} style={{ height: "100%", width: "100%" }}
-          worldCopyJump scrollWheelZoom={false}>
+          worldCopyJump scrollWheelZoom>
           <ViewButtons world={bounds} />
           <TileLayer attribution="&copy; OpenStreetMap contributors" url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
           {bulk.map((l, i) => (

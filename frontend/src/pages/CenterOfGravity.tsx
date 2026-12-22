@@ -62,7 +62,7 @@ function CogRunner({ archetypes, onDone }: { archetypes: string[]; onDone: () =>
         )}
         <label className="small row" title="Classic demand-weighted Center of Gravity: transport cost only, capacity not modelled, fixed number of sites (sanity check)">
           <input type="checkbox" checked={transportOnly} disabled={busy} onChange={(e) => setTransportOnly(e.target.checked)} />
-          transport only
+          Optimise on transportation costs only
         </label>
         <span className="spacer" />
         <button disabled={busy} onClick={start}>Run Center of Gravity</button>
@@ -82,7 +82,7 @@ function CogRunner({ archetypes, onDone }: { archetypes: string[]; onDone: () =>
 }
 
 function CogMap({ sites, assignment, candidates }: { sites: any[]; assignment: any[]; candidates: any[] }) {
-  const site = css("--role-receiving"), cand = css("--role-none"), line = css("--copper");
+  const site = css("--copper"), cand = css("--role-none"), line = css("--brand-3");
   const cmax = Math.max(1, ...sites.map((s) => s.capacity_bottles ?? 0));
   const amax = Math.max(1, ...assignment.map((a) => a.bottles ?? 0));
   const markets = useMemo(() => {
@@ -100,7 +100,7 @@ function CogMap({ sites, assignment, candidates }: { sites: any[]; assignment: a
     <>
       <div className="map">
         <MapContainer bounds={[[-45, -125], [65, 150]]} minZoom={2} style={{ height: "100%", width: "100%" }}
-          worldCopyJump scrollWheelZoom={false}>
+          worldCopyJump scrollWheelZoom>
           <TileLayer attribution="&copy; OpenStreetMap contributors" url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
           {assignment.map((a, i) => (
             <Polyline key={`a${i}`} positions={[[a.site_lat, a.site_lon], [a.market_lat, a.market_lon]]}
@@ -229,7 +229,7 @@ export default function CenterOfGravity() {
               sub={`max utilisation ${fmt.pct(val(s, "Max utilisation of modules"), 0)}`} />
             <Kpi label="Solver" value={<Status value={val(s, "Solver status")} />} sub={`gap ${fmt.pct(val(s, "MIP gap"), 2)} · ${fmt.num(val(s, "Run time (s)"), 1)} s`} />
           </div>
-          <Panel title="Footprint — sites, markets and supply">
+          <Panel title="Footprint — sites, markets and supply" exportRows={[{ name: "sites", rows: r.sites }, { name: "assignment", rows: r.assignment ?? [] }]}>
             <CogMap sites={r.sites} assignment={r.assignment} candidates={r.candidates} />
           </Panel>
           <div className="grid two">

@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useState } from "react";
-import { fmt } from "../api";
+import { fmt, fmtDuration } from "../api";
 import { useApi } from "../hooks";
 import FootprintMap, { ROLE_LABEL, siteRole, siteTransfers } from "../components/FootprintMap";
 import SavingsBridge from "../components/SavingsBridge";
 import Sensitivity from "../components/Sensitivity";
+import FlowSankey from "../components/FlowSankey";
+import UtilisationChart from "../components/UtilisationChart";
+import { DeckButton } from "../components/Jobs";
 import { OPEN_RUN_KEY } from "./Library";
 import { Badge, ErrorBox, Insight, Kpi, PageHead, Panel, Status, Table } from "../components/ui";
 
@@ -30,6 +33,24 @@ export default function Results() {
   const siteName = useMemo(() => new Map((r?.sites ?? []).map((x: any) => [x.site_id, short(x.name)])), [r]);
   const moves = useMemo(() => (r ? siteTransfers(r.allocation) : []), [r]);
   const closed = (r?.sites ?? []).filter((x: any) => x.status !== "open");
+  const projects: any[] = useMemo(() => {
+    if (!r) return [];
+    if (r.projects) return r.projects;
+    const sn = (id: string) => siteName.get(id) ?? id;
+    return [
+      ...closed.filter((x: any) => x.status === "CLOSED").map((x: any) => ({ type: "Site closure", description: `Close ${short(x.name)} (${x.country})`, bottles: x.volume_before, one_off_eur: x.closure_one_off_eur })),
+      ...moves.map((m: any) => ({ type: "Volume transfer", description: `Move ${m.products} product(s) from ${sn(m.from)} to ${sn(m.to)}`, bottles: m.bottles, products: m.products })),
+    ].map((p, i) => ({ project_id: `PRJ_${String(i + 1).padStart(3, "0")}`, ...p }));
+  }, [r, moves, siteName]);
+  const sankey = useMemo(() => {
+    const flows: any[] = r?.flows ?? [];
+    const nodes = new Map<string, any>();
+    flows.forEach((f) => {
+      nodes.set(`s:${f.site_id}`, { id: `s:${f.site_id}`, name: f.site_name ?? f.site_id, layer: "bottling", site_id: f.site_id });
+      nodes.set(`d:${f.dc_id}`, { id: `d:${f.dc_id}`, name: f.dc_name ?? f.dc_id, layer: "dc", site_id: null });
+    });
+    return { nodes: [...nodes.values()], links: flows.filter((f) => f.bottles > 0).map((f) => ({ source: `s:${f.site_id}`, target: `d:${f.dc_id}`, value: f.bottles, flow_type: "fg" })) };
+  }, [r]);
   const receivers = [...(r?.sites ?? [])].filter((x: any) => siteRole(x) === "receiving")
     .sort((a: any, b: any) => (b.volume_after - b.volume_before) - (a.volume_after - a.volume_before));
 
@@ -47,8 +68,8 @@ export default function Results() {
           <button key={sc.name} className={`scenario-card ${sc.name === name ? "active" : ""}`}
             onClick={() => { setName(sc.name); setVariant("best"); }}>
             <div className="name">{sc.label}</div>
-            <div className="big">{fmt.pct(sc.savings_pct)} <small>a year</small></div>
-            <div className="small">{fmt.meur(sc.savings, 0)} saved · one-off {fmt.meur(sc.one_off, 0)} · sites {sc.sites_open}</div>
+            <div className="big">{fmt.meur(sc.recurring_savings ?? sc.savings, 0)} <small>cash / year</small></div>
+            <div className="small">one-off cash {fmt.meur(sc.one_off, 0)} · payback {fmt.num(sc.payback_years, 1)} yr · sites {sc.sites_open}</div>
             <div className="small muted" style={{ marginTop: 6 }}>{sc.description}</div>
           </button>
         ))}
@@ -61,8 +82,8 @@ export default function Results() {
         <Insight>
           <b>{meta?.label?.split(" — ")[0]}</b>{closed.length
             ? <> closes <b>{closed.length} site{closed.length > 1 ? "s" : ""}</b> ({closed.slice(0, 4).map((x: any) => short(x.name)).join(", ")}{closed.length > 4 ? "…" : ""})</>
-            : <> keeps every site open</>} and saves <b>{fmt.meur(val(s, "Annual savings (EUR)"), 0)} a year</b>
-          {" "}({fmt.pct(val(s, "Annual savings (%)"))}); one-off costs are repaid in <b>{fmt.num(val(s, "Simple payback (years)"), 1)} years</b>.
+            : <> keeps every site open</>} and saves <b>{fmt.meur(val(s, "Recurring savings before one-offs (EUR/year)"), 0)} cash a year</b>
+          {" "}for <b>{fmt.meur(val(s, "One-off total (EUR)"), 0)} one-off cash</b>, repaid in <b>{fmt.num(val(s, "Simple payback (years)"), 1)} years</b>.
           {receivers.length > 0 && <> Volume consolidates mainly onto {receivers.slice(0, 3).map((x: any) => short(x.name)).join(", ")}.</>}
         </Insight>
       )}
@@ -78,7 +99,8 @@ export default function Results() {
           </div>
           {r?.stamp?.startsWith("NOT") && <span className="stamp-bad">✕ {r.stamp} — demo only</span>}
           <span className="spacer" />
-          <span className="small muted">Run {r?.run_at} · solver {val(s, "Solver status")} · gap {fmt.pct(val(s, "MIP gap"), 2)}
+          <DeckButton />
+          <span className="small muted">Run {r?.run_at} · ⏱ {fmtDuration(meta.run_seconds ?? val(s, "Total run time (s)"))} · solver {val(s, "Solver status")} · gap {fmt.pct(val(s, "MIP gap"), 2)}
             {" "}· baseline check {val(s, "Baseline check")}</span>
           {val(s, "Reproducible") === "yes" ? <Status value="yes" label="Reproducible" />
             : <Status value="no" label="Reproducibility not guaranteed" />}
@@ -88,22 +110,46 @@ export default function Results() {
       {r && (
         <>
           <div className="kpis">
-            <Kpi label="Annual savings" value={fmt.meur(val(s, "Annual savings (EUR)"), 0)}
-              sub={`${fmt.pct(val(s, "Annual savings (%)"))} of ${fmt.meur(val(s, "Baseline annual cost (EUR)"), 0)} today`} />
-            <Kpi label="One-off costs" value={fmt.meur(val(s, "One-off total (EUR)"), 0)}
+            <Kpi label="Recurring cash savings / yr" value={fmt.meur(val(s, "Recurring savings before one-offs (EUR/year)"), 0)}
+              sub={`net of annualised one-offs: ${fmt.meur(val(s, "Annual savings (EUR)"), 0)} (${fmt.pct(val(s, "Annual savings (%)"))})`} />
+            <Kpi label="One-off cash costs" value={fmt.meur(val(s, "One-off total (EUR)"), 0)}
               sub={`closures ${fmt.meur(val(s, "One-off: closures (EUR)"), 0)} · transfers ${fmt.meur(val(s, "One-off: transfers (EUR)"), 0)}`} />
-            <Kpi label="Payback" value={<>{fmt.num(val(s, "Simple payback (years)"), 1)}<small>years</small></>} sub="one-off ÷ recurring savings" />
+            <Kpi label="Payback" value={<>{fmt.num(val(s, "Simple payback (years)"), 1)}<small>years</small></>} sub="one-off cash ÷ recurring cash savings" />
             <Kpi label="Bottling sites" value={val(s, "Bottling sites open (before → after)")} sub={`lines ${val(s, "Lines active (before → after)")}`} />
             <Kpi label="Volume moved" value={<>{fmt.num((val(s, "Volume transferred (bottles)") ?? 0) / 1e6, 0)}<small>M btl</small></>}
               sub={`lines capped at ${fmt.pct(val(s, "Max line utilisation"), 0)} of capacity`} />
           </div>
 
-          <Panel title="Network — sites, transfers and flows">
+          <Panel title="Network — sites, transfers and flows" exportRows={[{ name: "sites", rows: r.sites }, { name: "transfers", rows: moves }, { name: "flows", rows: r.flows }]}>
             <FootprintMap sites={r.sites} flows={r.flows} allocation={r.allocation} />
           </Panel>
 
+          <Panel title={`Projects implied by this footprint (${projects.length})`}>
+            {!r.projects && <p className="small muted">Built from the map data — re-run the scenario for one-off costs per project.</p>}
+            <div className="scroll-box" style={{ maxHeight: 420 }}>
+              <Table rows={projects} rowKey={(p, i) => p.project_id ?? String(i)} cols={[
+                { key: "project_id", label: "Id" },
+                { key: "type", label: "Type", render: (p) => <Badge kind={p.type === "Site closure" ? "critical" : p.type === "Volume transfer" ? "warning" : p.type === "Greenfield opening" ? "good" : "neutral"}><span className="dot" />{p.type}</Badge> },
+                { key: "description", label: "Project" },
+                { key: "bottles", label: "Bottles", align: "right", render: (p) => p.bottles ? fmt.mbtl(p.bottles, 2) : "" },
+                { key: "products", label: "Products", align: "right" },
+                { key: "new_qualifications", label: "New qualif.", align: "right" },
+                { key: "one_off_eur", label: "One-off cash", align: "right", render: (p) => p.one_off_eur ? fmt.meur(p.one_off_eur, 1) : "" },
+              ]} />
+            </div>
+          </Panel>
+
           <div className="grid two">
-            <Panel title="From today's cost to the scenario (M€ a year)">
+            <Panel title="Line utilisation by site — today vs scenario" exportRows={r.sites.map((x: any) => ({ site_id: x.site_id, name: x.name, status: x.status, utilisation_today: x.utilisation_before, utilisation_scenario: x.utilisation_after }))}>
+              <UtilisationChart sites={r.sites} cap={val(s, "Max line utilisation")} />
+            </Panel>
+            <Panel title="Finished-goods flows in the scenario — bottling site → DC" exportRows={r.flows}>
+              <FlowSankey nodes={sankey.nodes} links={sankey.links} />
+            </Panel>
+          </div>
+
+          <div className="grid two">
+            <Panel title="From today's cost to the scenario (M€ a year)" exportRows={r.savings_by_lever}>
               <SavingsBridge rows={r.savings_by_lever} />
             </Panel>
             <Panel title="Savings by lever">

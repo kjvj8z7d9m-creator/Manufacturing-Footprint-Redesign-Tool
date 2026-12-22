@@ -46,20 +46,6 @@ export default function Quality() {
     <>
       <PageHead overline="Validation" title="Data quality" actions={q.data && <Status value={q.data.status} label={`Status: ${q.data.status}`} />}>Checks on the consolidated data, and the validation log: everything a human must confirm before the numbers are trusted.</PageHead>
       <ErrorBox error={q.error} />
-      <div className="grid two">
-        <Panel title="Score by table">
-          <Table rows={q.data?.by_table ?? []} cols={[
-            { key: "table" }, { key: "rows", align: "right" }, { key: "blocking", align: "right" },
-            { key: "warning", align: "right" }, { key: "score", label: "score %", align: "right" },
-          ]} />
-        </Panel>
-        <Panel title="Findings by check">
-          <Table rows={q.data?.by_check ?? []} cols={[
-            { key: "check_id", label: "Check" }, { key: "check_title", label: "Title" },
-            { key: "severity", render: (r) => <Status value={r.severity} /> }, { key: "count", align: "right" },
-          ]} />
-        </Panel>
-      </div>
       <Panel title={`Validation log — ${log.data?.length ?? 0} items`} actions={
         <div className="row">
           <select value={filters.status} onChange={set("status")}><option value="">any status</option>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select>
@@ -76,6 +62,20 @@ export default function Quality() {
         ]} />
       </Panel>
       {sel && <DecisionEditor key={sel.item_id} item={sel} onSaved={() => { setSel(null); log.reload(); }} />}
+      <div className="grid two">
+        <Panel title="Score by table">
+          <Table rows={q.data?.by_table ?? []} cols={[
+            { key: "table" }, { key: "rows", align: "right" }, { key: "blocking", align: "right" },
+            { key: "warning", align: "right" }, { key: "score", label: "score %", align: "right" },
+          ]} />
+        </Panel>
+        <Panel title="Findings by check">
+          <Table rows={q.data?.by_check ?? []} cols={[
+            { key: "check_id", label: "Check" }, { key: "check_title", label: "Title" },
+            { key: "severity", render: (r) => <Status value={r.severity} /> }, { key: "count", align: "right" },
+          ]} />
+        </Panel>
+      </div>
     </>
   );
 }

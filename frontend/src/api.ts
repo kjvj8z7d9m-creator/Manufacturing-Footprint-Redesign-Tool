@@ -36,3 +36,21 @@ export function cell(v: any): string {
   if (typeof v === "object") return JSON.stringify(v);
   return String(v);
 }
+
+/** 412 s → "6 min 52 s". */
+export function fmtDuration(sec: number | null | undefined): string {
+  if (sec == null || Number.isNaN(+sec)) return "–";
+  const s = Math.round(+sec);
+  return s < 60 ? `${s} s` : `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, "0")} s`;
+}
+
+/** Sends rows to the server, which returns them as a formatted .xlsx download. */
+export async function downloadXlsx(filename: string, sheets: { name: string; rows: any[] }[]) {
+  const r = await fetch("/api/export/xlsx", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ filename, sheets }) });
+  if (!r.ok) throw new Error(`export failed (${r.status})`);
+  const url = URL.createObjectURL(await r.blob());
+  const a = Object.assign(document.createElement("a"), { href: url, download: `${filename.replace(/[^\w.-]+/g, "_")}.xlsx` });
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}

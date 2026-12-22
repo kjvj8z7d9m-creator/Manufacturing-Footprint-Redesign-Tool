@@ -3,7 +3,7 @@ import { api } from "../api";
 import { useApi } from "../hooks";
 import { Badge, ErrorBox, Panel, Status, Table, PageHead } from "../components/ui";
 
-function Editor({ c, statuses, onSaved }: { c: any; statuses: string[]; onSaved: () => void }) {
+function Editor({ c, statuses, onSaved, onClose }: { c: any; statuses: string[]; onSaved: () => void; onClose: () => void }) {
   const [status, setStatus] = useState(c.status);
   const [value, setValue] = useState(c.value == null ? "" : String(c.value));
   const [share, setShare] = useState(c.min_share ?? c.max_share ?? "");
@@ -19,27 +19,39 @@ function Editor({ c, statuses, onSaved }: { c: any; statuses: string[]; onSaved:
     api.put(`/constraints/${c.id}`, body).then(onSaved).catch((e) => setErr(e.message));
   };
   return (
-    <Panel title={`${c.id} — ${c.description}`}>
-      <p className="small muted">type {c.type} · scope {JSON.stringify(c.scope ?? {})} · source {c.source}
-        {c.last_change ? ` · last change: ${c.last_change}` : ""}</p>
-      {c.rationale && <p className="muted">{c.rationale}</p>}
-      <ErrorBox error={err} />
-      <div className="form-grid">
-        <label>Status</label>
-        <select value={status} onChange={(e) => setStatus(e.target.value)}>{statuses.map((s) => <option key={s}>{s}</option>)}</select>
-        {hasValue && <><label>Value</label><input value={value} onChange={(e) => setValue(e.target.value)} /></>}
-        {shareField && <><label>{shareField}</label><input type="number" step="0.05" min="0" max="1" value={share} onChange={(e) => setShare(e.target.value)} /></>}
-        <span />
-        <div className="row"><button onClick={save}>Save</button>
-          <span className="small muted">Only validated constraints are applied, at the next optimisation run.</span></div>
+    <section className="panel strip">
+      <div className="strip-row">
+        <div className="strip-title"><b>{c.id}</b> · {c.description}
+          <div className="small muted">{c.type} · scope {JSON.stringify(c.scope ?? {})}{c.last_change ? ` · last change: ${c.last_change}` : ""}</div>
+        </div>
+        <select value={status} onChange={(e) => setStatus(e.target.value)} aria-label="Status">{statuses.map((s) => <option key={s}>{s}</option>)}</select>
+        {hasValue && <input className="narrow" value={value} onChange={(e) => setValue(e.target.value)} aria-label="Value" placeholder="value" />}
+        {shareField && <input className="narrow" type="number" step="0.05" min="0" max="1" value={share} onChange={(e) => setShare(e.target.value)} aria-label={shareField} />}
+        <button onClick={save}>Save</button>
+        <button className="secondary" onClick={onClose}>×</button>
       </div>
+      <ErrorBox error={err} />
       {c.checks?.length > 0 && (
-        <>
-          <h3>Checks</h3>
-          <Table rows={c.checks} cols={[{ key: "severity", render: (r) => <Status value={r.severity} /> }, { key: "key" }, { key: "message" }]} />
-        </>
+        <ul className="strip-checks">{c.checks.map((k: any, i: number) => (
+          <li key={i}><Status value={k.severity} /> {k.key ? <code>{k.key}</code> : null} {k.message}</li>))}</ul>
       )}
-    </Panel>
+    </section>
+  );
+}
+
+function Summary({ rows }: { rows: any[] }) {
+  const n = (f: (r: any) => boolean) => rows.filter(f).length;
+  const checks = rows.reduce((t, r) => t + (r.checks?.length ?? 0), 0);
+  return (
+    <section className="panel strip">
+      <div className="strip-row">
+        <div className="strip-title"><b>Validation</b> <span className="small muted">— click a rule in the register to validate or edit it</span></div>
+        <Status value="validated" label={`${n((r) => r.status === "validated")} validated`} />
+        <Status value="proposed" label={`${n((r) => r.status === "proposed")} proposed`} />
+        <Status value="blocking" label={`${n((r) => r.supported === false)} not supported`} />
+        <Status value={checks ? "warning" : "ok"} label={`${checks} check(s)`} />
+      </div>
+    </section>
   );
 }
 
@@ -60,8 +72,7 @@ function Proposer({ meta, onSaved }: { meta: any; onSaved: () => void }) {
   };
   return (
     <Panel title="Propose a constraint">
-      <p className="small muted">A new constraint starts as <b>proposed</b>: it is previewed, not applied, until you validate it.
-        Scope keys — products: {meta.product_keys.join(", ")}; sites: {meta.site_keys.join(", ")}.</p>
+      <p className="small muted">Starts as <b>proposed</b> (not applied). Scope keys — products: {meta.product_keys.join(", ")}; sites: {meta.site_keys.join(", ")}.</p>
       <ErrorBox error={err} />
       <div className="form-grid">
         <label>Type</label>
@@ -93,9 +104,7 @@ function WorkshopTemplate({ onImported }: { onImported: () => void }) {
   };
   return (
     <Panel title="Client workshop template">
-      <p className="small muted">The client lists rules in plain words (category, entity, rule, mandatory?, comment).
-        Imported rows appear above as <b>not supported</b>: they are never applied. Write the supported equivalent with
-        the form, or flag a model extension. Mandatory rules that stay unsupported are listed on every result.</p>
+      <p className="small muted">Rules written in plain words by the client are imported as <b>not supported</b> (never applied) until you write the supported equivalent.</p>
       <ErrorBox error={err} />
       {msg && <p className="small">{msg}</p>}
       <div className="row">
@@ -113,8 +122,11 @@ export default function Constraints() {
   const current = data?.constraints.find((c: any) => c.id === sel);
   return (
     <>
-      <PageHead overline="Business rules" title="Constraint register">The rules the optimisation must respect. Only validated rules are applied, at the next run.</PageHead>
+      <PageHead overline="Business rules" title="Constraint register">Only validated rules are applied, at the next optimisation run.</PageHead>
       <ErrorBox error={error} />
+      {current
+        ? <Editor key={current.id + current.status + String(current.value)} c={current} statuses={data.statuses} onSaved={reload} onClose={() => setSel(null)} />
+        : data && <Summary rows={data.constraints} />}
       <Panel title="Register">
         <Table rows={data?.constraints ?? []} onRowClick={(r) => setSel(r.id)} rowKey={(r) => r.id} cols={[
           { key: "id" },
@@ -130,7 +142,6 @@ export default function Constraints() {
           { key: "note", label: "Note" },
         ]} />
       </Panel>
-      {current && <Editor key={current.id + current.status + String(current.value)} c={current} statuses={data.statuses} onSaved={reload} />}
       {data && <Proposer meta={data} onSaved={reload} />}
       <WorkshopTemplate onImported={reload} />
     </>

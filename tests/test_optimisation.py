@@ -179,6 +179,19 @@ def test_outputs_written(result):
     assert parts.savings_eur.sum() == pytest.approx(lever.at["TOTAL", "savings_eur"], rel=1e-9)
 
 
+def test_projects_log_matches_closures_and_transfers(result):
+    pr = result["tables"]["PROJECTS"]
+    sites = result["tables"]["SITES"]
+    closed = set(sites[(sites.status == "CLOSED") & (sites.volume_before > 0)].site_id)
+    assert set(pr[pr.type == "Site closure"].from_site) == closed
+    tr = pr[pr.type == "Volume transfer"]
+    alloc = result["tables"]["ALLOCATION"]
+    moved = -alloc.change.clip(upper=0).sum()
+    assert tr.bottles.sum() == pytest.approx(moved, rel=0.02)
+    assert pr.project_id.is_unique
+    assert "PROJECTS" in pd.ExcelFile(result["xlsx"]).sheet_names
+
+
 def test_gate_refuses_when_not_ready(tmp_path):
     from backend.ingestion.engine import run as ingest
     from backend.ingestion.export import write_consolidated

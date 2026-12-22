@@ -1,9 +1,16 @@
 """Session fixtures shared by the tests."""
 from __future__ import annotations
 
+import os
+from pathlib import Path
+
 import pytest
 
-from tests._truth import ROOT
+# The tests always run on the repo's own demo data folder (<repo>/data), never on a client folder set with
+# FOOTPRINT_DATA_DIR or `data_dir:` in config/project.yaml (the demo generators rewrite data/raw).
+os.environ["FOOTPRINT_DATA_DIR"] = str(Path(__file__).resolve().parents[1] / "data")
+
+from tests._truth import DATA
 
 
 @pytest.fixture(scope="session", autouse=True)
@@ -11,7 +18,7 @@ def _restore_round2_delivery():
     """Some P1/P2 tests regenerate the round-1 client files (which wipes data/raw).
     Put the round-2 answers file back at the end so the repo stays runnable end to end."""
     yield
-    if not (ROOT / "data" / "raw" / "08_Client_answers_round2.xlsx").exists():
+    if not (DATA / "raw" / "08_Client_answers_round2.xlsx").exists():
         from demo_data_generator.client_answers import generate
         generate()
 

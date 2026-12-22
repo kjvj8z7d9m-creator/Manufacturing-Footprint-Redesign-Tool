@@ -2,6 +2,8 @@
 
 Each job runs the same commands as the terminal (`python -m backend.…`) in a subprocess, one job at a time,
 and keeps its log so the dashboard can show progress. Nothing here bypasses the gate of the optimisation.
+The subprocesses get the dashboard's data folder (FOOTPRINT_DATA_DIR), and a job holds the data folder's lock
+file while it runs (backend/api/locks.py), so two consultants sharing a folder never run at the same time.
 """
 from __future__ import annotations
 
@@ -14,6 +16,10 @@ import uuid
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
+
+from backend.paths import ENV_VAR, data_dir
+
+from . import locks
 
 PIPELINE = [["backend.ingestion.run"], ["backend.quality.run"], ["backend.model.run"]]
 DEMO_DATA = [["demo_data_generator.messy"], ["demo_data_generator.client_answers"], ["demo_data_generator.benchmarks"]]
@@ -68,8 +74,10 @@ class Job:
 
 
 class JobManager:
-    def __init__(self, root: Path):
-        self.root = root
+    def __init__(self, root: Path, data: Path | None = None):
+        self.root = Path(root)
+        self.data = Path(data) if data is not None else data_dir(self.root)
+        self.lock_path = self.data / locks.LOCK_NAME
         self.jobs: dict[str, Job] = {}
         self._lock = threading.Lock()
 
@@ -83,13 +91,18 @@ class JobManager:
             if busy:
                 raise RuntimeError(f"A job is already running ({busy.kind}, {busy.id})")
             job = Job(uuid.uuid4().hex[:8], kind, scenario, commands(kind, scenario, allow_not_ready, parent, settings))
+            try:
+                locks.acquire(self.lock_path, f"{kind}{' ' + scenario if scenario else ''} ({job.id})")
+            except locks.LockError as e:
+                raise RuntimeError(str(e)) from e
             self.jobs[job.id] = job
         threading.Thread(target=self._run, args=(job,), daemon=True).start()
         return job
 
     def _run(self, job: Job):
         job.status, job.started_at = "running", datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        env = {**os.environ, "PYTHONPATH": str(self.root), "PYTHONUNBUFFERED": "1"}
+        env = {**os.environ, "PYTHONPATH": str(self.root), "PYTHONUNBUFFERED": "1", ENV_VAR: str(self.data)}
+        status = "done"
         try:
             for step in job.steps:
                 job.current_step = " ".join(step)
@@ -101,11 +114,12 @@ class JobManager:
                     job.log.append(line.rstrip("\n"))
                 job.return_code = proc.wait()
                 if job.return_code != 0:
-                    job.status = "failed"
+                    status = "failed"
                     break
-            else:
-                job.status = "done"
         except Exception as e:  # noqa: BLE001 — reported to the dashboard
             job.log.append(f"ERROR: {e}")
-            job.status = "failed"
+            status = "failed"
+        finally:
+            locks.release(self.lock_path)   # before the status changes: a finished job never holds the lock
         job.finished_at = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+        job.status = status

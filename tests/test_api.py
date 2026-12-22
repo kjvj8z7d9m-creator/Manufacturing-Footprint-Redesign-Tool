@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from backend.api import register
 from backend.api.app import create_app
 from backend.api.jobs import commands
-from tests._truth import ROOT
+from tests._truth import DATA, ROOT
 
 
 @pytest.fixture(scope="module")
@@ -21,9 +21,9 @@ def env(tmp_path_factory):
     root = tmp_path_factory.mktemp("api_root")
     shutil.copytree(ROOT / "config", root / "config")
     for d in ("consolidated", "model", "scenarios"):
-        if (ROOT / "data" / d).exists():
-            shutil.copytree(ROOT / "data" / d, root / "data" / d)
-    return root, TestClient(create_app(root))
+        if (DATA / d).exists():
+            shutil.copytree(DATA / d, root / "data" / d)
+    return root, TestClient(create_app(root, data_dir=root / "data"))
 
 
 def test_overview_and_pages_load(env):

@@ -1,7 +1,7 @@
 """Dashboard API — Center of Gravity page (steps 10–11): benchmark status, template, CoG runs.
 
 Registered by backend/api/app.py (`routes_location.register(app, paths, store, jobs)`). Like the rest of the
-API it only READS what the commands wrote (benchmark workbook, data/center_of_gravity/<run_id>/results.json)
+API it only READS what the commands wrote (benchmark workbook, <data>/center_of_gravity/<run_id>/results.json)
 and LAUNCHES the same command as the terminal (`python -m backend.location.run`) as a background job.
 """
 from __future__ import annotations
@@ -15,6 +15,7 @@ from fastapi.responses import Response
 from pydantic import BaseModel
 
 from backend.location import benchmarks as bm
+from backend.paths import display
 
 from .jobs import JobManager
 from .store import Paths, Store, clean, records
@@ -41,10 +42,10 @@ def register(app: FastAPI, paths: Paths, store: Store, jobs: JobManager) -> None
         return _yaml(bench_cfg_path)
 
     def bench_path() -> Path:
-        return root / bench_cfg().get("path", "data/benchmarks/benchmarks.xlsx")
+        return paths.resolve(bench_cfg().get("path", "data/benchmarks/benchmarks.xlsx"))
 
     def runs_dir() -> Path:
-        return root / _yaml(cog_cfg_path).get("output_dir", "data/center_of_gravity")
+        return paths.resolve(_yaml(cog_cfg_path).get("output_dir", "data/center_of_gravity"))
 
     def load_bench():
         p = bench_path()
@@ -55,12 +56,12 @@ def register(app: FastAPI, paths: Paths, store: Store, jobs: JobManager) -> None
     def benchmark_status():
         p = bench_path()
         if not p.exists():
-            return dict(exists=False, path=str(p.relative_to(root)), status="missing",
+            return dict(exists=False, path=display(p, root, paths.data), status="missing",
                         hint="Fill the template (download below) and save it at this path, or generate the "
                              "fictional demo benchmarks: python -m demo_data_generator.benchmarks")
         b = load_bench()
         s = bm.summary(b)
-        return clean(dict(exists=True, path=str(p.relative_to(root)), status=s["status"], fingerprint=s["fingerprint"],
+        return clean(dict(exists=True, path=display(p, root, paths.data), status=s["status"], fingerprint=s["fingerprint"],
                           tables=s["tables"], findings_by_severity=s["findings_by_severity"],
                           findings=records(b.findings_df),
                           locations=records(b["locations"][["location_id", "country", "region", "city", "lat", "lon",

@@ -15,6 +15,7 @@ import numpy as np
 import pandas as pd
 
 from backend.location.benchmarks import load_config, write_workbook
+from backend.paths import data_dir, data_path
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = "FICTIONAL demo benchmark (training data, not a real study)"
@@ -120,16 +121,30 @@ def build(seed: int = 11) -> dict[str, pd.DataFrame]:
 
 
 def generate(out: Path | str | None = None, seed: int = 11) -> Path:
-    out = Path(out) if out else ROOT / load_config()["path"]
-    return write_workbook(out, build(seed))
+    """Writes the fictional benchmark workbook. Without `out`, it never replaces an existing workbook of a data
+    folder that is not a demo folder (it may be the team's own benchmark database)."""
+    if not out:
+        out = data_path(load_config()["path"])
+        if out.exists() and not (data_dir() / ".demo_data").exists():
+            raise FileExistsError(f"{out} already exists in a data folder that is not a demo folder: kept as is "
+                                  "(pass --out to write the fictional benchmarks elsewhere)")
+    return write_workbook(Path(out), build(seed))
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Fictional benchmark database (demo)")
     ap.add_argument("--out", default=None)
     ap.add_argument("--seed", type=int, default=11)
+    ap.add_argument("--if-missing", action="store_true", help="do nothing when the workbook already exists")
     a = ap.parse_args(argv)
-    print(f"Fictional benchmarks written: {generate(a.out, a.seed)}")
+    target = Path(a.out) if a.out else data_path(load_config()["path"])
+    if a.if_missing and target.exists():
+        print(f"Benchmark workbook kept: {target}")
+        return
+    try:
+        print(f"Fictional benchmarks written: {generate(a.out, a.seed)}")
+    except FileExistsError as e:
+        raise SystemExit(f"STOP: {e}") from None
 
 
 if __name__ == "__main__":

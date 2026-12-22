@@ -3,4 +3,8 @@
 # excluded_deliveries: data deliveries (the `delivery` tags of config/mapping.yaml sources, e.g. round2)
 #   left out of ingestion. `python -m backend.ingestion.run` reads this list by default;
 #   `--exclude-delivery` / `--include-all-deliveries` on the command line override it.
+#
+# data_dir (optional, not set by the dashboard): the client data folder, outside Git, e.g.
+#   data_dir: "~/OneDrive - Firm/Project Orion/footprint-data"   (~ = home folder; relative = from the repo root)
+#   The environment variable FOOTPRINT_DATA_DIR wins over it; default: <repo>/data. See backend/paths.py.
 excluded_deliveries: []

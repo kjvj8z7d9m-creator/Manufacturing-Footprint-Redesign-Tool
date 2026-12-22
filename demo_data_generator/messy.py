@@ -21,6 +21,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from backend.paths import data_dir
+
 from .truth import COUNTRIES, Truth, build_truth
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -300,7 +302,34 @@ def _write_excel(path: Path, sheets: dict[str, pd.DataFrame], title: str | None 
                 ws.cell(row=2, column=1, value="Source: manual extract, not audited")
 
 
-def generate(seed: int = 42, out_root: Path = ROOT / "data") -> dict:
+DEMO_RAW_FILES = {"01_Bottling_volumes_FY25.xlsx", "02_Site_PnL_FY25.xlsx", "03_Product_master.xlsx",
+                  "04_Market_sales_FY25.csv", "05_Line_capacities.xlsx", "06_Logistics_costs.xlsx",
+                  "07_Dry_goods_costs.xlsx", "08_Client_answers_round2.xlsx"}
+DEMO_MARKER = ".demo_data"
+
+
+class ClientDataPresent(RuntimeError):
+    """The target data folder holds files that are not demo files: demo data is never written over them."""
+
+
+def check_safe_target(out_root: Path) -> None:
+    """Refuses to (re)generate the demo data in a data folder that holds client files (the demo generator wipes
+    raw/, templates/ and truth/). A folder is safe when it has no raw file, only demo file names, or the marker
+    written by a previous demo generation."""
+    raw = Path(out_root) / "raw"
+    if (Path(out_root) / DEMO_MARKER).exists() or not raw.exists():
+        return
+    other = sorted(f.name for f in raw.iterdir() if not f.name.startswith(".") and f.name not in DEMO_RAW_FILES)
+    if other:
+        raise ClientDataPresent(
+            f"{raw} holds files that are not demo files ({', '.join(other[:5])}{', ...' if len(other) > 5 else ''}): "
+            "the demo data is never generated over client data. Point FOOTPRINT_DATA_DIR to an empty folder, "
+            "or run the data pipeline on the client files instead.")
+
+
+def generate(seed: int = 42, out_root: Path | None = None) -> dict:
+    out_root = Path(out_root) if out_root is not None else data_dir()
+    check_safe_target(out_root)
     truth = build_truth(seed)
     m = Messer(truth)
     raw, tpl, tru = out_root / "raw", out_root / "templates", out_root / "truth"
@@ -308,6 +337,8 @@ def generate(seed: int = 42, out_root: Path = ROOT / "data") -> dict:
         if d.exists():
             shutil.rmtree(d)
         d.mkdir(parents=True)
+    (out_root / DEMO_MARKER).write_text("Fictional demo data (demo_data_generator). Safe to regenerate.\n",
+                                        encoding="utf-8")
 
     _write_excel(raw / "01_Bottling_volumes_FY25.xlsx", m.volumes_file(),
                  title="Arventis Spirits — Bottled volumes FY2025")
@@ -332,7 +363,10 @@ def generate(seed: int = 42, out_root: Path = ROOT / "data") -> dict:
 
 
 if __name__ == "__main__":
-    man = generate()
-    print("Files generated in data/raw, data/templates, data/truth")
+    try:
+        man = generate()
+    except ClientDataPresent as e:
+        raise SystemExit(f"STOP: {e}") from None
+    print(f"Files generated in {data_dir()}: raw/, templates/, truth/")
     for k, v in man.items():
         print(f"  {k}: " + ", ".join(f"{kk}={len(vv) if isinstance(vv, (list, dict)) else vv}" for kk, vv in v.items()))

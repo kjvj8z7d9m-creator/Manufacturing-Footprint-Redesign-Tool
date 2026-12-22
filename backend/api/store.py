@@ -15,15 +15,35 @@ import pandas as pd
 
 from backend.model.io import load_consolidated
 from backend.optimization import library
+from backend.paths import data_dir, data_path
 
 
 @dataclass(frozen=True)
 class Paths:
+    """Repo root (code + config/) and data folder (client data, outside Git: see backend/paths.py)."""
     root: Path
+    data: Path
+
+    @classmethod
+    def of(cls, root: Path | str, data: Path | str | None = None) -> Paths:
+        """`data` defaults to the data folder resolved by backend/paths.py for this repo root."""
+        return cls(Path(root), Path(data) if data is not None else data_dir(root))
+
+    def resolve(self, rel: Path | str) -> Path:
+        """A path read from config/ (`data/...` → under the data folder, `config/...` → under the repo root)."""
+        return data_path(rel, self.root, self.data)
+
+    @property
+    def reports_dir(self) -> Path:
+        return self.data / "reports"
+
+    @property
+    def lock(self) -> Path:
+        return self.data / ".footprint.lock"
 
     @property
     def consolidated(self) -> Path:
-        return self.root / "data" / "consolidated" / "consolidated.xlsx"
+        return self.data / "consolidated" / "consolidated.xlsx"
 
     @property
     def qa_report(self) -> Path:
@@ -31,7 +51,7 @@ class Paths:
 
     @property
     def model_review(self) -> Path:
-        return self.root / "data" / "model" / "model_review.json"
+        return self.data / "model" / "model_review.json"
 
     @property
     def constraints(self) -> Path:
@@ -43,7 +63,7 @@ class Paths:
 
     @property
     def scenarios_dir(self) -> Path:
-        return self.root / "data" / "scenarios"
+        return self.data / "scenarios"
 
     @property
     def decisions(self) -> Path:

@@ -9,6 +9,7 @@ Training version — **100% fictional data** (invented group "Maison Arventis Sp
 - Rules for the AI writing code: [`CLAUDE.md`](CLAUDE.md)
 - **Moving to the corporate environment** (clean export, Windows install, checklist): [`docs/guide/transfer_to_corporate.md`](docs/guide/transfer_to_corporate.md)
 - **How the tool works** (dashboard, YAML, constraints → equations, Pyomo, determinism): [`docs/guide/how_the_tool_works.md`](docs/guide/how_the_tool_works.md)
+- **Starting a new client project** (client copy, data folder on OneDrive, folder map, what to adapt, run order, checklist): [`docs/guide/new_project_playbook.md`](docs/guide/new_project_playbook.md)
 
 ## Progress
 - [x] P0 — Scoping
@@ -33,6 +34,9 @@ Windows: `start.bat` (same steps and options — not yet tested on Windows).
 
 **Data and results are never synchronised with Git** (`data/` is ignored, see `data/README.md`): syncing the code
 never conflicts with your results, and real client files can never be pushed.
+The data folder can live outside the repo (e.g. a OneDrive folder shared by the team): set `FOOTPRINT_DATA_DIR`
+or `data_dir:` in `config/project.yaml` (`python -m backend.paths` shows the folder used). Paths `data/...` in this
+README then mean that folder. See [`docs/guide/new_project_playbook.md`](docs/guide/new_project_playbook.md).
 
 ## Dashboard
 Pages: **Overview** (readiness; buttons to run the pipeline, the optimisation, the sensitivity analysis, the

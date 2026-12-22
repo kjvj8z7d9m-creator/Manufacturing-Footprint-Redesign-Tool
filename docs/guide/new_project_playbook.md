@@ -1,0 +1,168 @@
+# New client project playbook
+
+> Audience: a consultant starting a new client engagement with the tool, from scratch.
+> Read with: [`how_the_tool_works.md`](how_the_tool_works.md) (what each step does) and
+> [`transfer_to_corporate.md`](transfer_to_corporate.md) (installing on a corporate workstation).
+
+The idea in one sentence: **one copy of the code per client (Git), one data folder per client (outside Git)**.
+The code and `config/` describe *how* the client is modelled; the data folder holds *what* the client sent and
+everything computed from it.
+
+---
+
+## 1. Create the client's copy of the tool
+
+1. Start from the corporate repository (the reference version, fictional data only).
+2. Export a clean copy without history and create a new **private** repository for the client:
+   ```bash
+   ./tools/export_clean_copy.sh            # → dist/footprint-tool-<date>.zip
+   ```
+   Unzip it, `git init -b main`, commit, push to the new repository (steps in `transfer_to_corporate.md` §2).
+   Use a code name for the repository (e.g. `footprint-project-orion`), never the client's name.
+3. Each consultant of the team clones that repository and runs `start.bat` (Windows) or `./start.sh` once — after
+   setting the data folder (§2), so the demo data is not generated where the client data will go.
+
+Improvements that are useful for every client go back to the corporate repository (pull request there), not only
+into the client copy.
+
+---
+
+## 2. Set the data folder
+
+By default the data folder is `<repo>/data` (ignored by Git). For a real engagement, put it **outside the repo**.
+The tool reads, in this order (first match wins; see `backend/paths.py`):
+
+| Where | Example | When to use |
+|---|---|---|
+| Environment variable `FOOTPRINT_DATA_DIR` | Windows: `setx FOOTPRINT_DATA_DIR "%USERPROFILE%\OneDrive - Firm\Orion\footprint-data"` (open a new terminal afterwards). macOS: `export FOOTPRINT_DATA_DIR="$HOME/OneDrive - Firm/Orion/footprint-data"` in `~/.zshrc` | Path that differs from one laptop to the other |
+| `data_dir:` in `config/project.yaml` | `data_dir: "~/OneDrive - Firm/Orion/footprint-data"` (`~` = your home folder) | Same path on every laptop of the team: commit it once in the client repo |
+| Default | `<repo>/data` | Training, demo, a solo project on one laptop |
+
+Check which folder is used: `python -m backend.paths` (it also prints at dashboard start-up, and the API returns it
+in `/api/overview` as `data_dir`). Restart the dashboard after changing the setting.
+
+### Two consultants on the same project (recommended set-up)
+
+- Put the **whole data folder** in a OneDrive / SharePoint folder shared with the team (approved for client data),
+  and point both laptops to it (`data_dir:` in `config/project.yaml` if the path is the same, else the env var).
+- In OneDrive, right-click the folder → **Always keep on this device**: the tool reads files directly and must not
+  wait for "online-only" files to download.
+- **One run at a time.** Every dashboard job (data pipeline, optimisation, Center of Gravity, sensitivity, PowerPoint
+  pack) writes a lock file `<data folder>/.footprint.lock` (who, which computer, since when). While a colleague's
+  job runs, yours is refused with a message naming them. A lock older than 6 hours, or left by a process that no
+  longer runs on your own laptop, is ignored. To remove a lock by hand once you know the other run has ended:
+  `python -m backend.api.locks --release`. OneDrive syncs within seconds, not instantly: say on the team chat when
+  you launch a long run.
+- Runs never overwrite each other: each optimisation run gets its own folder `scenarios/<scenario>-<date-time>/`,
+  each Center of Gravity run `center_of_gravity/<date-time>_<mode>_<n>/`, each baseline `baselines/BL-<date-time>/`.
+- **Never put client data in Git.** What *is* in Git, in `config/`, is the project's modelling: mapping, aliases,
+  assumptions, constraints, decisions. Commit and push those changes so your colleague gets them (pull before you
+  work). Note that `config/validation_decisions.csv` and `config/manual_corrections.csv` contain values and comments
+  about the client's data: they only go to the client's private repository, never to the corporate one.
+- Demo data is generated only in an **empty** data folder: the start scripts and the demo generators refuse to write
+  over a folder that holds client files.
+
+---
+
+## 3. Folder map
+
+`<data>` = the data folder of §2. All paths `data/...` written in `config/` mean `<data>/...`.
+
+| What | Where | Written by |
+|---|---|---|
+| Raw client files (drag and drop on **Project & Data → Import**) | `<data>/raw/` (`paths.raw` in `config/mapping.yaml`) | You / the dashboard upload (xlsx or csv, ≤ 50 MB, never overwritten without confirmation) |
+| Data collection templates (blank, partial, filled) | `<data>/templates/` | Import page / `python -m backend.ingestion.template`; the filled one is named in `paths.template` of `mapping.yaml` |
+| Clean consolidated data (one sheet per table + `_lineage`, `_issues`, `_conflicts`, `_sources`) | `<data>/consolidated/consolidated.xlsx` | Data pipeline (`backend.ingestion.run`) |
+| Validation log and QA report | sheet `VALIDATION_LOG` (and QA sheets) of `consolidated.xlsx`, `<data>/consolidated/qa_report.json` | Data pipeline (`backend.quality.run`) |
+| Validation decisions | `config/validation_decisions.csv` (Git, client repo) | Data quality page |
+| Manual corrections of values | `config/manual_corrections.csv` (Git, client repo) | Data page |
+| Model review (READINESS, constraints, baseline cost) | `<data>/model/model_review.xlsx` + `.json` | Data pipeline (`backend.model.run`) |
+| Approved baselines | `<data>/baselines/<id>/` | Baseline page |
+| Optimisation runs (results.xlsx, results.json, meta.json, model.lp.gz, sensitivity) | `<data>/scenarios/<run_id>/` | Run optimisation page / `backend.optimization.run` |
+| Center of Gravity runs | `<data>/center_of_gravity/<run_id>/` | Center of Gravity page / `backend.location.run` |
+| PowerPoint packs, scenario comparison | `<data>/reports/` | Scenario library / `backend.reporting.deck`, `backend.reporting.compare` |
+| Benchmark database | `<data>/benchmarks/benchmarks.xlsx` (`path` in `config/benchmarks.yaml`) | The team (from the template) — fictional one from `demo_data_generator.benchmarks` |
+| Benchmark template | `<data>/templates/benchmarks_template.xlsx` | Center of Gravity page / `backend.location.benchmarks --template` |
+| Lock file | `<data>/.footprint.lock` | Dashboard jobs (§2) |
+| Demo truth (tests only) | `<data>/truth/` — absent on a client project | `demo_data_generator.messy` |
+
+---
+
+## 4. Adapt the tool to the client
+
+Most adaptations are configuration. Work through this list with the client's data request and first files.
+
+| Topic | File(s) | Config only? |
+|---|---|---|
+| Which client file / sheet / column feeds which table, units, deliveries (`delivery:` tags) | `config/mapping.yaml` | Yes |
+| Site labels that cannot be matched automatically (internal codes) | `config/site_aliases.csv` | Yes |
+| Vocabulary (category, quality, liquid type spellings), countries | `config/reference/vocabulary.yaml`, `countries.csv` | Yes |
+| Completion assumptions (only when no source gives a value; all listed for validation) | `config/assumptions.yaml` | Yes |
+| Quality checks: severities, thresholds | `config/quality.yaml` | Yes |
+| Cost model rules (fixed-cost absorption, line split, ...) | `config/cost_model.yaml` | Yes, for the parameters; a new cost component needs code |
+| Business rules (rules of origin, capacity caps, closure caps, ...) | `config/constraints.yaml` — only `status: validated` rules are applied; new ones start `proposed` | Yes, for the supported types (`backend/model/constraints.py`); a rule of type `custom` is shown as *not supported* and needs code |
+| Scenarios (now / opti / bold, overrides of the register) | `config/scenarios.yaml` | Yes |
+| Solver settings (MIP gap, node budget, time limit), near-optimal alternatives, DC candidates, greenfield caps | `config/optimisation.yaml` | Yes |
+| Objective and run options (net of one-offs vs recurring only, closures allowed, DC layer, greenfield) | Chosen at launch on the **Run optimisation** page (saved in each run's `meta.json`) | Yes |
+| Sensitivity cases | `config/sensitivities.yaml` | Yes |
+| Chain layers and which can be optimised (distillery / bottling / DC) | `config/network.yaml` | Describing the chain is config; a **new decision layer** (e.g. optimising distilleries, a hub layer) needs code in `backend/optimization/model.py` |
+| Center of Gravity settings (archetype, number of sites, candidate regions) | `config/center_of_gravity.yaml` | Yes |
+| Benchmark database (labour, energy, real estate, logistics, archetypes per location) | `<data>/benchmarks/benchmarks.xlsx`, from the template; checks in `config/benchmarks.yaml` | Yes. The shipped workbook is **generic and fictional** (`demo_data_generator/benchmarks.py`): replace it with sourced values before showing any Center of Gravity or greenfield number |
+| Brand (logo) | `config/brand/` | Yes |
+| Another sector (e.g. not spirits): new tables or fields, other product attributes | `backend/model/schemas.py` + spec + tests | **Code** (the data contract). Check `docs/specs/00_scoping.md` first: many sectors fit the same chain with other labels |
+
+Rules: never hard-code a client value in `backend/`; if a situation is not covered by `docs/rules/ingestion_rules.md`,
+flag it in the validation log and decide with the tool lead.
+
+---
+
+## 5. Update or add client data
+
+1. **New or updated file**: drop it on **Project & Data → Import** (or copy it into `<data>/raw/`). Same name =
+   replacement after confirmation. The page shows whether each file is used by `config/mapping.yaml`: a new file is
+   read only once it has a mapping entry.
+2. **A new delivery** (e.g. the client's answers to the validation log): add its sources to `mapping.yaml` with
+   `delivery: round2` (or `round3`, ...) and declare them *before* the older sources of the same type, so they win
+   (rule A20). Include / exclude a delivery on the Import page (`config/project.yaml`).
+3. **One wrong value**: correct it on the **Data** page (author + reason) → `config/manual_corrections.csv`, applied
+   at the next pipeline run as `consultant_correction` and listed in the validation log. Do not edit the
+   consolidated Excel by hand: it is regenerated.
+4. **Re-run the data pipeline** (Overview button, or `python -m backend.ingestion.run && python -m backend.quality.run
+   && python -m backend.model.run`). Validation decisions are kept (`config/validation_decisions.csv`).
+5. Earlier optimisation runs computed on other data are flagged **stale** in the Scenario library (data fingerprint
+   changed); the Baseline page says if the data changed since the last approval. Re-approve, then re-run.
+
+---
+
+## 6. Run an engagement, page by page
+
+Order of the dashboard sidebar. Run times: laptop, fictional demo data (a larger client network takes longer).
+
+| Step | Page | What you do | Run time |
+|---|---|---|---|
+| 0 | **Overview** | Check readiness (READINESS, blocking items, items to validate) and the data folder | — |
+| 1 | **Project & Data → Import** | Download the blank template for the client; drop the client files; check each file feeds a mapping source; choose deliveries; run the data pipeline | ≈ 1 min |
+| 2 | **Project & Data → Data quality** | Go through the validation log with the client (owner client) and internally (owner consultant): validate / reject; send open items back to the client | — |
+| 3 | **Project & Data → Data** | Browse tables, check lineage of a value, correct a value (author + reason) | — |
+| 4 | **Center of Gravity** | Check the benchmark database status; run a full-cost CoG (number of sites free or imposed) and a run optimised on transportation costs only, as a sanity check | — |
+| 5 | **Baseline** | Review today's cost, map and flows with the client; approve a named baseline (checklist) | — |
+| 6 | **Constraints & assumptions** | Workshop with the client (constraints template); set each rule to validated / rejected; review the assumptions | — |
+| 7 | **Optimisation → Run optimisation** | Pick a preset (now / opti / bold), the objective and options (closures, DC layer, greenfield); launch | Now ≈ 1 min, Opti ≈ 7 min, Bold ≈ 9 min; DC layer ≈ +2 min; greenfield ≈ 3 min |
+| 8 | **Scenarios & results → Scenarios & map** | Read each run: savings bridge, map, sites, transfers, near-optimal alternatives; run the sensitivity analysis | sensitivity: one solve per case of `config/sensitivities.yaml` |
+| 9 | **Scenarios & results → Scenario library** | Compare runs, rerun with a change (linked run), archive, download; generate the PowerPoint pack (`<data>/reports/`) | — |
+
+---
+
+## 7. Checklist before showing numbers to the client
+
+- [ ] READINESS = YES; no run stamped *NOT VALIDATED DATA* (`--allow-not-ready` is for demos only).
+- [ ] Validation log: no blocking item; every assumption validated or explicitly accepted by its owner.
+- [ ] Baseline approved and matching the current data (Baseline page); baseline cost reconciled with the client's P&L.
+- [ ] Constraints: every rule discussed with the client is `validated` or `rejected`; no mandatory `custom` rule left
+      unmodelled (shown on every SUMMARY as "Client rules NOT modelled").
+- [ ] Runs not stale (Scenario library), solver status optimal within the MIP gap, "Reproducible" = yes
+      (`python -m backend.optimization.check --scenario opti` if in doubt).
+- [ ] Sensitivity run on the recommended scenario: the recommendation holds on the main assumptions.
+- [ ] Benchmark database sourced (not the fictional one) if a Center of Gravity or greenfield result is shown.
+- [ ] Pack generated from the final runs; numbers on slides match `results.xlsx`.
+- [ ] No client data in Git (`git status` clean of data files; data folder outside the repo).

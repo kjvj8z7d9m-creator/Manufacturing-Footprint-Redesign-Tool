@@ -19,6 +19,7 @@ import pandas as pd
 import yaml
 
 from backend.model.schemas import TABLE_ORDER, TABLES, TableSpec
+from backend.paths import data_path
 
 from . import corrections as corr
 from . import normalize as nz
@@ -71,7 +72,7 @@ class _Ctx:
 # --------------------------------------------------------------------------- #
 def _path(ctx: _Ctx, template: str) -> Path:
     p = ctx.mapping.get("paths", {})
-    return ctx.root / template.format(raw=p.get("raw", "data/raw"), template=p.get("template", ""))
+    return data_path(template.format(raw=p.get("raw", "data/raw"), template=p.get("template", "")), ctx.root)
 
 
 def _read(ctx: _Ctx, src: dict) -> list[tuple[str, pd.DataFrame, int]]:

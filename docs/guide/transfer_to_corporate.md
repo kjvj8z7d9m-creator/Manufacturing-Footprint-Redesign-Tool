@@ -51,7 +51,8 @@ no `node_modules`. Check the content before copying it (see §4).
 - [ ] `data/` is absent from the commit (it is git-ignored) and `config/manual_corrections.csv`,
       `config/validation_decisions.csv` hold no real data.
 - [ ] Real client files stay outside the repository and outside synced folders (SharePoint / OneDrive) not approved
-      for it; put them in `data/raw/` locally only.
+      for it: keep them in the data folder (`data/` locally, or a team folder set with `FOOTPRINT_DATA_DIR`, see
+      [`new_project_playbook.md`](new_project_playbook.md) §2).
 - [ ] `config/brand/` holds only approved logo files.
 
 ## 5. Working with GitHub Copilot
@@ -65,4 +66,5 @@ code.
 
 Develop and test on the personal repository (fictional data only), then bring a new version to the corporate
 repository with a new clean export (§1) copied over the folder, or by cherry-picking commits. Client-specific
-adaptations happen in a copy of the corporate repository per client (see `docs/specs/00_scoping.md`).
+adaptations happen in a copy of the corporate repository per client: step by step in
+[`new_project_playbook.md`](new_project_playbook.md) (client copy, shared data folder, what to adapt, run order).

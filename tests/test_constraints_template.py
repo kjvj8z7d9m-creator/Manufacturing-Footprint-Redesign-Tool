@@ -41,7 +41,7 @@ def test_template_roundtrip(tmp_path):
 def test_import_api_adds_proposed_custom_rules(tmp_path):
     root = tmp_path / "app"
     shutil.copytree(ROOT / "config", root / "config")
-    c = TestClient(create_app(root))
+    c = TestClient(create_app(root, data_dir=root / "data"))
     assert c.get("/api/constraints/template").content[:2] == b"PK"
     filled = tmp_path / "filled.xlsx"
     with pd.ExcelWriter(filled) as xw:

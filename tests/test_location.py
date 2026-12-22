@@ -29,9 +29,9 @@ from backend.location.run import run as cog_run
 from backend.model.io import Consolidated
 from backend.optimization.model import write_lp
 from demo_data_generator import benchmarks as demo
-from tests._truth import ROOT
+from tests._truth import DATA, ROOT
 
-CONSOLIDATED = ROOT / "data" / "consolidated" / "consolidated.xlsx"
+CONSOLIDATED = DATA / "consolidated" / "consolidated.xlsx"
 needs_pipeline = pytest.mark.skipif(not CONSOLIDATED.exists(), reason="demo pipeline outputs not built")
 
 
@@ -307,8 +307,8 @@ def test_job_spec_to_cli_args():
 def test_api_location_endpoints(tmp_path):
     root = tmp_path / "root"
     shutil.copytree(ROOT / "config", root / "config")
-    shutil.copytree(ROOT / "data" / "consolidated", root / "data" / "consolidated")
-    c = TestClient(create_app(root))
+    shutil.copytree(DATA / "consolidated", root / "data" / "consolidated")
+    c = TestClient(create_app(root, data_dir=root / "data"))
     st = c.get("/api/location/benchmarks").json()
     assert st["exists"] is False and st["status"] == "missing"
     demo.generate(root / "data" / "benchmarks" / "benchmarks.xlsx")

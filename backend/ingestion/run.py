@@ -16,6 +16,7 @@ from pathlib import Path
 
 import yaml
 
+from backend.paths import data_path, display
 from backend.quality import decisions
 
 from . import project
@@ -36,7 +37,7 @@ def main(argv=None):
     args = ap.parse_args(argv)
 
     mapping = yaml.safe_load(Path(args.mapping).read_text(encoding="utf-8"))
-    out = Path(args.out) if args.out else ROOT / mapping["paths"]["output"]
+    out = Path(args.out) if args.out else data_path(mapping["paths"]["output"])
     n = decisions.harvest(out)  # keep the decisions typed in the previous Excel before overwriting it
     if n:
         print(f"{n} validation decision(s) saved to config/validation_decisions.csv")
@@ -51,7 +52,7 @@ def main(argv=None):
     res = run(args.mapping, exclude_deliveries=tuple(excluded))
     write_consolidated(res, out)
 
-    print(f"Consolidated Excel: {out.relative_to(ROOT) if out.is_relative_to(ROOT) else out}")
+    print(f"Consolidated Excel: {display(out)}")
     for name, df in res.tables.items():
         incomplete = (df["comment"] != "").sum()
         print(f"  {name:22s} {len(df):6d} rows" + (f"   ({incomplete} incomplete)" if incomplete else ""))

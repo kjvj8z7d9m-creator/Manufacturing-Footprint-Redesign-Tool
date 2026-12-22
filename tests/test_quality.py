@@ -18,7 +18,7 @@ from backend.model.io import Consolidated, load_consolidated
 from backend.model.schemas import TABLES
 from backend.quality.report import run_quality, write_report
 from demo_data_generator.messy import generate
-from tests._truth import ROUND1
+from tests._truth import DATA, ROUND1
 
 ROOT = Path(__file__).resolve().parents[1]
 XLSX = Path(tempfile.mkdtemp(prefix="qa_round1_")) / "consolidated.xlsx"   # never the repo's Excel
@@ -161,7 +161,7 @@ def test_clean_data_raises_no_blocking_finding():
     """Guard against false positives: on the truth (clean data) no check is blocking."""
     tables = {}
     for name, spec in TABLES.items():
-        df = pd.read_csv(ROOT / "data" / "truth" / f"{name}.csv", keep_default_na=False, na_values=[""])
+        df = pd.read_csv(DATA / "truth" / f"{name}.csv", keep_default_na=False, na_values=[""])
         for f in spec.fields:
             if f not in df:
                 df[f] = pd.NA

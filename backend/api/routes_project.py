@@ -1,6 +1,7 @@
 """Dashboard API — Project & Data and Baseline pages (backlog steps 6 and 7).
 
 Registered by `create_app` (one line in app.py). What these endpoints write, and nothing else:
+Paths `data/...` below are under the data folder (backend/paths.py: FOOTPRINT_DATA_DIR, default <repo>/data).
 - `data/raw/<file>`              client files uploaded from the dashboard (xlsx / csv, ≤ 50 MB, sanitised name,
                                  never overwritten without `overwrite=true`);
 - `data/templates/Data_collection_template_blank.xlsx`  blank template generated from the data contract;
@@ -30,6 +31,7 @@ from backend.ingestion import project as proj
 from backend.ingestion.template import write_blank_template
 from backend.model.network import sankey
 from backend.model.schemas import TABLES
+from backend.paths import display
 
 from .jobs import JobManager
 from .store import Paths, Store, clean
@@ -85,21 +87,21 @@ def register(app: FastAPI, paths: Paths, store: Store, jobs: JobManager) -> None
     root = paths.root
     project_yaml = root / "config" / "project.yaml"
     mapping_path = root / "config" / "mapping.yaml"
-    baselines_dir = root / "data" / "baselines"
+    baselines_dir = paths.data / "baselines"
 
     def mapping() -> dict:
         return yaml.safe_load(mapping_path.read_text(encoding="utf-8")) or {}
 
     def dirs(m: dict) -> tuple[Path, Path, Path]:
         p = m.get("paths", {})
-        raw = root / p.get("raw", "data/raw")
-        tpl = root / p.get("template", "data/templates/template.xlsx")
-        cor = root / p.get("manual_corrections", "config/manual_corrections.csv")
+        raw = paths.resolve(p.get("raw", "data/raw"))
+        tpl = paths.resolve(p.get("template", "data/templates/template.xlsx"))
+        cor = paths.resolve(p.get("manual_corrections", "config/manual_corrections.csv"))
         return raw, tpl, cor
 
     def source_file(m: dict, src: dict) -> Path:
         p = m.get("paths", {})
-        return root / src["file"].format(raw=p.get("raw", "data/raw"), template=p.get("template", ""))
+        return paths.resolve(src["file"].format(raw=p.get("raw", "data/raw"), template=p.get("template", "")))
 
     def file_entry(f: Path) -> dict:
         st = f.stat()
@@ -147,10 +149,9 @@ def register(app: FastAPI, paths: Paths, store: Store, jobs: JobManager) -> None
                 srcs = by_file.get(f.resolve(), [])
                 files.append(dict(file_entry(f), sources=srcs, used_by_mapping=bool(srcs),
                                   excluded=bool(srcs) and all(s["delivery"] in excluded for s in srcs)))
-        missing = [dict(file=str(p.relative_to(root.resolve())) if p.is_relative_to(root.resolve()) else p.name,
-                        sources=[s["id"] for s in srcs])
+        missing = [dict(file=display(p, root, paths.data), sources=[s["id"] for s in srcs])
                    for p, srcs in by_file.items() if not p.exists()]
-        return dict(raw_dir=str(raw.relative_to(root)), max_upload_mb=MAX_UPLOAD_BYTES // (1024 * 1024),
+        return dict(raw_dir=display(raw, root, paths.data), raw_dir_abs=str(raw), max_upload_mb=MAX_UPLOAD_BYTES // (1024 * 1024),
                     extensions=list(ALLOWED_EXTENSIONS), files=files, missing=missing)
 
     @app.post("/api/project/files", status_code=201)

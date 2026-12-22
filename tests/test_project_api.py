@@ -13,22 +13,22 @@ from fastapi.testclient import TestClient
 
 from backend.api.app import create_app
 from backend.model.network import sankey
-from tests._truth import ROOT
+from tests._truth import DATA, ROOT
 
 XLSX = b"PK\x03\x04" + b"0" * 100
 
 
 @pytest.fixture(scope="module")
 def env(tmp_path_factory):
-    if not (ROOT / "data" / "raw" / "08_Client_answers_round2.xlsx").exists():   # wiped by the round-1 tests
+    if not (DATA / "raw" / "08_Client_answers_round2.xlsx").exists():   # wiped by the round-1 tests
         from demo_data_generator.client_answers import generate
         generate()
     root = tmp_path_factory.mktemp("project_api")
     shutil.copytree(ROOT / "config", root / "config")
     for d in ("consolidated", "model", "raw", "templates"):
-        if (ROOT / "data" / d).exists():
-            shutil.copytree(ROOT / "data" / d, root / "data" / d)
-    return root, TestClient(create_app(root))
+        if (DATA / d).exists():
+            shutil.copytree(DATA / d, root / "data" / d)
+    return root, TestClient(create_app(root, data_dir=root / "data"))
 
 
 # ---------------------------------------------------------------- templates

@@ -6,6 +6,9 @@ REM   start.bat --update        also fetch the latest version of the code first 
 REM   start.bat --port 8001     use another port
 REM Python environment: conda env "footprint" if conda is available, else a local .venv (Python 3.11+ needed).
 REM Nothing is ever killed: if the port is busy, the script stops and says so.
+REM Data folder: <repo>\data by default. Another folder (e.g. OneDrive shared with the team):
+REM   setx FOOTPRINT_DATA_DIR "%USERPROFILE%\OneDrive - Firm\Client X\footprint-data"  (new terminal after setx)
+REM   or data_dir: in config\project.yaml. Demo data is only generated in an EMPTY data folder.
 REM NOTE: not yet tested on a Windows machine.
 REM ===========================================================================
 setlocal
@@ -56,16 +59,23 @@ if "%UPDATE%"=="1" (
 echo [4/6] Packages
 python -m pip install -q -r requirements.txt || goto :error
 
-if not exist data\consolidated\consolidated.xlsx (
+python -m backend.paths
+for /f "delims=" %%s in ('python -m backend.paths --state') do set DATA_STATE=%%s
+if "%DATA_STATE%"=="empty" (
   echo [5/6] No data yet: generating the fictional demo data and running the pipeline...
   python -m demo_data_generator.messy || goto :error
   python -m demo_data_generator.client_answers || goto :error
-  python -m demo_data_generator.benchmarks || goto :error
+  python -m demo_data_generator.benchmarks --if-missing || goto :error
   python -m backend.ingestion.run || goto :error
   python -m backend.quality.run || goto :error
   python -m backend.model.run || goto :error
+) else if "%DATA_STATE%"=="client_files" (
+  echo [5/6] Client files found but no consolidated data: running the data pipeline ^(no demo data^)
+  python -m backend.ingestion.run || echo WARNING: the pipeline stopped - fix it from the dashboard
+  python -m backend.quality.run
+  python -m backend.model.run
 ) else (
-  echo [5/6] Data found ^(data\consolidated^)
+  echo [5/6] Data found
 )
 
 echo [6/6] Dashboard - keep this window open, Ctrl+C to stop

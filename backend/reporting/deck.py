@@ -37,10 +37,11 @@ from pptx.oxml.ns import qn  # noqa: E402
 from pptx.util import Emu, Inches, Pt  # noqa: E402
 
 from backend.optimization import library  # noqa: E402
+from backend.paths import data_dir  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-SCEN_DIR = ROOT / "data" / "scenarios"
-OUT_DIR = ROOT / "data" / "reports"
+SCEN_DIR = data_dir() / "scenarios"
+OUT_DIR = data_dir() / "reports"
 LAND = ROOT / "config" / "reference" / "land_110m.geojson"
 
 # Strategy& palette (brand system of the firm template) and semantic map roles (same as the dashboard map)

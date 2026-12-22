@@ -34,6 +34,7 @@ import pandas as pd
 from backend.ingestion.engine import run as ingest
 from backend.ingestion.export import write_consolidated
 from backend.model.io import load_consolidated
+from backend.paths import data_dir, display
 from backend.quality.report import run_quality
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -76,7 +77,7 @@ def round1_validation_log(root: Path = ROOT) -> pd.DataFrame:
 
 
 def _truth(root: Path) -> dict[str, pd.DataFrame]:
-    t = root / "data" / "truth"
+    t = data_dir(root) / "truth"
     return {name: pd.read_csv(t / f"{name}.csv", keep_default_na=False, na_values=[""])
             for name in ("sites", "products", "lines", "dry_goods_cost", "transport_rates", "demand",
                          "baseline_allocation")}
@@ -218,13 +219,15 @@ def build_answers(log: pd.DataFrame, truth: dict, seed: int = 8) -> tuple[dict[s
 
 def generate(root: Path = ROOT, seed: int = 8) -> dict:
     root = Path(root)
+    from .messy import check_safe_target
+    check_safe_target(data_dir(root))
     log = round1_validation_log(root)
     sheets, manifest = build_answers(log, _truth(root), seed)
-    path = root / "data" / "raw" / OUT_NAME
+    path = data_dir(root) / "raw" / OUT_NAME
     with pd.ExcelWriter(path, engine="openpyxl") as xw:
         for name, df in sheets.items():
             df.to_excel(xw, sheet_name=name, index=False)
-    mpath = root / "data" / "truth" / "_client_answers_manifest.json"
+    mpath = data_dir(root) / "truth" / "_client_answers_manifest.json"
     mpath.write_text(json.dumps(manifest, indent=1, default=str), encoding="utf-8")
     return dict(path=path, manifest=manifest)
 
@@ -232,7 +235,7 @@ def generate(root: Path = ROOT, seed: int = 8) -> dict:
 def main():
     res = generate()
     s = res["manifest"]["summary"]
-    print(f"Client answers (round 2): {res['path'].relative_to(ROOT)}")
+    print(f"Client answers (round 2): {display(res['path'])}")
     print(f"  items of category missing_data / conflict : {s['items']}")
     print(f"  answered                                  : {s['answered']}")
     print(f"  resolved by a rule once inputs are given  : {s['derived']}")

@@ -10,6 +10,10 @@
 #        2) check that the port is free (nothing is ever killed)   3) optional git pull
 #        4) install / update the packages   5) demo data + pipeline if there is no data yet
 #        6) start the dashboard (Ctrl+C to stop)
+#
+# Data folder: <repo>/data by default. To use another folder (e.g. a OneDrive folder shared with the team):
+#   export FOOTPRINT_DATA_DIR="$HOME/OneDrive - Firm/Client X/footprint-data"   (or data_dir: in config/project.yaml)
+# Demo data is only generated in an EMPTY data folder: client files are never overwritten.
 # =============================================================================
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -67,18 +71,26 @@ fi
 say "4/6 Packages"
 python -m pip install -q -r requirements.txt
 
-if [ ! -f data/consolidated/consolidated.xlsx ]; then
+DATA_DIR="$(python -m backend.paths --dir)"
+DATA_STATE="$(python -m backend.paths --state)"
+echo "Data folder: $(python -m backend.paths)"
+if [ "$DATA_STATE" = "empty" ]; then
   say "5/6 No data yet: generating the fictional demo data and running the pipeline (≈ 1 min)"
   python -m demo_data_generator.messy
   python -m demo_data_generator.client_answers
-  python -m demo_data_generator.benchmarks
+  python -m demo_data_generator.benchmarks --if-missing
   python -m backend.ingestion.run
   python -m backend.quality.run
   python -m backend.model.run
+elif [ "$DATA_STATE" = "client_files" ]; then
+  say "5/6 Client files found but no consolidated data: running the data pipeline (no demo data)"
+  python -m backend.ingestion.run || echo "WARNING: the pipeline stopped (mapping to complete?) — fix it from the dashboard"
+  python -m backend.quality.run || true
+  python -m backend.model.run || true
 else
-  say "5/6 Data found (data/consolidated)"
+  say "5/6 Data found ($DATA_DIR/consolidated)"
 fi
-if ! ls data/scenarios/*/results.json >/dev/null 2>&1; then
+if ! ls "$DATA_DIR"/scenarios/*/results.json >/dev/null 2>&1; then
   echo "No scenario computed yet: in the dashboard, Overview → Run optimisation (≈ 10 min for the 3 scenarios)."
 fi
 

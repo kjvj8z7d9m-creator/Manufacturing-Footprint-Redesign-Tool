@@ -39,6 +39,8 @@ from openpyxl.comments import Comment
 from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
 
+from backend.paths import data_path
+
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_CFG = ROOT / "config" / "benchmarks.yaml"
 COUNTRIES_PATH = ROOT / "config" / "reference" / "countries.csv"
@@ -302,7 +304,7 @@ def load_benchmarks(path: Path | str | None = None, cfg: dict | None = None,
                     countries_path: Path | str = COUNTRIES_PATH) -> Benchmarks:
     """Reads a filled workbook into typed tables (money in EUR) and validates it. Never fills a value."""
     cfg = cfg or load_config()
-    path = Path(path) if path else ROOT / cfg.get("path", "data/benchmarks/benchmarks.xlsx")
+    path = Path(path) if path else data_path(cfg.get("path", "data/benchmarks/benchmarks.xlsx"))
     sev = cfg.get("severity", {})
     ranges = cfg.get("ranges", {})
     levels = set(cfg.get("confidence_levels", ["high", "medium", "low"]))
@@ -469,7 +471,7 @@ def main(argv=None):
     args = ap.parse_args(argv)
     cfg = load_config()
     if args.template is not None:
-        out = write_workbook(Path(args.template) if args.template else ROOT / cfg["template_path"])
+        out = write_workbook(Path(args.template) if args.template else data_path(cfg["template_path"]))
         print(f"Template written: {out}")
     if args.check is not None or args.template is None:
         b = load_benchmarks(args.check or None, cfg)

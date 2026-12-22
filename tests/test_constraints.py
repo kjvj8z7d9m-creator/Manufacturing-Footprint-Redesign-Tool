@@ -5,7 +5,7 @@ import pandas as pd
 import yaml
 
 from backend.model.constraints import Constraint, Register, compile_constraints, load_register
-from tests._truth import ROOT, copy_of, truth
+from tests._truth import DATA, copy_of, truth
 
 
 def _compiled(data=None, register=None):
@@ -20,7 +20,7 @@ def test_register_loads_without_errors():
 
 
 def test_invalid_constraints_are_rejected(tmp_path=None):
-    p = ROOT / "data" / "_tmp_constraints.yaml"
+    p = DATA / "_tmp_constraints.yaml"
     p.write_text(yaml.safe_dump({"constraints": [
         {"id": "X1", "type": "teleport_bottles", "status": "validated"},
         {"id": "X2", "type": "origin_rule", "scope": {"origin_tag": "cognac"}, "status": "validated"},

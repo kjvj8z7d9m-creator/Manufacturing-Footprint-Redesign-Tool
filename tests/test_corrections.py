@@ -14,7 +14,7 @@ from backend.ingestion.engine import run
 from backend.ingestion.template import write_blank_template
 from backend.model.schemas import SOURCE_TYPES, TABLES
 from backend.quality.validation import build_validation_log
-from tests._truth import ROOT
+from tests._truth import DATA
 
 
 def _write(path, rows):
@@ -24,7 +24,7 @@ def _write(path, rows):
 
 @pytest.fixture(scope="module")
 def corrected(tmp_path_factory):
-    if not (ROOT / "data" / "raw" / "08_Client_answers_round2.xlsx").exists():
+    if not (DATA / "raw" / "08_Client_answers_round2.xlsx").exists():
         from demo_data_generator.client_answers import generate
         generate()
     p = _write(tmp_path_factory.mktemp("corr") / "manual_corrections.csv", [

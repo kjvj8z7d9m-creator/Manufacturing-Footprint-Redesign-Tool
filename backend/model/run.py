@@ -25,10 +25,15 @@ import yaml
 from openpyxl.styles import Font, PatternFill
 from openpyxl.utils import get_column_letter
 
+from backend.paths import data_dir, display
+
 from .constraints import compile_constraints, load_register
 from .costs import baseline_cost, load_cost_rules, unit_costs
 from .io import ROOT, load_consolidated
 from .network import baseline_network, fg_flows_by_site_dc
+
+DEFAULT_XLSX = data_dir() / "consolidated" / "consolidated.xlsx"
+DEFAULT_OUT = data_dir() / "model"
 
 HEADER_FILL = PatternFill("solid", fgColor="1F3864")
 STATUS_FILL = {"validated": "C6EFCE", "proposed": "FFE699", "to_validate": "FFE699", "disabled": "D9D9D9",
@@ -84,8 +89,8 @@ def _write(xw, name: str, df: pd.DataFrame, status_col: str | None = None, width
     ws.auto_filter.ref = ws.dimensions
 
 
-def run(xlsx: Path | str = ROOT / "data" / "consolidated" / "consolidated.xlsx",
-        out_dir: Path | str = ROOT / "data" / "model", register_path: Path | str | None = None) -> dict:
+def run(xlsx: Path | str = DEFAULT_XLSX,
+        out_dir: Path | str = DEFAULT_OUT, register_path: Path | str | None = None) -> dict:
     data = load_consolidated(xlsx)
     reg = load_register(register_path) if register_path else load_register()
     comp = compile_constraints(data, reg)
@@ -140,10 +145,10 @@ def run(xlsx: Path | str = ROOT / "data" / "consolidated" / "consolidated.xlsx",
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Constraint register + cost model review")
-    ap.add_argument("--xlsx", default=str(ROOT / "data" / "consolidated" / "consolidated.xlsx"))
+    ap.add_argument("--xlsx", default=str(DEFAULT_XLSX))
     args = ap.parse_args(argv)
     res = run(args.xlsx)
-    print(f"Model review: {Path(res['path']).relative_to(ROOT)}")
+    print(f"Model review: {display(Path(res['path']))}")
     print(res["readiness"].to_string(index=False))
     print()
     print(res["baseline"].totals.assign(M_eur=lambda d: (d.eur_known_sites / 1e6).round(1))

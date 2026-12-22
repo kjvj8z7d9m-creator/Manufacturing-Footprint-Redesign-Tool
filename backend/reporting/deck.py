@@ -31,10 +31,11 @@ from pptx.enum.text import MSO_ANCHOR, PP_ALIGN  # noqa: E402
 from pptx.util import Emu, Inches, Pt  # noqa: E402
 
 from backend.optimization import library  # noqa: E402
+from backend.paths import data_dir  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-SCEN_DIR = ROOT / "data" / "scenarios"
-OUT_DIR = ROOT / "data" / "reports"
+SCEN_DIR = data_dir() / "scenarios"
+OUT_DIR = data_dir() / "reports"
 LAND = ROOT / "config" / "reference" / "land_110m.geojson"
 
 # palette (same identity as the dashboard; role colours validated for colour-blind readers)

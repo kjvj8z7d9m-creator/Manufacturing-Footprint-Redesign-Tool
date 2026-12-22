@@ -24,6 +24,7 @@ import yaml
 
 from backend.model.io import ROOT
 from backend.model.run import run as model_review
+from backend.paths import data_path
 
 from . import library
 from .model import Instance, baseline_solution, build_instance, build_model, is_reproducible, solve
@@ -77,7 +78,7 @@ def run_sensitivity(scenario: str | None = None, xlsx: Path | str = DEFAULT_XLSX
     scenario = scenario or scfg.get("scenario", "opti")
     cases = cases if cases is not None else scfg.get("cases", [])
     opt_cfg = opt_cfg or load_config()
-    out_root = Path(out_root) if out_root else ROOT / opt_cfg.get("scenario", {}).get("output_dir", "data/scenarios")
+    out_root = Path(out_root) if out_root else data_path(opt_cfg.get("scenario", {}).get("output_dir", "data/scenarios"))
     # the analysis is attached to a run of the library: a run id, or the newest run of a scenario name
     run_dir = library.resolve(out_root, scenario)
     if run_dir is not None:

@@ -14,7 +14,7 @@ from backend.api.app import create_app
 from backend.api.jobs import commands
 from backend.optimization import library
 from backend.reporting.compare import comparison_tables, write_comparison
-from tests._truth import ROOT
+from tests._truth import DATA, ROOT
 
 
 def fake_run(root: Path, run_id: str, scenario: str, created: str, savings: float, fingerprint: str = "fp1",
@@ -113,9 +113,9 @@ def api(root, tmp_path):
     app_root = tmp_path / "app"
     shutil.copytree(ROOT / "config", app_root / "config")
     shutil.copytree(root, app_root / "data" / "scenarios")
-    if (ROOT / "data" / "consolidated").exists():
-        shutil.copytree(ROOT / "data" / "consolidated", app_root / "data" / "consolidated")
-    return app_root, TestClient(create_app(app_root))
+    if (DATA / "consolidated").exists():
+        shutil.copytree(DATA / "consolidated", app_root / "data" / "consolidated")
+    return app_root, TestClient(create_app(app_root, data_dir=app_root / "data"))
 
 
 def test_runs_api(api):

@@ -24,9 +24,10 @@ from pydantic import BaseModel
 from backend.model.constraints import CONSTRAINT_TYPES, PRODUCT_KEYS, SITE_KEYS
 from backend.model.schemas import TABLES
 from backend.optimization import library
+from backend.paths import configured_data_dir
 from backend.quality import decisions as dec
 
-from . import register, routes_constraints, routes_export, routes_location, routes_project, routes_runs
+from . import locks, register, routes_constraints, routes_export, routes_location, routes_project, routes_runs
 from .jobs import JobManager
 from .store import Paths, Store, clean, records
 
@@ -90,10 +91,13 @@ def _quiet(fn) -> None:
         pass
 
 
-def create_app(root: Path | str = ROOT) -> FastAPI:
-    paths = Paths(Path(root))
+def create_app(root: Path | str = ROOT, data_dir: Path | str | None = None) -> FastAPI:
+    """`root`: repo root (code + config/). `data_dir`: client data folder; default resolved by backend/paths.py
+    (FOOTPRINT_DATA_DIR, then `data_dir:` in config/project.yaml, then <root>/data)."""
+    paths = Paths.of(root, data_dir)
+    data_source = "argument" if data_dir is not None else configured_data_dir(paths.root)[1]
     store = Store(paths)
-    jobs = JobManager(paths.root)
+    jobs = JobManager(paths.root, paths.data)
     # warm the data-fingerprint cache (first call hashes the consolidated data: ~2 s) so pages load fast
     threading.Thread(target=lambda: _quiet(store.data_fingerprint), daemon=True).start()
     app = FastAPI(title="Manufacturing footprint redesign tool", version="0.5")
@@ -125,7 +129,8 @@ def create_app(root: Path | str = ROOT) -> FastAPI:
             baseline_totals=(rv or {}).get("baseline_totals", []),
             to_validate=int((log.status == "to_validate").sum()) if len(log) else 0,
             blocking=int((log.severity == "blocking").sum()) if len(log) else 0,
-            scenarios=_scenario_list(store, paths), running_job=_running_view()))
+            scenarios=_scenario_list(store, paths), running_job=_running_view(),
+            data_dir=str(paths.data), data_dir_source=data_source, data_lock=locks.read(paths.lock)))
 
     # ------------------------------------------------------------------ data
     @app.get("/api/data/tables")
@@ -253,15 +258,15 @@ def create_app(root: Path | str = ROOT) -> FastAPI:
     # ------------------------------------------------------------------ reports (PowerPoint packs)
     @app.get("/api/reports")
     def reports():
-        d = paths.root / "data" / "reports"
+        d = paths.reports_dir
         files = sorted(d.glob("*.pptx"), key=lambda p: p.stat().st_mtime, reverse=True) if d.exists() else []
         return [dict(name=f.name, size_kb=round(f.stat().st_size / 1024), modified=datetime.fromtimestamp(
             f.stat().st_mtime).strftime("%Y-%m-%d %H:%M")) for f in files]
 
     @app.get("/api/reports/{fname}")
     def report_file(fname: str):
-        f = paths.root / "data" / "reports" / fname
-        if f.suffix != ".pptx" or not f.exists() or not f.resolve().is_relative_to((paths.root / "data" / "reports").resolve()):
+        f = paths.reports_dir / fname
+        if f.suffix != ".pptx" or not f.exists() or not f.resolve().is_relative_to(paths.reports_dir.resolve()):
             raise HTTPException(404, "report not found")
         return FileResponse(f, filename=f.name,
                             media_type="application/vnd.openxmlformats-officedocument.presentationml.presentation")

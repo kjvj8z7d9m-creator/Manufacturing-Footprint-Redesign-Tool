@@ -564,6 +564,17 @@ one row per candidate: location_id, country, region, city, lat, lon, `annual_sit
 `df.attrs["exclusions"]`. Contract documented in the docstring of `backend/location/cog.py`; the integration into
 the network MIP is step 12.
 
+## 7quinquies. Data folder and shared use (2026-12-22)
+
+- The client data folder is resolved in one place, `backend/paths.py`: env var `FOOTPRINT_DATA_DIR`, else
+  `data_dir:` in `config/project.yaml`, else `<repo>/data`. Paths `data/...` in `config/` are relative to it; other
+  relative paths stay relative to the repo root. The API returns it in `/api/overview` (`data_dir`, `data_dir_source`).
+- Dashboard jobs hold a lock file `<data>/.footprint.lock` (host, user, pid, started_at, job) while they run
+  (`backend/api/locks.py`): a fresh lock held by another process or computer refuses the job (HTTP 409); stale after
+  6 h, or at once when its process no longer runs on this computer. Subprocesses get the dashboard's data folder.
+- Demo data is generated only in an empty folder, or one holding demo files only (`demo_data_generator.messy`
+  refuses otherwise). Consultant guide: `docs/guide/new_project_playbook.md`.
+
 ## 8. Architecture and phases
 
 ```

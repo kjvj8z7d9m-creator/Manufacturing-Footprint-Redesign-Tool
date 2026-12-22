@@ -36,6 +36,7 @@ from backend.model.costs import dc_network
 from backend.model.io import ROOT
 from backend.model.run import run as model_review
 from backend.model.schemas import TABLES
+from backend.paths import data_dir, data_path
 
 from . import library
 from .model import (
@@ -54,7 +55,7 @@ from .model import (
 )
 from .results import NOT_VALIDATED, write_results
 
-DEFAULT_XLSX = ROOT / "data" / "consolidated" / "consolidated.xlsx"
+DEFAULT_XLSX = data_dir() / "consolidated" / "consolidated.xlsx"
 DEFAULT_CFG = ROOT / "config" / "optimisation.yaml"
 DEFAULT_SCENARIOS = ROOT / "config" / "scenarios.yaml"
 
@@ -251,7 +252,7 @@ def run(scenario: str | None = None, xlsx: Path | str = DEFAULT_XLSX, register_p
     settings = check_settings(settings or {})
     xlsx = Path(xlsx)
     scenario = scenario or cfg.get("scenario", {}).get("default_name", "base")
-    out_root = Path(out_root) if out_root else ROOT / cfg.get("scenario", {}).get("output_dir", "data/scenarios")
+    out_root = Path(out_root) if out_root else data_path(cfg.get("scenario", {}).get("output_dir", "data/scenarios"))
     if parent is not None and library.resolve(out_root, parent) is None:
         raise ValueError(f"parent run '{parent}' not found in {out_root}")
     if run_id is not None and not library.valid_id(run_id):

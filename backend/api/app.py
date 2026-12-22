@@ -28,6 +28,7 @@ from backend.paths import configured_data_dir
 from backend.quality import decisions as dec
 
 from . import (
+    freshness,
     locks,
     register,
     routes_assistant,
@@ -109,6 +110,10 @@ def create_app(root: Path | str = ROOT, data_dir: Path | str | None = None) -> F
     jobs = JobManager(paths.root, paths.data)
     # warm the data-fingerprint cache (first call hashes the consolidated data: ~2 s) so pages load fast
     threading.Thread(target=lambda: _quiet(store.data_fingerprint), daemon=True).start()
+    refresher = freshness.AutoRefresher(paths, jobs)
+    if freshness.auto_refresh_enabled(paths.root):
+        refresher.start()
+
     app = FastAPI(title="Manufacturing footprint redesign tool", version="0.5")
     app.add_middleware(CORSMiddleware, allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
                        allow_methods=["*"], allow_headers=["*"])
@@ -127,6 +132,17 @@ def create_app(root: Path | str = ROOT, data_dir: Path | str | None = None) -> F
         job = jobs.running()
         return job.view(20) if job else None
 
+    @app.get("/api/data/freshness")
+    def data_freshness():
+        return clean(dict(freshness.state(paths), last_auto=refresher.last_message))
+
+    @app.post("/api/data/refresh")
+    def data_refresh():
+        try:
+            return jobs.start("pipeline").view()
+        except RuntimeError as e:
+            raise HTTPException(409, str(e)) from e
+
     @app.get("/api/overview")
     def overview():
         qa, rv = store.qa(), store.review()
@@ -134,6 +150,7 @@ def create_app(root: Path | str = ROOT, data_dir: Path | str | None = None) -> F
         log = _with_decisions(log, paths) if len(log) else log
         return clean(dict(
             quality_status=(qa or {}).get("status"), quality_generated_at=(qa or {}).get("generated_at"),
+            freshness=freshness.state(paths),
             ready=(rv or {}).get("ready"), readiness=(rv or {}).get("readiness", []),
             baseline_totals=(rv or {}).get("baseline_totals", []),
             to_validate=int((log.status == "to_validate").sum()) if len(log) else 0,

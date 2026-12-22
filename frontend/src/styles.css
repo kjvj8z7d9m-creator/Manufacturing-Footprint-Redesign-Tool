@@ -317,3 +317,6 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--brand); }
 .export-btn { background: transparent; color: var(--text-2); border: 1px solid var(--line); padding: 3px 10px;
   font-size: 11.5px; font-weight: 600; border-radius: 8px; }
 .export-btn:hover { color: var(--ink); border-color: var(--line-strong); opacity: 1; }
+
+.link-btn { background: none !important; color: inherit !important; border: 0 !important; padding: 0 0 0 8px !important;
+  font: inherit; text-decoration: underline; letter-spacing: inherit; text-transform: inherit; }

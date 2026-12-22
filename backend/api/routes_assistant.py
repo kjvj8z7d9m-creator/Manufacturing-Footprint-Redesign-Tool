@@ -49,6 +49,7 @@ class AcceptMappingIn(BaseModel):
     file: str
     sources: list[dict]
     author: str
+    confirmed: list[str] = []     # keys '<source id>.<field>' of the hypotheses the consultant confirmed
 
 
 class ItemsIn(BaseModel):
@@ -165,7 +166,8 @@ def register(app: FastAPI, paths: Paths, store: Store, jobs: Any = None) -> None
             raise HTTPException(422, "author is required")
         model = load_settings(paths.root).model
         return call(lambda: mapping_assist.accept_mapping(f, mapping_path, body.sources, body.author,
-                                                          load_cfg(paths.root).get("mapping", {}), model))
+                                                          load_cfg(paths.root).get("mapping", {}), model,
+                                                          body.confirmed))
 
     # ------------------------------------------------------------------ 2) labels
     def sites_df() -> pd.DataFrame | None:

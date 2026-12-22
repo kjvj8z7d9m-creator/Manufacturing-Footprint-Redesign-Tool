@@ -11,11 +11,10 @@ mapping:
   max_sheets: 12            # sheets beyond this are not sent (listed by name only)
   max_columns: 60           # columns beyond this are not sent
   header_scan_rows: 10      # first rows scanned to find the header row (row with the most text cells)
-  # No invented data (A22): the assistant maps existing columns only. It may propose these plain unit factors
-  # (e.g. 1000 for kEUR) and nothing else; any other number must come from the file or the consultant.
+  # Plain unit factors (e.g. 1000 for kEUR): not hypotheses. Any other factor, and any numeric constant, is a
+  # HYPOTHESIS (A22): allowed with its logic (`why`), confirmed one by one by the consultant before Accept.
   allowed_factors: [1000, 1000000, 0.001, 0.000001, 100, 0.01]
-  # Numeric fields the assistant may set as a constant because the value is a plain fact (table.field).
-  # Empty on purpose: add a field only after the tool lead agrees, e.g. a unit stated in the file's title.
+  # Numeric fields whose constant is a plain fact and needs no confirmation (table.field). Empty on purpose.
   simple_constants: []
 
 # 2) Classification of unrecognised labels (VALIDATION_LOG category unrecognised_label)

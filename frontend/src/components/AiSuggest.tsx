@@ -148,12 +148,13 @@ export function MappingSuggestion({ file, onAccepted, onClose }: { file: string;
   const [err, setErr] = useState<string | null>(null);
   const [author, setAuthor] = useAuthor();
   const [saved, setSaved] = useState<string | null>(null);
+  const [ok, setOk] = useState<Set<string>>(new Set());
   const suggest = () => {
-    setBusy(true); setErr(null); setOut(null); setSaved(null);
+    setBusy(true); setErr(null); setOut(null); setSaved(null); setOk(new Set());
     api.post("/assistant/suggest-mapping", { file }).then(setOut).catch((e) => setErr(e.message)).finally(() => setBusy(false));
   };
   const accept = () =>
-    api.post("/assistant/accept-mapping", { file, sources: out.sources.map((s: any) => s.entry), author })
+    api.post("/assistant/accept-mapping", { file, sources: out.sources.map((s: any) => s.entry), author, confirmed: [...ok] })
       .then((r) => { setSaved(`${r.added.join(", ")}: ${r.note}`); setOut(null); onAccepted?.(); })
       .catch((e) => setErr(e.message));
   return (
@@ -185,10 +186,22 @@ export function MappingSuggestion({ file, onAccepted, onClose }: { file: string;
             `${x.sheet} (${x.reason})`).join(" · ")}</p>}
           {!!out.questions?.length && <ul className="strip-checks">{out.questions.map((q: string, i: number) => (
             <li key={i}><Status value="warning" label="question" /> {q}</li>))}</ul>}
+          {!!out.hypotheses?.length && (
+            <div className="ai-hyps">
+              <b>Hypotheses — numbers that are not in the file: confirm each one</b>
+              {out.hypotheses.map((h: any) => (
+                <label key={h.key} className="small">
+                  <input type="checkbox" checked={ok.has(h.key)} onChange={(e) => {
+                    const n = new Set(ok); if (e.target.checked) n.add(h.key); else n.delete(h.key); setOk(n); }} />
+                  {" "}<code>{h.table}.{h.field}</code> = <b>{String(h.value)}</b> ({h.kind}) — {h.why}
+                </label>
+              ))}
+            </div>
+          )}
           {out.yaml && <details><summary className="small">YAML that Accept appends to config/mapping.yaml</summary><pre>{out.yaml}</pre></details>}
           {!!out.sources.length && <div className="strip-row">
             <Author value={author} onChange={setAuthor} />
-            <button disabled={!author.trim()} onClick={accept}>Accept — append to mapping.yaml</button>
+            <button disabled={!author.trim() || (out.hypotheses ?? []).some((h: any) => !ok.has(h.key))} onClick={accept}>Accept — append to mapping.yaml</button>
             <span className="small muted">Then run the data pipeline to read the file.</span>
           </div>}
         </>

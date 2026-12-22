@@ -16,8 +16,9 @@ The reference spec is `docs/specs/00_scoping.md`. When in doubt, it prevails.
 6. **Constraints.** The solver only reads constraints with `status: validated` in `config/constraints.yaml`. The chatbot can only *propose* (`status: proposed`).
 7. **Configuration over code.** Mappings, aliases, assumptions and parameters live in `config/`, never hard-coded.
 8. **Optional chatbot.** The tool must work without an LLM API key (`LLM_ENABLED=false`).
-   **The runtime AI never invents data** (rules A22, A23): it proposes mappings, matches and hypotheses; every value
-   is read from a file or computed by our code, and nothing is written before the consultant accepts it.
+   **The runtime AI never fills data on its own** (rules A22, A23): it proposes mappings, matches and hypotheses; a
+   number that is not in a file is a hypothesis with its logic, confirmed one by one by the consultant; nothing is
+   written before the consultant accepts it.
 9. **Tests.** Each phase adds its tests in `tests/`. `pytest` must pass before any commit.
 10. **Language.** Everything in the repo is in English: code, comments, docstrings, docs, config, sheet and column names.
 

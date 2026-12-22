@@ -31,7 +31,7 @@ from .config import LLMSettings
 from .translator import ProposalError
 
 RULE_KEYS = {"from", "resolve", "site_type", "parse", "multiply", "scale_by_sheet", "abs", "unit_from", "convert",
-             "compute", "annual", "rate", "hours", "line_label", "const", "convert_unit_label"}
+             "compute", "annual", "rate", "hours", "line_label", "const", "convert_unit_label", "why"}
 COLUMN_REFS = ("from", "unit_from", "annual", "rate", "hours", "line_label")
 RESOLVE = {"site", "product", "market", "vocab:quality", "vocab:category", "vocab:liquid_type", "vocab:flow_type"}
 SITE_TYPES = {"bottling", "distillery", "dc"}
@@ -46,6 +46,35 @@ ALLOWED_FACTORS: tuple[float, ...] = tuple(float(x) for x in _MAP_CFG.get(
     "allowed_factors", [1000, 1_000_000, 0.001, 0.000001, 100, 0.01]))
 SIMPLE_CONSTANTS: frozenset[str] = frozenset(_MAP_CFG.get("simple_constants") or [])
 
+def hypothesis_kind(table: str, field: str, rule: dict) -> str | None:
+    """'numeric constant' / 'conversion factor' when the rule brings a number that is not in the file."""
+    ftype = TABLES[table].fields.get(field, "str") if table in TABLES else "str"
+    if "const" in rule and ftype in ("float", "int") and f"{table}.{field}" not in SIMPLE_CONSTANTS:
+        return "numeric constant"
+    m = rule.get("multiply")
+    if isinstance(m, (int, float)) and not isinstance(m, bool) and m > 0 and \
+            not any(abs(m - f) <= 1e-12 * max(1.0, f) for f in ALLOWED_FACTORS):
+        return "conversion factor"
+    return None
+
+
+def find_hypotheses(sources: list[dict]) -> list[dict]:
+    """Every hypothesis of the entries, keyed '<source id>.<field>' — each must be confirmed to accept."""
+    out = []
+    for s in sources:
+        for f, rule in (s.get("columns") or {}).items():
+            kind = hypothesis_kind(s.get("table", ""), f, rule) if isinstance(rule, dict) else None
+            if kind:
+                out.append(dict(key=f"{s.get('id')}.{f}", source_id=s.get("id"), table=s.get("table"), field=f,
+                                kind=kind, value=rule.get("const", rule.get("multiply")), why=rule.get("why", "")))
+    return out
+
+
+def _strip_why(sources: list[dict]) -> list[dict]:
+    return [dict(s, columns={f: ({k: v for k, v in r.items() if k != "why"} if isinstance(r, dict) else r)
+                             for f, r in (s.get("columns") or {}).items()}) for s in sources]
+
+
 RULES_DOC = """Column rule keys (one rule per target field):
   from            source column (exact header)
   resolve         site | product | market | vocab:quality | vocab:category | vocab:liquid_type | vocab:flow_type
@@ -59,8 +88,10 @@ RULES_DOC = """Column rule keys (one rule per target field):
   convert_unit_label: rate   (with from: the unit column) writes the target unit label of a rate
   compute: capacity with annual / rate / hours = three column names: annual capacity, or speed x hours
   line_label      a column holding "Line 2": builds line_id = <site_id>_L<n> (needs site_id mapped)
-  const           constant TEXT value (e.g. site_type stated in the sheet title). Never a number: you must
-                  not invent data — leave a numeric field unmapped and ask the question instead
+  const           constant value (e.g. site_type stated in the sheet title). A NUMBER that is not in the file is a
+                  hypothesis: allowed only with a clear logic in `why`; the consultant confirms each one. Never fill
+                  a table with numbers of your own without such a logic — leave the field unmapped and ask instead
+  why             the logic of a hypothesis (numeric constant, or a multiply factor that is not 1000 / 0.001 / 100…)
 Source keys besides columns: sheet (sheet name, or "*" when every sheet has the same columns), sheet_scale
 ({sheet: factor}), drop_rows ({column, regex} for total / subtotal rows), dedupe_exact (true)."""
 
@@ -243,14 +274,11 @@ def _check_rule(table: str, field: str, rule, headers: list[str], has_scale: boo
     if "multiply" in rule and (isinstance(rule["multiply"], bool) or not isinstance(rule["multiply"], (int, float))
                                or rule["multiply"] <= 0):
         errors.append(f"{where}: multiply must be a positive number")
-    elif "multiply" in rule and not any(abs(rule["multiply"] - f) <= 1e-12 * max(1.0, f) for f in ALLOWED_FACTORS):
-        errors.append(f"{where}: multiply {rule['multiply']} is not a plain unit factor "
-                      f"({', '.join(str(f) for f in ALLOWED_FACTORS)}); ask the question instead")
-    # no invented data: a numeric field may never be given a constant value by the assistant
-    ftype = TABLES[table].fields.get(field, "str") if table in TABLES else "str"
-    if "const" in rule and ftype in ("float", "int") and f"{table}.{field}" not in SIMPLE_CONSTANTS:
-        errors.append(f"{where}: a numeric value cannot be set as a constant by the assistant (no invented data) — "
-                      "leave the field unmapped and list the question")
+    # A number the file does not contain (a numeric constant, a factor that is not a plain unit factor) is a
+    # HYPOTHESIS: allowed only with its logic (`why`), shown apart and confirmed one by one by the consultant.
+    if hypothesis_kind(table, field, rule) and len(str(rule.get("why") or "").strip()) < 10:
+        errors.append(f"{where}: {hypothesis_kind(table, field, rule)} is a hypothesis — give its logic in `why`, "
+                      "or leave the field unmapped and ask the question")
     if "convert" in rule:
         if rule["convert"] not in CONVERT:
             errors.append(f"{where}: convert must be volume_to_bottles or rate")
@@ -380,6 +408,7 @@ def suggest_mapping(path: Path | str, mapping: dict, settings: LLMSettings, cfg:
                                  "mapping", max_tokens=3000)
     plain = _strip_meta(sources)
     return dict(file=pv["file"], sources=[dict(entry=e, **s["_meta"]) for e, s in zip(plain, sources)],
+                hypotheses=find_hypotheses(plain),
                 yaml=cw.mapping_block(plain, "<you>") if plain else "",
                 skipped_sheets=[dict(sheet=str(x.get("sheet")), reason=str(x.get("reason") or ""))
                                 for x in obj.get("skipped_sheets") or [] if isinstance(x, dict)],
@@ -390,7 +419,7 @@ def suggest_mapping(path: Path | str, mapping: dict, settings: LLMSettings, cfg:
 
 
 def accept_mapping(path: Path | str, mapping_path: Path | str, entries: list[dict], author: str, cfg: dict,
-                   model: str = "") -> dict:
+                   model: str = "", confirmed: list[str] | None = None) -> dict:
     """Re-checks the entries against the file and the contract (they may have been edited), then appends them."""
     pv = preview_file(path, cfg)
     mapping = yaml.safe_load(Path(mapping_path).read_text(encoding="utf-8")) or {}
@@ -402,8 +431,16 @@ def accept_mapping(path: Path | str, mapping_path: Path | str, entries: list[dic
     if not checked:
         raise ProposalError("nothing to accept")
     plain = _strip_meta(checked)
+    hyps = find_hypotheses(plain)
+    missing = [h["key"] for h in hyps if h["key"] not in set(confirmed or [])]
+    if missing:
+        raise ProposalError("confirm each hypothesis before accepting", [f"not confirmed: {k}" for k in missing])
+    plain = _strip_why(plain)
     note = f"model {model}; review the entries, then run the data pipeline" if model else \
         "review the entries, then run the data pipeline"
+    if hyps:
+        note += "; hypotheses confirmed by the author: " + "; ".join(
+            f"{h['key']} = {h['value']} ({h['kind']}: {h['why']})" for h in hyps)
     block = cw.append_mapping_sources(mapping_path, plain, author, note)
     return dict(added=[s["id"] for s in plain], yaml=block,
                 note="Appended to config/mapping.yaml. Run the data pipeline to read the file.")

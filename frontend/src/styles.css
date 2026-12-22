@@ -381,3 +381,7 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 .side-data { width: 100%; font-size: 11px; color: #a9a9a9; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .shell.collapsed .side-data { display: none; }
 .table-block { min-width: 0; }
+
+.ai-hyps { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: #fff4e5; border: 1px solid #f0c48a;
+  display: grid; gap: 6px; }
+:root[data-theme="dark"] .ai-hyps { background: rgba(224, 123, 32, .12); border-color: rgba(240, 153, 74, .4); }

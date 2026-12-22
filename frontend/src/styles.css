@@ -411,3 +411,9 @@ input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color:
 
 .guide-tree { margin: 0; padding: 18px 20px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line);
   color: var(--ink); font-size: 13px; line-height: 1.75; overflow-x: auto; }
+
+/* menu logo: above the tool name when open, scaled to the rail when folded */
+.side-brand { flex-direction: column; align-items: flex-start; }
+.side-brand .brand-logo { height: auto; width: auto; max-height: 34px; max-width: 170px; object-fit: contain; object-position: left center; }
+.shell.collapsed .side-brand { align-items: center; padding: 22px 6px 18px 20px; }
+.shell.collapsed .side-brand .brand-logo { max-width: 46px; max-height: 40px; object-position: center; }

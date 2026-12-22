@@ -141,7 +141,16 @@ export default function App() {
                 ))}
               </div>
             )}
-            <div className="meta">Data quality {ov.data?.quality_generated_at ?? "–"}</div>
+            <div className="meta" title={ov.data?.data_dir ? `Data folder: ${ov.data.data_dir} (${ov.data.data_dir_source ?? ""})` : undefined}>
+              {ov.data?.data_dir && <>Data: {String(ov.data.data_dir).split(/[\\/]/).filter(Boolean).slice(-2).join("/")} · </>}
+              quality {ov.data?.quality_generated_at ?? "–"}
+            </div>
+            {ov.data?.data_lock && !ov.data.data_lock.stale && (
+              <span className="pill" style={{ color: "var(--warning)" }}
+                title={`Locked by ${ov.data.data_lock.user ?? "?"} on ${ov.data.data_lock.host ?? "?"} since ${ov.data.data_lock.started_at ?? "?"}`}>
+                ⏳ {ov.data.data_lock.job ?? "job"} running · {ov.data.data_lock.user ?? ""}
+              </span>
+            )}
             <ThemeToggle theme={theme} setTheme={setTheme} />
           </div>
         </header>

@@ -8,7 +8,7 @@ Training version — **100 % fictional data** (invented group "Maison Arventis S
 
 | I want to… | Read |
 |---|---|
-| Start the tool on my computer | [Start](#start-one-command) below |
+| Start the tool on my computer | [Start](#start-one-command) below — then **Tutorial** at the bottom of the menu (step by step, with screenshots) |
 | Run a new client project from scratch (copy, data folder / OneDrive, folder map, what to adapt, run order, checklist) | [`docs/guide/new_project_playbook.md`](docs/guide/new_project_playbook.md) |
 | Understand how the tool works (pages, YAML, constraints → equations, solver, determinism, Center of Gravity) | [`docs/guide/how_the_tool_works.md`](docs/guide/how_the_tool_works.md) |
 | Switch on the AI assistant (constraints, ingestion, imports) | [`docs/guide/ai_assistant.md`](docs/guide/ai_assistant.md) |

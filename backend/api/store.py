@@ -15,7 +15,7 @@ import pandas as pd
 
 from backend.model.io import load_consolidated
 from backend.optimization import library
-from backend.paths import data_dir, data_path
+from backend.paths import data_dir, data_path, sub
 
 
 @dataclass(frozen=True)
@@ -35,7 +35,7 @@ class Paths:
 
     @property
     def reports_dir(self) -> Path:
-        return self.data / "reports"
+        return sub(self.data, "reports")
 
     @property
     def lock(self) -> Path:
@@ -43,7 +43,7 @@ class Paths:
 
     @property
     def consolidated(self) -> Path:
-        return self.data / "consolidated" / "consolidated.xlsx"
+        return sub(self.data, "consolidated") / "consolidated.xlsx"
 
     @property
     def qa_report(self) -> Path:
@@ -51,7 +51,7 @@ class Paths:
 
     @property
     def model_review(self) -> Path:
-        return self.data / "model" / "model_review.json"
+        return sub(self.data, "model") / "model_review.json"
 
     @property
     def constraints(self) -> Path:
@@ -63,7 +63,7 @@ class Paths:
 
     @property
     def scenarios_dir(self) -> Path:
-        return self.data / "scenarios"
+        return sub(self.data, "scenarios")
 
     @property
     def decisions(self) -> Path:

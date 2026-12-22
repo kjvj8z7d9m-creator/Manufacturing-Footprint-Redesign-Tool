@@ -13,6 +13,7 @@ from fastapi.testclient import TestClient
 from backend.api import register
 from backend.api.app import create_app
 from backend.api.jobs import commands
+from backend.paths import sub
 from tests._truth import DATA, ROOT
 
 
@@ -21,8 +22,8 @@ def env(tmp_path_factory):
     root = tmp_path_factory.mktemp("api_root")
     shutil.copytree(ROOT / "config", root / "config")
     for d in ("consolidated", "model", "scenarios"):
-        if (DATA / d).exists():
-            shutil.copytree(DATA / d, root / "data" / d)
+        if sub(DATA, d).exists():
+            shutil.copytree(sub(DATA, d), sub(root / "data", d))
     return root, TestClient(create_app(root, data_dir=root / "data"))
 
 

@@ -84,7 +84,7 @@ export function ImportAssist({ target, studyId, onDone, onClose }: {
         <button className="secondary" onClick={onClose}>×</button>
       </div>
       <DropZone accept=".xlsx,.csv" busy={busy} onFile={upload} label="Drop the file here"
-        hint="or click to choose · kept in data/imports/ until you accept" />
+        hint="or click to choose · kept in data/_system/imports/ until you accept" />
       <ErrorBox error={err} />
       {done && <p className="small"><Status value="done" label={`${done.written} value(s) written`} />{" "}
         {done.rows_added != null && `${done.rows_added} new row(s) · `}

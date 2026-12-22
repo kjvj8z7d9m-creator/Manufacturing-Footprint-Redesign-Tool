@@ -6,12 +6,12 @@ from pathlib import Path
 
 import pandas as pd
 
-from backend.paths import data_dir
+from backend.paths import data_dir, sub
 
 from .schemas import TABLES
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_PATH = data_dir() / "consolidated" / "consolidated.xlsx"
+DEFAULT_PATH = sub(data_dir(), "consolidated") / "consolidated.xlsx"
 CONTROL_SHEETS = ("_conflicts", "_issues", "_sources", "_lineage")
 
 

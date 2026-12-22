@@ -24,7 +24,7 @@ def _write(path, rows):
 
 @pytest.fixture(scope="module")
 def corrected(tmp_path_factory):
-    if not (DATA / "raw" / "08_Client_answers_round2.xlsx").exists():
+    if not (DATA / "01_client_files" / "08_Client_answers_round2.xlsx").exists():
         from demo_data_generator.client_answers import generate
         generate()
     p = _write(tmp_path_factory.mktemp("corr") / "manual_corrections.csv", [

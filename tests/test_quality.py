@@ -161,7 +161,7 @@ def test_clean_data_raises_no_blocking_finding():
     """Guard against false positives: on the truth (clean data) no check is blocking."""
     tables = {}
     for name, spec in TABLES.items():
-        df = pd.read_csv(DATA / "truth" / f"{name}.csv", keep_default_na=False, na_values=[""])
+        df = pd.read_csv(DATA / "_system" / "demo_truth" / f"{name}.csv", keep_default_na=False, na_values=[""])
         for f in spec.fields:
             if f not in df:
                 df[f] = pd.NA

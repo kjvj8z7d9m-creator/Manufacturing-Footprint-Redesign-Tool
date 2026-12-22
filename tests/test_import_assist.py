@@ -48,7 +48,7 @@ def env(tmp_path, monkeypatch):
         monkeypatch.delenv(k, raising=False)
     root, data = tmp_path / "root", tmp_path / "data"
     shutil.copytree(ROOT / "config", root / "config")
-    p = demo.generate(data / "benchmarks" / "benchmarks.xlsx")
+    p = demo.generate(data / "10_benchmarks" / "benchmarks.xlsx")
     wb = load_workbook(p)                       # NL gas emptied, BE energy row removed
     ws = wb["energy"]
     head = {c.value: c.column for c in ws[1]}
@@ -106,14 +106,14 @@ def test_disabled_returns_503_and_status_shows_where_the_workbook_lives(env, tmp
     r = c.post("/api/import-assist/suggest", json=dict(upload_id=up["upload_id"], target="benchmarks"))
     assert r.status_code == 503 and "AI assistant off" in r.json()["detail"]
     s = c.get("/api/location/benchmarks").json()
-    assert s["path"] == "data/benchmarks/benchmarks.xlsx" and s["file"] == "benchmarks.xlsx"
+    assert s["path"] == "data/10_benchmarks/benchmarks.xlsx" and s["file"] == "benchmarks.xlsx"
     assert s["origin"] == "demo" and s["modified"]
 
 
 def test_mapping_checked_preview_values_computed_by_the_tool_nothing_written(env, monkeypatch, tmp_path):
     root, data, c = env
     _enable(root)
-    wb_path = data / "benchmarks" / "benchmarks.xlsx"
+    wb_path = data / "10_benchmarks" / "benchmarks.xlsx"
     before = wb_path.read_bytes()
     up = _upload(c, _energy_file(tmp_path / ENERGY_FILE))
     calls = _answers(monkeypatch, ENERGY_MAP)
@@ -172,9 +172,9 @@ def test_accept_merges_with_backup_source_and_keeps_unticked_conflicts(env, monk
     r = c.post("/api/import-assist/accept", json=body | dict(author="Test Consultant", recipe_name="Energy extract"))
     assert r.status_code == 201, r.text
     res = r.json()
-    assert res["conflicts_kept"] == ["energy|DE|electricity_per_mwh"] and res["backup"].startswith("data/benchmarks/benchmarks_")
-    assert list((data / "benchmarks").glob("benchmarks_*.xlsx"))
-    b = bm.load_benchmarks(data / "benchmarks" / "benchmarks.xlsx")
+    assert res["conflicts_kept"] == ["energy|DE|electricity_per_mwh"] and res["backup"].startswith("data/10_benchmarks/benchmarks_")
+    assert list((data / "10_benchmarks").glob("benchmarks_*.xlsx"))
+    b = bm.load_benchmarks(data / "10_benchmarks" / "benchmarks.xlsx")
     en = b["energy"].set_index("country")
     assert en.loc["NL", "gas_per_mwh"] == pytest.approx(47.5)
     assert en.loc["BE", "electricity_per_mwh"] == pytest.approx(130) and en.loc["BE", "year"] == 2025
@@ -192,7 +192,7 @@ def test_accept_merges_with_backup_source_and_keeps_unticked_conflicts(env, monk
                                                        mapping=out["mapping"], author="Test Consultant",
                                                        overwrite=["energy|DE|electricity_per_mwh"]))
     assert r.status_code == 201, r.text
-    en = bm.load_benchmarks(data / "benchmarks" / "benchmarks.xlsx")["energy"].set_index("country")
+    en = bm.load_benchmarks(data / "10_benchmarks" / "benchmarks.xlsx")["energy"].set_index("country")
     assert en.loc["DE", "electricity_per_mwh"] == pytest.approx(200)
 
 
@@ -230,13 +230,13 @@ def test_template_upload_replaces_with_backup_and_reports_findings(env, tmp_path
     good = demo.generate(tmp_path / "filled.xlsx")
     r = c.post("/api/location/benchmarks/upload", files={"file": ("filled.xlsx", good.read_bytes(), XLSX)})
     assert r.status_code == 201, r.text
-    assert r.json()["backup"].startswith("data/benchmarks/benchmarks_") and "findings_by_severity" in r.json()
+    assert r.json()["backup"].startswith("data/10_benchmarks/benchmarks_") and "findings_by_severity" in r.json()
     # a template with blocking findings is refused unless confirmed
     bad = bm.write_workbook(tmp_path / "empty.xlsx", with_example=False)
-    before = (data / "benchmarks" / "benchmarks.xlsx").read_bytes()
+    before = (data / "10_benchmarks" / "benchmarks.xlsx").read_bytes()
     r = c.post("/api/location/benchmarks/upload", files={"file": ("empty.xlsx", bad.read_bytes(), XLSX)})
     assert r.status_code == 409 and r.json()["detail"]["findings_by_severity"]["blocking"] > 0
-    assert (data / "benchmarks" / "benchmarks.xlsx").read_bytes() == before
+    assert (data / "10_benchmarks" / "benchmarks.xlsx").read_bytes() == before
     r = c.post("/api/location/benchmarks/upload", data={"confirm": "true"},
                files={"file": ("empty.xlsx", bad.read_bytes(), XLSX)})
     assert r.status_code == 201 and r.json()["status"] == "blocking"
@@ -257,7 +257,7 @@ def test_greenfield_values_import_into_a_study(env, monkeypatch, tmp_path):
         dict(name="Gamma Park", country="CZ", region="Zone North", lat=50.0, lon=14.4)]))
     assert r.status_code == 201, r.text
     sid = r.json()["study"]["study_id"]
-    assert c.get("/api/greenfield-focus/config").json()["studies_dir"] == "data/greenfield_focus"
+    assert c.get("/api/greenfield-focus/config").json()["studies_dir"] == "data/09_greenfield_focus"
     f = tmp_path / "Regional_labour_stats.csv"
     f.write_text("Zone;Skilled workers (people);Turnover (%)\nZone North;12 500;14,5\nZone South;8 000;9\n"
                  "Zone West;1 000;3\n", encoding="utf-8")

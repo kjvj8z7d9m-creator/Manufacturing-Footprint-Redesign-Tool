@@ -43,6 +43,19 @@ in `/api/overview` as `data_dir`). Restart the dashboard after changing the sett
 
 ### Two consultants on the same project (recommended set-up)
 
+**Set-up, step by step (each consultant, once per project):**
+1. The project lead creates the folder in the team's OneDrive / SharePoint space approved for client data, e.g.
+   `Client X / footprint-data`, and shares it with the team.
+2. Each consultant syncs it on the laptop: in SharePoint "Sync", or in OneDrive "Add shortcut to My files", then
+   right-click the folder → **Always keep on this device**.
+3. Each consultant copies the folder's local path (File Explorer address bar, e.g.
+   `C:\Users\<you>\OneDrive - Firm\Client X\footprint-data`) and sets it once — the path differs from one laptop to
+   the other, so use the environment variable, not `project.yaml`:
+   `setx FOOTPRINT_DATA_DIR "C:\Users\<you>\OneDrive - Firm\Client X\footprint-data"`, then close and reopen the
+   terminal / VS Code.
+4. Start the tool (`start.bat`). The left menu shows the folder name at the bottom; on an empty folder the tool
+   creates the numbered folders and their README (no demo data is ever written into a client folder that holds files).
+
 - Put the **whole data folder** in a OneDrive / SharePoint folder shared with the team (approved for client data),
   and point both laptops to it (`data_dir:` in `config/project.yaml` if the path is the same, else the env var).
 - In OneDrive, right-click the folder → **Always keep on this device**: the tool reads files directly and must not
@@ -53,8 +66,8 @@ in `/api/overview` as `data_dir`). Restart the dashboard after changing the sett
   longer runs on your own laptop, is ignored. To remove a lock by hand once you know the other run has ended:
   `python -m backend.api.locks --release`. OneDrive syncs within seconds, not instantly: say on the team chat when
   you launch a long run.
-- Runs never overwrite each other: each optimisation run gets its own folder `scenarios/<scenario>-<date-time>/`,
-  each Center of Gravity run `center_of_gravity/<date-time>_<mode>_<n>/`, each baseline `baselines/BL-<date-time>/`.
+- Runs never overwrite each other: each optimisation run gets its own folder `06_scenarios/<scenario>-<date-time>/`,
+  each Center of Gravity run `08_center_of_gravity/<date-time>_<mode>_<n>/`, each baseline `05_baselines/BL-<date-time>/`.
 - **Never put client data in Git.** What *is* in Git, in `config/`, is the project's modelling: mapping, aliases,
   assumptions, constraints, decisions. Commit and push those changes so your colleague gets them (pull before you
   work). Note that `config/validation_decisions.csv` and `config/manual_corrections.csv` contain values and comments
@@ -66,26 +79,46 @@ in `/api/overview` as `data_dir`). Restart the dashboard after changing the sett
 
 ## 3. Folder map
 
-`<data>` = the data folder of §2. All paths `data/...` written in `config/` mean `<data>/...`.
+`<data>` = the data folder of §2. The folders are numbered in the order of the engagement and created by the tool
+(with a `README.md` explaining them) the first time it starts on that folder; a folder of the former flat layout
+(`raw/`, `scenarios/`…) is moved to its numbered name automatically. Paths `data/raw`, `data/scenarios`… written in
+`config/` are logical names that the tool maps to these folders (`LAYOUT` in `backend/paths.py`).
+
+```
+<data>/
+  README.md               what each folder holds
+  01_client_files/        raw client files, as received (Import page)
+  02_templates/           data-collection and benchmark templates
+  03_consolidated/        consolidated.xlsx (with VALIDATION_LOG), qa_report.json
+  04_model_review/        readiness for the optimisation
+  05_baselines/           approved baselines
+  06_scenarios/           optimisation runs (one folder per run)
+  07_reports/             PowerPoint packs, comparisons
+  08_center_of_gravity/   Center of Gravity runs
+  09_greenfield_focus/    Greenfield focus studies
+  10_benchmarks/          benchmark database + backups
+  _system/                activity feed, pending AI imports, demo truth (do not edit)
+  .footprint.lock         present only while a job writes
+```
 
 | What | Where | Written by |
 |---|---|---|
-| Raw client files (drag and drop on **Project & Data → Import**) | `<data>/raw/` (`paths.raw` in `config/mapping.yaml`) | You / the dashboard upload (xlsx or csv, ≤ 50 MB, never overwritten without confirmation) |
-| Data collection templates (blank, partial, filled) | `<data>/templates/` | Import page / `python -m backend.ingestion.template`; the filled one is named in `paths.template` of `mapping.yaml` |
-| Clean consolidated data (one sheet per table + `_lineage`, `_issues`, `_conflicts`, `_sources`) | `<data>/consolidated/consolidated.xlsx` | Data pipeline (`backend.ingestion.run`) |
-| Validation log and QA report | sheet `VALIDATION_LOG` (and QA sheets) of `consolidated.xlsx`, `<data>/consolidated/qa_report.json` | Data pipeline (`backend.quality.run`) |
+| Raw client files (drag and drop on **Project & Data → Import**) | `<data>/01_client_files/` (`paths.raw` in `config/mapping.yaml`) | You / the dashboard upload (xlsx or csv, ≤ 50 MB, never overwritten without confirmation) |
+| Data collection templates (blank, partial, filled) | `<data>/02_templates/` | Import page / `python -m backend.ingestion.template`; the filled one is named in `paths.template` of `mapping.yaml` |
+| Clean consolidated data (one sheet per table + `_lineage`, `_issues`, `_conflicts`, `_sources`) | `<data>/03_consolidated/consolidated.xlsx` | Data pipeline (`backend.ingestion.run`) |
+| Validation log and QA report | sheet `VALIDATION_LOG` (and QA sheets) of `consolidated.xlsx`, `<data>/03_consolidated/qa_report.json` | Data pipeline (`backend.quality.run`) |
 | Validation decisions | `config/validation_decisions.csv` (Git, client repo) | Data quality page |
 | Manual corrections of values | `config/manual_corrections.csv` (Git, client repo) | Data page |
-| Model review (READINESS, constraints, baseline cost) | `<data>/model/model_review.xlsx` + `.json` | Data pipeline (`backend.model.run`) |
-| Approved baselines | `<data>/baselines/<id>/` | Baseline page |
-| Optimisation runs (results.xlsx, results.json, meta.json, model.lp.gz, sensitivity) | `<data>/scenarios/<run_id>/` | Run optimisation page / `backend.optimization.run` |
-| Center of Gravity runs | `<data>/center_of_gravity/<run_id>/` | Center of Gravity page / `backend.location.run` |
-| PowerPoint packs, scenario comparison | `<data>/reports/` | Scenario library / `backend.reporting.deck`, `backend.reporting.compare` |
-| Benchmark database | `<data>/benchmarks/benchmarks.xlsx` (`path` in `config/benchmarks.yaml`) | The team (from the template) — fictional one from `demo_data_generator.benchmarks` |
-| Benchmark template | `<data>/templates/benchmarks_template.xlsx` | Center of Gravity page / `backend.location.benchmarks --template` |
-| Greenfield focus studies (study.json, values.json, results.json) | `<data>/greenfield_focus/<study_id>/` (`output_dir` in `config/greenfield_focus.yaml`) | Greenfield focus page (option) — demo study from `demo_data_generator.greenfield_focus` |
+| Model review (READINESS, constraints, baseline cost) | `<data>/04_model_review/model_review.xlsx` + `.json` | Data pipeline (`backend.model.run`) |
+| Approved baselines | `<data>/05_baselines/<id>/` | Baseline page |
+| Optimisation runs (results.xlsx, results.json, meta.json, model.lp.gz, sensitivity) | `<data>/06_scenarios/<run_id>/` | Run optimisation page / `backend.optimization.run` |
+| Center of Gravity runs | `<data>/08_center_of_gravity/<run_id>/` | Center of Gravity page / `backend.location.run` |
+| PowerPoint packs, scenario comparison | `<data>/07_reports/` | Scenario library / `backend.reporting.deck`, `backend.reporting.compare` |
+| Benchmark database | `<data>/10_benchmarks/benchmarks.xlsx` (`path` in `config/benchmarks.yaml`) | The team (from the template) — fictional one from `demo_data_generator.benchmarks` |
+| Benchmark template | `<data>/02_templates/benchmarks_template.xlsx` | Center of Gravity page / `backend.location.benchmarks --template` |
+| Greenfield focus studies (study.json, values.json, results.json) | `<data>/09_greenfield_focus/<study_id>/` (`output_dir` in `config/greenfield_focus.yaml`) | Greenfield focus page (option) — demo study from `demo_data_generator.greenfield_focus` |
 | Lock file | `<data>/.footprint.lock` | Dashboard jobs (§2) |
-| Demo truth (tests only) | `<data>/truth/` — absent on a client project | `demo_data_generator.messy` |
+| Demo truth (tests only) | `<data>/_system/demo_truth/` — absent on a client project | `demo_data_generator.messy` |
 
 ---
 
@@ -109,7 +142,7 @@ Most adaptations are configuration. Work through this list with the client's dat
 | Sensitivity cases | `config/sensitivities.yaml` | Yes |
 | Chain layers and which can be optimised (distillery / bottling / DC) | `config/network.yaml` | Describing the chain is config; a **new decision layer** (e.g. optimising distilleries, a hub layer) needs code in `backend/optimization/model.py` |
 | Center of Gravity settings (archetype, number of sites, candidate regions) | `config/center_of_gravity.yaml` | Yes |
-| Benchmark database (labour, energy, real estate, logistics, archetypes per location) | `<data>/benchmarks/benchmarks.xlsx`, from the template; checks in `config/benchmarks.yaml` | Yes. The shipped workbook is **generic and fictional** (`demo_data_generator/benchmarks.py`): replace it with sourced values before showing any Center of Gravity or greenfield number |
+| Benchmark database (labour, energy, real estate, logistics, archetypes per location) | `<data>/10_benchmarks/benchmarks.xlsx`, from the template; checks in `config/benchmarks.yaml` | Yes. The shipped workbook is **generic and fictional** (`demo_data_generator/benchmarks.py`): replace it with sourced values before showing any Center of Gravity or greenfield number |
 | Brand (logo) | `config/brand/` | Yes |
 | Another sector (e.g. not spirits): new tables or fields, other product attributes | `backend/model/schemas.py` + spec + tests | **Code** (the data contract). Check `docs/specs/00_scoping.md` first: many sectors fit the same chain with other labels |
 
@@ -158,9 +191,9 @@ Order of the dashboard sidebar. Run times: laptop, fictional demo data (a larger
 | 6 | **Constraints & assumptions** | Workshop with the client (constraints template); set each rule to validated / rejected; review the assumptions | — |
 | 7 | **Optimisation → Run optimisation** | Pick a preset (now / opti / bold), the objective and options (closures, DC layer, greenfield); launch | Now ≈ 1 min, Opti ≈ 7 min, Bold ≈ 9 min; DC layer ≈ +2 min; greenfield ≈ 3 min |
 | 8 | **Scenarios & results → Scenarios & map** | Read each run: savings bridge, map, sites, transfers, near-optimal alternatives; run the sensitivity analysis | sensitivity: one solve per case of `config/sensitivities.yaml` |
-| 9 | **Scenarios & results → Scenario library** | Compare runs, rerun with a change (linked run), archive, download; generate the PowerPoint pack (`<data>/reports/`) | — |
+| 9 | **Scenarios & results → Scenario library** | Compare runs, rerun with a change (linked run), archive, download; generate the PowerPoint pack (`<data>/07_reports/`) | — |
 
-**Center of Gravity — where to put the data.** The page reads one workbook, `<data>/benchmarks/benchmarks.xlsx`
+**Center of Gravity — where to put the data.** The page reads one workbook, `<data>/10_benchmarks/benchmarks.xlsx`
 (the panel *Benchmark database* shows the exact folder, whether it is the fictional demo or team-provided data, its
 last change and its findings). Either download the empty template, fill it and drop it on the panel (it replaces the
 workbook after validation, the previous one is kept as `benchmarks_<timestamp>.xlsx`; blocking findings need your
@@ -181,7 +214,7 @@ inside that region on **non-financial** criteria.
    values in the *Criteria values* table. A row without `candidate_id` (but with name, country, lat, lon) is imported
    as a new candidate. Statistics in another format (employment by region, labour availability, logistics, energy…):
    **Import another format (AI)** maps their columns to criterion ids and matches the rows to the candidates by name,
-   region or country (rule A23, validated 2026-12-22). The study files live in `<data>/greenfield_focus/<study_id>/` (shown on
+   region or country (rule A23, validated 2026-12-22). The study files live in `<data>/09_greenfield_focus/<study_id>/` (shown on
    the page). Every value keeps its source (column `source`, or "manual entry (dashboard)").
 3. **Weights** (workshop): sliders per group and per criterion, normalised to 100 %; the scorecard and the robustness
    are recomputed live; **Save weights** stores them in the study.

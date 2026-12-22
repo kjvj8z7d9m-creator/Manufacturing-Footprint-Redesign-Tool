@@ -22,6 +22,7 @@ from backend.ingestion import config_writers as cw
 from backend.ingestion import corrections as corr
 from backend.ingestion import normalize as nz
 from backend.model.io import load_consolidated
+from backend.paths import sub
 from backend.quality.validation import build_validation_log
 from tests._truth import ROOT
 
@@ -58,19 +59,19 @@ ITEMS = [
 def data_dir(tmp_path_factory):
     """Consolidated data with BTL_003 fixed cost blanked, the validation log + test items, one unmapped raw file."""
     d = tmp_path_factory.mktemp("ai_data")
-    src = ROOT / "data" / "consolidated"
-    (d / "consolidated").mkdir()
+    src = ROOT / "data" / "03_consolidated"
+    (sub(d, "consolidated")).mkdir()
     sheets = pd.read_excel(src / "consolidated.xlsx", sheet_name=None, keep_default_na=False, na_values=[""])
     s = sheets["sites"]
     s["fixed_cost_eur"] = s["fixed_cost_eur"].astype(object)
     s.loc[s.site_id == "BTL_003", "fixed_cost_eur"] = None
-    with pd.ExcelWriter(d / "consolidated" / "consolidated.xlsx") as w:
+    with pd.ExcelWriter(sub(d, "consolidated") / "consolidated.xlsx") as w:
         for name, df in sheets.items():
             df.to_excel(w, sheet_name=name, index=False)
     qa = json.loads((src / "qa_report.json").read_text(encoding="utf-8"))
     qa["validation_log"] = qa.get("validation_log", []) + ITEMS
-    (d / "consolidated" / "qa_report.json").write_text(json.dumps(qa), encoding="utf-8")
-    (d / "raw").mkdir()
+    (sub(d, "consolidated") / "qa_report.json").write_text(json.dumps(qa), encoding="utf-8")
+    sub(d, "raw").mkdir(parents=True, exist_ok=True)
     wb = Workbook()
     ws = wb.active
     ws.title = "Overheads"
@@ -81,7 +82,7 @@ def data_dir(tmp_path_factory):
     ws.append(["Perth plant", 10129, 17167, ""])
     ws.append(["Total", 26874, 47044, ""])
     wb.create_sheet("Notes").append(["Free text only"])
-    wb.save(d / "raw" / NEW_FILE)
+    wb.save(sub(d, "raw") / NEW_FILE)
     return d
 
 
@@ -319,7 +320,7 @@ def test_estimate_value_is_computed_by_our_code_and_the_llm_value_ignored(env, m
     r = c.post("/api/assistant/suggest-estimate", json={"item_id": "V-miss0001"})
     assert r.status_code == 200, r.text
     out = r.json()
-    sites = load_consolidated(data_dir / "consolidated" / "consolidated.xlsx")["sites"].set_index("site_id")
+    sites = load_consolidated(sub(data_dir, "consolidated") / "consolidated.xlsx")["sites"].set_index("site_id")
     expected = float(f"{sites.loc[PEERS, 'fixed_cost_eur'].median():.4g}")
     assert out["value"] == expected != 99 and out["assistant_value_ignored"] is True
     assert [p["key"] for p in out["peers"]] == PEERS and out["method"] == "peer_median"
@@ -356,7 +357,7 @@ def test_accept_estimate_writes_a_tagged_correction_recomputed_server_side(env, 
     assert r.status_code == 201, r.text
     df = corr.load(root / "config" / "manual_corrections.csv")
     row = df.iloc[-1]
-    sites = load_consolidated(data_dir / "consolidated" / "consolidated.xlsx")["sites"].set_index("site_id")
+    sites = load_consolidated(sub(data_dir, "consolidated") / "consolidated.xlsx")["sites"].set_index("site_id")
     assert float(row.value) == float(f"{sites.loc[PEERS, 'fixed_cost_eur'].median():.4g}")   # not the 1 sent
     assert (row.table, row.key, row.field, row.author) == ("sites", "BTL_003", "fixed_cost_eur", "Consultant B")
     assert row.reason.startswith("AI-assisted estimate: peer_median — Scottish sites")

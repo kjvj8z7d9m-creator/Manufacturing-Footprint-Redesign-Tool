@@ -112,9 +112,9 @@ def test_rerun_job_needs_one_scenario():
 def api(root, tmp_path):
     app_root = tmp_path / "app"
     shutil.copytree(ROOT / "config", app_root / "config")
-    shutil.copytree(root, app_root / "data" / "scenarios")
-    if (DATA / "consolidated").exists():
-        shutil.copytree(DATA / "consolidated", app_root / "data" / "consolidated")
+    shutil.copytree(root, app_root / "data" / "06_scenarios")
+    if (DATA / "03_consolidated").exists():
+        shutil.copytree(DATA / "03_consolidated", app_root / "data" / "03_consolidated")
     return app_root, TestClient(create_app(app_root, data_dir=app_root / "data"))
 
 

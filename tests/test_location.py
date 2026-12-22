@@ -31,7 +31,7 @@ from backend.optimization.model import write_lp
 from demo_data_generator import benchmarks as demo
 from tests._truth import DATA, ROOT
 
-CONSOLIDATED = DATA / "consolidated" / "consolidated.xlsx"
+CONSOLIDATED = DATA / "03_consolidated" / "consolidated.xlsx"
 needs_pipeline = pytest.mark.skipif(not CONSOLIDATED.exists(), reason="demo pipeline outputs not built")
 
 
@@ -307,19 +307,19 @@ def test_job_spec_to_cli_args():
 def test_api_location_endpoints(tmp_path):
     root = tmp_path / "root"
     shutil.copytree(ROOT / "config", root / "config")
-    shutil.copytree(DATA / "consolidated", root / "data" / "consolidated")
+    shutil.copytree(DATA / "03_consolidated", root / "data" / "03_consolidated")
     c = TestClient(create_app(root, data_dir=root / "data"))
     st = c.get("/api/location/benchmarks").json()
     assert st["exists"] is False and st["status"] == "missing"
-    demo.generate(root / "data" / "benchmarks" / "benchmarks.xlsx")
+    demo.generate(root / "data" / "10_benchmarks" / "benchmarks.xlsx")
     st = c.get("/api/location/benchmarks").json()
     assert st["exists"] and st["status"] == "ok" and len(st["locations"]) >= 30 and "bottling" in st["archetypes"]
     t = c.get("/api/location/benchmarks/template")
     assert t.status_code == 200 and t.content[:2] == b"PK"
     assert c.get("/api/location/settings").json()["archetype"] == "bottling"
     assert c.get("/api/location/runs").json() == []
-    cog_run({"n_sites": 7}, root / "data" / "consolidated" / "consolidated.xlsx", root / "data" / "benchmarks" / "benchmarks.xlsx",
-            out_root=root / "data" / "center_of_gravity", run_id="r1")
+    cog_run({"n_sites": 7}, root / "data" / "03_consolidated" / "consolidated.xlsx", root / "data" / "10_benchmarks" / "benchmarks.xlsx",
+            out_root=root / "data" / "08_center_of_gravity", run_id="r1")
     runs = c.get("/api/location/runs").json()
     assert [r["run_id"] for r in runs] == ["r1"] and runs[0]["sites_opened"] == 7
     res = c.get("/api/location/runs/r1").json()

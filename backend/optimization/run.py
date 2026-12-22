@@ -36,7 +36,7 @@ from backend.model.costs import dc_network
 from backend.model.io import ROOT
 from backend.model.run import run as model_review
 from backend.model.schemas import TABLES
-from backend.paths import data_dir, data_path
+from backend.paths import data_dir, data_path, sub
 
 from . import library
 from .model import (
@@ -55,7 +55,7 @@ from .model import (
 )
 from .results import NOT_VALIDATED, write_results
 
-DEFAULT_XLSX = data_dir() / "consolidated" / "consolidated.xlsx"
+DEFAULT_XLSX = sub(data_dir(), "consolidated") / "consolidated.xlsx"
 DEFAULT_CFG = ROOT / "config" / "optimisation.yaml"
 DEFAULT_SCENARIOS = ROOT / "config" / "scenarios.yaml"
 
@@ -358,7 +358,7 @@ def run(scenario: str | None = None, xlsx: Path | str = DEFAULT_XLSX, register_p
     out = write_results(ctx, out_dir)
     ctx["run_seconds"] = time.time() - t0
     fp = common["fingerprints"]
-    baseline = library.approved_baseline(out_root.parent / "baselines", fp["data"])
+    baseline = library.approved_baseline(sub(out_root.parent, "baselines"), fp["data"])
     library.write_meta(out_dir, dict(
         run_id=run_id, scenario=scenario, label=label, description=common["scenario_description"],
         parent_run_id=parent, created_at=datetime.now().isoformat(timespec="seconds"), stamp=stamp,

@@ -23,8 +23,8 @@ def env(tmp_path, monkeypatch):
     for k in KEYS:
         monkeypatch.delenv(k, raising=False)
     shutil.copytree(ROOT / "config", tmp_path / "config")
-    if (ROOT / "data" / "consolidated").exists():
-        shutil.copytree(ROOT / "data" / "consolidated", tmp_path / "data" / "consolidated")
+    if (ROOT / "data" / "03_consolidated").exists():
+        shutil.copytree(ROOT / "data" / "03_consolidated", tmp_path / "data" / "03_consolidated")
     return tmp_path, TestClient(create_app(tmp_path))
 
 

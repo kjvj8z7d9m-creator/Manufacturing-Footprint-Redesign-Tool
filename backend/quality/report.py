@@ -22,7 +22,7 @@ from openpyxl.worksheet.datavalidation import DataValidation
 
 from backend.model.io import Consolidated, load_consolidated
 from backend.model.schemas import TABLES
-from backend.paths import data_dir
+from backend.paths import data_dir, sub
 
 from . import decisions
 from .checks import CHECKS, SEVERITIES
@@ -193,7 +193,7 @@ def write_report(rep: QualityReport, xlsx_path: Path | str, json_path: Path | st
 def main(argv=None):
     import argparse
     ap = argparse.ArgumentParser(description="Quality control of the consolidated Excel")
-    ap.add_argument("--xlsx", default=str(data_dir() / "consolidated" / "consolidated.xlsx"))
+    ap.add_argument("--xlsx", default=str(sub(data_dir(), "consolidated") / "consolidated.xlsx"))
     args = ap.parse_args(argv)
     n = decisions.harvest(args.xlsx)
     if n:

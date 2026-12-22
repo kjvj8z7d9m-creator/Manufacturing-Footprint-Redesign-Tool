@@ -21,11 +21,11 @@ import pandas as pd
 
 from backend.optimization import library
 from backend.optimization.results import _write
-from backend.paths import data_dir
+from backend.paths import data_dir, sub
 
 ROOT = Path(__file__).resolve().parents[2]
-SCEN_DIR = data_dir() / "scenarios"
-OUT_DIR = data_dir() / "reports"
+SCEN_DIR = sub(data_dir(), "scenarios")
+OUT_DIR = sub(data_dir(), "reports")
 
 
 def _load(root: Path, run_ids: list[str]) -> list[tuple[dict, dict]]:

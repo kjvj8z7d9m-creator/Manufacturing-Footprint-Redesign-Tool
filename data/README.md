@@ -1,22 +1,21 @@
-# data/ — local only, not synchronised with Git
+<!-- layout 2026-12-22 -->
+# Footprint redesign tool — data folder
 
-Everything in this folder is produced on your machine and is **ignored by Git** (see `.gitignore`):
-synchronising the code never touches your data or your results, and real client files can never be pushed.
+Client data: **never** commit it to Git. Shared with the team (e.g. OneDrive), one run at a time
+(the tool takes a lock, `.footprint.lock`, while it writes).
 
-| Folder | Content | Produced by |
-|---|---|---|
-| `raw/`, `templates/` | The client's files (fictional here) | `python -m demo_data_generator.messy` + `client_answers` — or the client |
-| `truth/` | The clean fictional truth, for the tests only | `python -m demo_data_generator.messy` |
-| `consolidated/` | Consolidated Excel, validation log, QA report | `python -m backend.ingestion.run` + `backend.quality.run` |
-| `model/` | Model review (READINESS, constraints, baseline cost) | `python -m backend.model.run` |
-| `scenarios/` | Optimisation results, one folder per scenario | `python -m backend.optimization.run --all` |
-| `reports/` | PowerPoint packs | `python -m backend.reporting.deck` |
-| `benchmarks/` | Generic benchmark database (fictional here) | `python -m demo_data_generator.benchmarks` — or the team |
-| `center_of_gravity/` | Center of Gravity results, one folder per run | `python -m backend.location.run` |
+| Folder | What is inside |
+|---|---|
+| `01_client_files` | Raw files from the client, as received. Drop them here or on Project & Data → Import. Never edit them. |
+| `02_templates` | Data-collection templates (blank / partial / filled) sent to and received from the client. |
+| `03_consolidated` | Clean data built by the tool: consolidated.xlsx (with the VALIDATION_LOG sheet) and the quality report. |
+| `04_model_review` | Readiness check of the data for the optimisation (model_review.xlsx / .json). |
+| `05_baselines` | Approved baselines (snapshot of today's network), one folder per approval. |
+| `06_scenarios` | Optimisation runs, one folder per run (<scenario>-<date-time>): results.xlsx, settings, meta. |
+| `07_reports` | PowerPoint packs and scenario comparisons. |
+| `08_center_of_gravity` | Center of Gravity runs, one folder per run. |
+| `09_greenfield_focus` | Greenfield focus studies (candidates, criteria values, scores), one folder per study. |
+| `10_benchmarks` | Benchmark database (benchmarks.xlsx) and its backups. |
+| `_system` | Used by the tool: activity feed, files waiting for an AI-assisted import, demo truth. Do not edit. |
 
-On a new machine, `./start.sh` regenerates the demo data and the pipeline when they are missing — only in an
-empty data folder: client files are never overwritten.
-
-This folder is the default data folder. Another one (e.g. a OneDrive folder shared by the team) can be set with
-the environment variable `FOOTPRINT_DATA_DIR` or `data_dir:` in `config/project.yaml`; it then holds the same
-sub-folders (+ `.footprint.lock` while a dashboard job runs). See `docs/guide/new_project_playbook.md`.
+Written by the tool (backend/paths.py). Folder names are fixed: do not rename them.

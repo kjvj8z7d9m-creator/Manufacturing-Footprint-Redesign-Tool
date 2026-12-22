@@ -41,7 +41,7 @@ function Uploader({ limitMb, onDone }: { limitMb: number; onDone: () => void }) 
         onDragLeave={() => setOver(false)} onDrop={drop} onClick={() => input.current?.click()} role="button" tabIndex={0}
         onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") input.current?.click(); }}>
         <b>{busy ? "Uploading…" : "Drop the client's files here"}</b>
-        <span className="small muted">or click to choose · .xlsx / .csv · {limitMb} MB max per file · saved in data/raw/</span>
+        <span className="small muted">or click to choose · .xlsx / .csv · {limitMb} MB max per file · saved in data/01_client_files/</span>
         <input ref={input} type="file" multiple accept=".xlsx,.csv" hidden
           onChange={(e) => { send([...(e.target.files ?? [])]); e.target.value = ""; }} />
       </div>

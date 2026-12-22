@@ -36,7 +36,7 @@ function Approval({ data, onDone }: { data: any; onDone: () => void }) {
     <div className="grid two">
       <Panel title="Approve this baseline" actions={<Status value={kind} label={label} />}>
         <p className="small muted">
-          Saves a named snapshot in <code>data/baselines/</code>: the consolidated Excel, the model review and a fingerprint of
+          Saves a named snapshot in <code>data/05_baselines/</code>: the consolidated Excel, the model review and a fingerprint of
           the data, so the scenarios can say which baseline they were run on.
           {!ready && <> <b>READINESS = NO</b>: the snapshot will be marked <b>provisional</b>.</>}
         </p>

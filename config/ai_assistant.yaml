@@ -1,4 +1,4 @@
-# AI assistant for ingestion — settings of the three proposal features (rule A22, proposed)
+# AI assistant for ingestion — settings of the three proposal features (rule A22, validated 2026-12-22)
 # =====================================================================
 # Read by backend/chatbot/ingestion_assist.py. The assistant only PROPOSES: every proposal is accepted or rejected
 # by the consultant in the dashboard, and nothing is written before that explicit act.
@@ -11,6 +11,12 @@ mapping:
   max_sheets: 12            # sheets beyond this are not sent (listed by name only)
   max_columns: 60           # columns beyond this are not sent
   header_scan_rows: 10      # first rows scanned to find the header row (row with the most text cells)
+  # No invented data (A22): the assistant maps existing columns only. It may propose these plain unit factors
+  # (e.g. 1000 for kEUR) and nothing else; any other number must come from the file or the consultant.
+  allowed_factors: [1000, 1000000, 0.001, 0.000001, 100, 0.01]
+  # Numeric fields the assistant may set as a constant because the value is a plain fact (table.field).
+  # Empty on purpose: add a field only after the tool lead agrees, e.g. a unit stated in the file's title.
+  simple_constants: []
 
 # 2) Classification of unrecognised labels (VALIDATION_LOG category unrecognised_label)
 labels:
@@ -57,7 +63,7 @@ estimates:
       archetype_from: site_type          # sites.site_type → site_archetypes.archetype
       times_country_cost_index: true     # × real_estate.country_cost_index of the site's country
 
-# 4) AI-assisted import of benchmark and greenfield-focus data in any format (rule A23, proposed)
+# 4) AI-assisted import of benchmark and greenfield-focus data in any format (rule A23, validated 2026-12-22)
 # The assistant proposes a column mapping (source sheet / column → target table / field or criterion id), a unit
 # conversion of this allow-list per column and the key used to join the rows. Keys (country names, regions,
 # candidate names) are resolved by our code; the VALUES are read from the file and converted by our code — never

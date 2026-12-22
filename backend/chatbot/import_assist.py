@@ -1,4 +1,4 @@
-"""AI-assisted import of benchmark and greenfield-focus data in any format (rule A23, proposed).
+"""AI-assisted import of benchmark and greenfield-focus data in any format (rule A23, validated 2026-12-22).
 
 The team receives benchmark extracts and public statistics (employment by region, labour availability, energy
 prices, logistics rates...) in formats that are not our templates. This module turns such a file into rows of
@@ -688,7 +688,7 @@ def save_recipe(rdir: Path, name: str, target: str, mapping: list[dict], author:
     body = dict(name=name.strip(), target=target, created_by=author.strip(), created_at=datetime.now().isoformat(timespec="seconds"),
                 first_file=file, model=model or None, mapping=[{k: v for k, v in e.items() if k != "header_row"}
                                                                for e in mapping])
-    header = (f"# Import recipe (rule A23, proposed): {target}. Mapping proposed by the AI assistant and accepted by "
+    header = (f"# Import recipe (rule A23, validated 2026-12-22): {target}. Mapping proposed by the AI assistant and accepted by "
               f"{author.strip()} on {datetime.now().date().isoformat()}.\n# Re-applied without the assistant to files "
               "with the same sheets and headers. Values are always read and converted by the tool.\n")
     p.write_text(header + yaml.safe_dump(body, sort_keys=False, allow_unicode=True, width=120), encoding="utf-8")

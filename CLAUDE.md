@@ -16,6 +16,8 @@ The reference spec is `docs/specs/00_scoping.md`. When in doubt, it prevails.
 6. **Constraints.** The solver only reads constraints with `status: validated` in `config/constraints.yaml`. The chatbot can only *propose* (`status: proposed`).
 7. **Configuration over code.** Mappings, aliases, assumptions and parameters live in `config/`, never hard-coded.
 8. **Optional chatbot.** The tool must work without an LLM API key (`LLM_ENABLED=false`).
+   **The runtime AI never invents data** (rules A22, A23): it proposes mappings, matches and hypotheses; every value
+   is read from a file or computed by our code, and nothing is written before the consultant accepts it.
 9. **Tests.** Each phase adds its tests in `tests/`. `pytest` must pass before any commit.
 10. **Language.** Everything in the repo is in English: code, comments, docstrings, docs, config, sheet and column names.
 
@@ -27,6 +29,8 @@ The reference spec is `docs/specs/00_scoping.md`. When in doubt, it prevails.
 ## Conventions
 - Identifiers: `BTL_xxx` (bottling), `DST_xxx` (distillery), `DC_xxx`, `PRD_xxxx`, `MKT_<ISO2>`.
 - Units: bottles, litres, euros, km. Conversions of client data happen **only** in `backend/ingestion/`; the generic
-  benchmark database converts its currencies in its own import (`backend/location/benchmarks.py`, validated 2026-12-22).
+  benchmark database converts its currencies in its own import (`backend/location/benchmarks.py`, validated 2026-12-22);
+  the AI-assisted imports of benchmark and Greenfield focus data convert units in `backend/chatbot/import_assist.py`
+  (rule A23, validated 2026-12-22).
 - Liquid types: `clear`, `aged`. Severities: `blocking`, `warning`, `info`.
 - Notebooks (`notebooks/`) only demonstrate: they call code from `backend/`, they never contain logic.

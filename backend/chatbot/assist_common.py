@@ -1,4 +1,4 @@
-"""Shared plumbing of the ingestion proposals (rule A22, proposed): settings file, one question with one retry."""
+"""Shared plumbing of the ingestion proposals (rule A22, validated 2026-12-22): settings file, one question with one retry."""
 from __future__ import annotations
 
 from collections.abc import Callable

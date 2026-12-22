@@ -100,7 +100,7 @@ Most adaptations are configuration. Work through this list with the client's dat
 | Vocabulary (category, quality, liquid type spellings), countries | `config/reference/vocabulary.yaml`, `countries.csv` | Yes |
 | Completion assumptions (only when no source gives a value; all listed for validation) | `config/assumptions.yaml` | Yes |
 | Quality checks: severities, thresholds | `config/quality.yaml` | Yes |
-| AI suggestions for ingestion (optional): sample size sent, allowed estimate methods, ratio drivers, benchmark fields — rule A22, proposed | `config/ai_assistant.yaml` (+ `.env` for the provider) | Yes |
+| AI suggestions for ingestion (optional): sample size sent, allowed estimate methods, ratio drivers, benchmark fields — rule A22, validated 2026-12-22 | `config/ai_assistant.yaml` (+ `.env` for the provider) | Yes |
 | Cost model rules (fixed-cost absorption, line split, ...) | `config/cost_model.yaml` | Yes, for the parameters; a new cost component needs code |
 | Business rules (rules of origin, capacity caps, closure caps, ...) | `config/constraints.yaml` — only `status: validated` rules are applied; new ones start `proposed` | Yes, for the supported types (`backend/model/constraints.py`); a rule of type `custom` is shown as *not supported* and needs code |
 | Scenarios (now / opti / bold, overrides of the register) | `config/scenarios.yaml` | Yes |
@@ -165,7 +165,7 @@ Order of the dashboard sidebar. Run times: laptop, fictional demo data (a larger
 last change and its findings). Either download the empty template, fill it and drop it on the panel (it replaces the
 workbook after validation, the previous one is kept as `benchmarks_<timestamp>.xlsx`; blocking findings need your
 confirmation), or save it at that path yourself — or use **Import another format (AI)** for an extract in another
-layout (rule A23, proposed; see `docs/guide/ai_assistant.md`).
+layout (rule A23, validated 2026-12-22; see `docs/guide/ai_assistant.md`).
 
 ### Greenfield focus region (option)
 
@@ -181,7 +181,7 @@ inside that region on **non-financial** criteria.
    values in the *Criteria values* table. A row without `candidate_id` (but with name, country, lat, lon) is imported
    as a new candidate. Statistics in another format (employment by region, labour availability, logistics, energy…):
    **Import another format (AI)** maps their columns to criterion ids and matches the rows to the candidates by name,
-   region or country (rule A23, proposed). The study files live in `<data>/greenfield_focus/<study_id>/` (shown on
+   region or country (rule A23, validated 2026-12-22). The study files live in `<data>/greenfield_focus/<study_id>/` (shown on
    the page). Every value keeps its source (column `source`, or "manual entry (dashboard)").
 3. **Weights** (workshop): sliders per group and per criterion, normalised to 100 %; the scorecard and the robustness
    are recomputed live; **Save weights** stores them in the study.

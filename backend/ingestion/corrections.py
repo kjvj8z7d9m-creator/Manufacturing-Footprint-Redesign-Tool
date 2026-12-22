@@ -32,7 +32,7 @@ ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_PATH = ROOT / "config" / "manual_corrections.csv"
 COLUMNS = ["table", "key", "field", "value", "author", "reason", "timestamp"]
 SOURCE_TYPE = "consultant_correction"
-# Reason prefix of a correction recorded from an AI-assisted estimate the consultant accepted (rule A22, proposed):
+# Reason prefix of a correction recorded from an AI-assisted estimate the consultant accepted (rule A22, validated 2026-12-22):
 # the quality step lists it as an ESTIMATE to confirm with the client (warning, owner client, to_validate).
 ESTIMATE_PREFIX = "AI-assisted estimate:"
 

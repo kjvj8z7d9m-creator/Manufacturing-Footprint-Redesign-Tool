@@ -1,4 +1,4 @@
-"""Writers for the ingestion configuration, used when a consultant ACCEPTS an AI suggestion (rule A22, proposed).
+"""Writers for the ingestion configuration, used when a consultant ACCEPTS an AI suggestion (rule A22, validated 2026-12-22).
 
 Each writer appends to a file of `config/` without rewriting what is already there (comments and layout are kept),
 re-reads the file to check it is still valid and restores the previous content otherwise:
@@ -205,7 +205,7 @@ def add_country_alias(path: Path | str, label: str, iso2: str, known_iso2: set[s
         raise ConfigWriteError("empty label")
     vocab = nz.load_vocabulary(path)
     if "country_aliases" not in vocab:
-        _append_checked(path, "\n# Country labels → ISO2 (rule A22, proposed). Keep this section LAST.\n"
+        _append_checked(path, "\n# Country labels → ISO2 (rule A22, validated 2026-12-22). Keep this section LAST.\n"
                               "country_aliases:\n", lambda p: None)
         vocab = nz.load_vocabulary(path)
     if key in {nz.norm_text(k) for k in (vocab.get("country_aliases") or {})}:

@@ -4,10 +4,10 @@ Two uses, both **proposals only** — a human accepts or rejects every output, a
 deterministic:
 
 1. **Constraints** — describe a rule in plain words (below).
-2. **Ingestion** (rule A22, *proposed — to be validated by the tool lead*) — mapping suggestions for a new client
+2. **Ingestion** (rule A22, validated 2026-12-22) — mapping suggestions for a new client
    file, matching of unrecognised labels, gap-bridging hypotheses for missing values (section
    [Ingestion suggestions](#ingestion-suggestions)).
-3. **Benchmark and greenfield-focus data in any format** (rule A23, *proposed — to be validated by the tool lead*) —
+3. **Benchmark and greenfield-focus data in any format** (rule A23, validated 2026-12-22) —
    column mapping of a benchmark extract or a public statistics file (section
    [Import another format](#import-another-format-benchmarks-and-greenfield-focus)).
 
@@ -19,6 +19,15 @@ asks questions when the rule is ambiguous and previews its effect on the current
 **Add as proposed** (or **Edit in the form** to adjust it first).
 
 The tool works fully without it: it is **off by default** (`LLM_ENABLED=false`) and the page then shows one line.
+
+## No invented data (rules A22, A23)
+
+The assistant never supplies a value of its own — no figure from its own knowledge or from a benchmark it would
+make up. It maps columns that exist in the files, matches labels to our reference lists, and for a gap proposes a
+**hypothesis** (method, comparable rows, question for the client) whose value the tool computes from the client data
+or from the team's benchmark database. Only plain unit factors (×1000 for kEUR…) may be proposed
+(`mapping.allowed_factors`); a numeric constant only for a field the tool lead lists in `mapping.simple_constants`
+(empty). Anything else must come from the file or from the consultant.
 
 ## What it does / does not do
 

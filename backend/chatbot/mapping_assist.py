@@ -1,4 +1,4 @@
-"""Mapping suggestion for a raw client file not described in config/mapping.yaml (rule A22, proposed).
+"""Mapping suggestion for a raw client file not described in config/mapping.yaml (rule A22, validated 2026-12-22).
 
 `preview_file` reads the sheet names, the header row (found by our code) and a few sample rows (values
 truncated). `suggest_mapping` sends them with the target data contract to the LLM and checks the answer
@@ -26,7 +26,7 @@ from openpyxl import load_workbook
 from backend.ingestion import config_writers as cw
 from backend.model.schemas import TABLES
 
-from .assist_common import NOTE, ask, confidence, text_list
+from .assist_common import NOTE, ask, confidence, load_cfg, text_list
 from .config import LLMSettings
 from .translator import ProposalError
 
@@ -37,6 +37,14 @@ RESOLVE = {"site", "product", "market", "vocab:quality", "vocab:category", "voca
 SITE_TYPES = {"bottling", "distillery", "dc"}
 PARSE = {"float", "liters", "str", "int", "bool"}
 CONVERT = {"volume_to_bottles", "rate"}
+
+# Rule "no invented data" (A22): the assistant maps columns that exist; it never supplies a number of its own.
+# Only plain unit factors may be proposed, and numeric constants only for the fields listed in
+# config/ai_assistant.yaml → mapping.simple_constants (empty by default).
+_MAP_CFG = load_cfg().get("mapping") or {}
+ALLOWED_FACTORS: tuple[float, ...] = tuple(float(x) for x in _MAP_CFG.get(
+    "allowed_factors", [1000, 1_000_000, 0.001, 0.000001, 100, 0.01]))
+SIMPLE_CONSTANTS: frozenset[str] = frozenset(_MAP_CFG.get("simple_constants") or [])
 
 RULES_DOC = """Column rule keys (one rule per target field):
   from            source column (exact header)
@@ -51,7 +59,8 @@ RULES_DOC = """Column rule keys (one rule per target field):
   convert_unit_label: rate   (with from: the unit column) writes the target unit label of a rate
   compute: capacity with annual / rate / hours = three column names: annual capacity, or speed x hours
   line_label      a column holding "Line 2": builds line_id = <site_id>_L<n> (needs site_id mapped)
-  const           constant value
+  const           constant TEXT value (e.g. site_type stated in the sheet title). Never a number: you must
+                  not invent data — leave a numeric field unmapped and ask the question instead
 Source keys besides columns: sheet (sheet name, or "*" when every sheet has the same columns), sheet_scale
 ({sheet: factor}), drop_rows ({column, regex} for total / subtotal rows), dedupe_exact (true)."""
 
@@ -234,6 +243,14 @@ def _check_rule(table: str, field: str, rule, headers: list[str], has_scale: boo
     if "multiply" in rule and (isinstance(rule["multiply"], bool) or not isinstance(rule["multiply"], (int, float))
                                or rule["multiply"] <= 0):
         errors.append(f"{where}: multiply must be a positive number")
+    elif "multiply" in rule and not any(abs(rule["multiply"] - f) <= 1e-12 * max(1.0, f) for f in ALLOWED_FACTORS):
+        errors.append(f"{where}: multiply {rule['multiply']} is not a plain unit factor "
+                      f"({', '.join(str(f) for f in ALLOWED_FACTORS)}); ask the question instead")
+    # no invented data: a numeric field may never be given a constant value by the assistant
+    ftype = TABLES[table].fields.get(field, "str") if table in TABLES else "str"
+    if "const" in rule and ftype in ("float", "int") and f"{table}.{field}" not in SIMPLE_CONSTANTS:
+        errors.append(f"{where}: a numeric value cannot be set as a constant by the assistant (no invented data) — "
+                      "leave the field unmapped and list the question")
     if "convert" in rule:
         if rule["convert"] not in CONVERT:
             errors.append(f"{where}: convert must be volume_to_bottles or rate")

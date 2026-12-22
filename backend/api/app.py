@@ -27,7 +27,16 @@ from backend.optimization import library
 from backend.paths import configured_data_dir
 from backend.quality import decisions as dec
 
-from . import locks, register, routes_constraints, routes_export, routes_location, routes_project, routes_runs
+from . import (
+    locks,
+    register,
+    routes_assistant,
+    routes_constraints,
+    routes_export,
+    routes_location,
+    routes_project,
+    routes_runs,
+)
 from .jobs import JobManager
 from .store import Paths, Store, clean, records
 
@@ -297,6 +306,7 @@ def create_app(root: Path | str = ROOT, data_dir: Path | str | None = None) -> F
     routes_runs.register(app, paths, store, jobs)
     routes_runs.register_setup(app, paths)
     routes_constraints.register(app, paths, store, jobs)
+    routes_assistant.register(app, paths, store)       # optional AI assistant (off without LLM_ENABLED)
     routes_location.register(app, paths, store, jobs)   # Center of Gravity page (benchmarks, CoG runs)
     routes_export.register(app)                          # Excel download of any table / chart
     routes_project.register(app, paths, store, jobs)   # Project & Data, Baseline (backlog steps 6–7)

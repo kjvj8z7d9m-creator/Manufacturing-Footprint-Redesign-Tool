@@ -10,6 +10,7 @@ Training version — **100% fictional data** (invented group "Maison Arventis Sp
 - **Moving to the corporate environment** (clean export, Windows install, checklist): [`docs/guide/transfer_to_corporate.md`](docs/guide/transfer_to_corporate.md)
 - **How the tool works** (dashboard, YAML, constraints → equations, Pyomo, determinism): [`docs/guide/how_the_tool_works.md`](docs/guide/how_the_tool_works.md)
 - **Starting a new client project** (client copy, data folder on OneDrive, folder map, what to adapt, run order, checklist): [`docs/guide/new_project_playbook.md`](docs/guide/new_project_playbook.md)
+- **AI assistant** (optional, off by default — rule in plain words → proposed constraint): [`docs/guide/ai_assistant.md`](docs/guide/ai_assistant.md)
 
 ## Progress
 - [x] P0 — Scoping

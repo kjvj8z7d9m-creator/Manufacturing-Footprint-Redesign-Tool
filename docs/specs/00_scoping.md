@@ -609,5 +609,5 @@ manufacturing-footprint-redesign-tool/
 | P3 | Constraint register + assumptions + cost model | Baseline cost recomputed and consistent |
 | P4 | Optimisation — **done** | Run < 5 min, feasible solution, savings explained by lever |
 | P5 | API + dashboard (Data, Quality, Assumptions, Constraints, Results / map pages) — **done** | Run launched from the UI |
-| P6 | Chatbot (optional, can be disabled) | Proposes constraints, applies nothing without validation |
+| P6 | Chatbot (optional, can be disabled) | Proposes constraints, applies nothing without validation — V1: Constraints page "Describe a rule", `docs/guide/ai_assistant.md` |
 | P7 | DC / hub extension, customs duties, multi-period | — |

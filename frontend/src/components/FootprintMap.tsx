@@ -136,7 +136,7 @@ export default function FootprintMap({ sites, flows, allocation }: { sites: any[
           })}
           {layer === "flows" && topFlows.map((f, i) => (
             <Polyline key={`f${i}`} positions={arc([f.site_lat, f.site_lon], [f.dc_lat, f.dc_lon], 0.12)}
-              pathOptions={{ color: color.receiving, weight: 1 + 4.5 * (f.bottles / fmax), opacity: 0.45 }}>
+              pathOptions={{ color: css("--flow-fg"), weight: 1 + 4.5 * (f.bottles / fmax), opacity: 0.5 }}>
               <Tooltip sticky>{f.site_name} → {f.dc_name}: {fmt.mbtl(f.bottles, 2)} · {fmt.eur(f.fg_eur_per_bottle)} / btl</Tooltip>
             </Polyline>
           ))}
@@ -177,7 +177,7 @@ export default function FootprintMap({ sites, flows, allocation }: { sites: any[
         {layer === "transfers"
           ? <span><i className="line" style={{ borderColor: ink, borderTopStyle: "solid" }} />➤ Transfer (width = bottles)</span>
           : <><span><i className="sq" style={{ background: dc }} />Distribution centre</span>
-            <span><i className="line" style={{ borderColor: color.receiving, borderTopStyle: "solid" }} />Flow (width = bottles)</span></>}
+            <span><i className="line" style={{ borderColor: css("--flow-fg"), borderTopStyle: "solid" }} />Finished-goods flow (width = bottles)</span></>}
         <span>Circle size = volume after (before, for closed sites) · hover for details</span>
       </div>
     </>

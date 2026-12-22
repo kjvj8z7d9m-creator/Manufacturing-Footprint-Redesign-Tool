@@ -164,6 +164,8 @@ export default function App() {
           ))}
         </nav>
         <div className="side-foot">
+          {ov.data?.data_dir && <span className="side-data" title={ov.data.data_dir}>
+            <span className="side-label">📁 {String(ov.data.data_dir).split(/[\\/]/).filter(Boolean).slice(-1)[0]}</span></span>}
           {ov.data && (
             <span className={`ready-dot ${ready ? "ok" : "ko"}`} title={ready ? "Ready to optimise" : "Not ready"}>
               <span className="side-label">{ready ? "Ready to optimise" : "Not ready"}</span>
@@ -187,7 +189,7 @@ export default function App() {
               </div>
             )}
             <div className="meta" title={ov.data?.data_dir ? `Data folder: ${ov.data.data_dir} (${ov.data.data_dir_source ?? ""})` : undefined}>
-              {ov.data?.data_dir && <>Data: {String(ov.data.data_dir).split(/[\\/]/).filter(Boolean).slice(-2).join("/")} · </>}
+              {ov.data?.data_dir && <span className="meta-data">Data: {String(ov.data.data_dir).split(/[\\/]/).filter(Boolean).slice(-2).join("/")} · </span>}
               quality {ov.data?.quality_generated_at ?? "–"}
             </div>
             {ov.data?.data_lock && !ov.data.data_lock.stale && (

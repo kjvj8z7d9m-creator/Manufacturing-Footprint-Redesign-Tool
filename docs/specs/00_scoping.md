@@ -232,7 +232,7 @@ by DC k, over the candidates = today's DC + the `dc_candidates_per_market` neare
 Constraints: Σ_k f[m,k] = 1; f[m,k] ≤ w[k]; Σ_s y[p,s,k] = Σ_m d[p,m]·f[m,k]; Σ_k (1 − w[k]) ≤ max_dc_closures.
 Costs: DC fixed Σ F_k·w_k, last mile Σ c[m,k]·D_m·f[m,k] (distance DC → market country point × detour × finished rate
 of the DC's region, or a finished lane DC → market if quoted), DC closure Σ A·C_k·(1 − w_k). DC throughput is not capped
-in V1 (assumption). The baseline keeps today's DCs and assignment; the baseline check compares without the DC
+in V1 (validated 2026-12-22). The baseline keeps today's DCs and assignment; the baseline check compares without the DC
 components. On the fictional data a run with the DC layer takes about 10 minutes (vs about 1).
 
 **Greenfield** (step 12, run option `greenfield`, `max_greenfields`): candidates generated from the benchmark
@@ -243,7 +243,7 @@ module's capacity; variable cost = benchmark labour + energy per bottle × produ
 (consolidated data); bulk and finished-goods transport from the benchmark logistics rates (road, sea beyond the
 threshold). One-off capex (site + modules built) is annualised in `greenfield_capex_annualised`; new product × site
 pairs pay the qualification cost like any transfer. Products under an applied rule of origin with a bottling zone are
-never allowed on a greenfield (conservative, to validate); other site-scoped rules are not evaluated for candidates.
+never allowed on a greenfield (conservative rule, validated 2026-12-22); other site-scoped rules are not evaluated for candidates.
 Results: GREENFIELD sheet, SUMMARY rows, map status GREENFIELD. Fictional data, `opti` + greenfield: 4 greenfields
 opened, 8 sites closed, savings 12.5 % (vs 7.5 % without) — benchmark labour costs are lower than the fictional client's
 line costs, so treat greenfield economics as a direction until the benchmarks are calibrated.

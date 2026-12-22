@@ -26,6 +26,7 @@ The reference spec is `docs/specs/00_scoping.md`. When in doubt, it prevails.
 
 ## Conventions
 - Identifiers: `BTL_xxx` (bottling), `DST_xxx` (distillery), `DC_xxx`, `PRD_xxxx`, `MKT_<ISO2>`.
-- Units: bottles, litres, euros, km. Conversions happen **only** in `backend/ingestion/`.
+- Units: bottles, litres, euros, km. Conversions of client data happen **only** in `backend/ingestion/`; the generic
+  benchmark database converts its currencies in its own import (`backend/location/benchmarks.py`, validated 2026-12-22).
 - Liquid types: `clear`, `aged`. Severities: `blocking`, `warning`, `info`.
 - Notebooks (`notebooks/`) only demonstrate: they call code from `backend/`, they never contain logic.

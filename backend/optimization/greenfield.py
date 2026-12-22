@@ -14,7 +14,7 @@ Each candidate becomes, in the network model:
   benchmark logistics rates (road, sea beyond the threshold);
 - one-off capex (site + each module built), annualised, in the cost component `greenfield_capex_annualised`.
 
-Conservative simplification (to validate): products under an applied rule of origin with a bottling zone
+Conservative simplification (validated 2026-12-22): products under an applied rule of origin with a bottling zone
 (`origin_rule` + `bottle_in`) are never allowed on a greenfield site. Other site-scoped rules (forbid_product_site by
 country / region) are not evaluated for candidates. Nothing is filled: a candidate with a missing input is left out
 and listed on the run's GREENFIELD sheet (candidates left out never block the run).

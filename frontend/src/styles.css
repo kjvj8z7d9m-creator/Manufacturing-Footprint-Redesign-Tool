@@ -40,6 +40,9 @@
 
   /* chart & map roles (validated for colour-blind readers; independent of the brand) */
   /* map roles: semantic (closed = red, receives = green, gives = orange); other charts use the brand reds */
+  /* flows: same two colours on every map and Sankey (baseline and scenarios) */
+  --flow-bulk: #7b5ea7;        /* distillery → bottling (bulk liquid) */
+  --flow-fg: #2f6f9f;          /* bottling → distribution (finished goods) */
   --role-receiving: #2e8b57;
   --role-losing: #e07b20;
   --role-closure: #c8102e;
@@ -68,7 +71,7 @@
     --app-bg: radial-gradient(1200px 700px at 100% 0%, rgba(163, 32, 32, .28), transparent 60%),
               radial-gradient(900px 600px at 0% 100%, rgba(219, 83, 106, .12), transparent 60%),
               linear-gradient(160deg, #241b1e 0%, #18171a 55%, #121213 100%);
-    --role-receiving: #4cbb7f; --role-losing: #f0994a; --role-closure: #ff5a6e; --role-none: #5c5c5c;
+    --flow-bulk: #a98bd6; --flow-fg: #6fa8d6; --role-receiving: #4cbb7f; --role-losing: #f0994a; --role-closure: #ff5a6e; --role-none: #5c5c5c;
     --dc: #ececec; --series-ref: #555555; --series-main: #ececec;
     --good: #6cbf8a; --good-bg: #1d3326; --warning: #e0a458; --warning-bg: #3a2c18; --critical: #f08b80; --critical-bg: #3a1d1a;
     --neutral-bg: #262626; --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .25);
@@ -85,7 +88,7 @@
     --app-bg: radial-gradient(1200px 700px at 100% 0%, rgba(163, 32, 32, .28), transparent 60%),
               radial-gradient(900px 600px at 0% 100%, rgba(219, 83, 106, .12), transparent 60%),
               linear-gradient(160deg, #241b1e 0%, #18171a 55%, #121213 100%);
-  --role-receiving: #4cbb7f; --role-losing: #f0994a; --role-closure: #ff5a6e; --role-none: #5c5c5c;
+  --flow-bulk: #a98bd6; --flow-fg: #6fa8d6; --role-receiving: #4cbb7f; --role-losing: #f0994a; --role-closure: #ff5a6e; --role-none: #5c5c5c;
   --dc: #ececec; --series-ref: #555555; --series-main: #ececec;
   --good: #6cbf8a; --good-bg: #1d3326; --warning: #e0a458; --warning-bg: #3a2c18; --critical: #f08b80; --critical-bg: #3a1d1a;
   --neutral-bg: #262626; --shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 8px 24px rgba(0, 0, 0, .25);

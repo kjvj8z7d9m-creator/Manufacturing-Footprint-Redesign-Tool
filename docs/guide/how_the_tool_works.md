@@ -1,7 +1,7 @@
 # How the tool works — a guide for the consultant
 
 > Audience: the tool lead (and any consultant taking over the tool). No programming knowledge assumed.
-> Fictional data only. Last update: 2026-10-21 (P5).
+> Fictional data only. Last update: 2026-12-22 (menu, pages and data folder: see README "Start here" and the playbook).
 
 Contents
 1. The chain, in one page

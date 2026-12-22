@@ -1,25 +1,23 @@
 # Manufacturing Footprint Redesign Tool
 
-Manufacturing footprint optimisation tool (spirits bottling): ingestion → data quality & validation → constraints → optimisation (Pyomo + HiGHS) → React dashboard.
+Manufacturing footprint optimisation tool (spirits bottling): client data → data quality & validation → baseline →
+constraints → optimisation (Pyomo + HiGHS) → scenarios, map, PowerPoint pack — in a React dashboard.
+Training version — **100 % fictional data** (invented group "Maison Arventis Spirits").
 
-Training version — **100% fictional data** (invented group "Maison Arventis Spirits").
+## Start here — which document for what
 
-- Spec: [`docs/specs/00_scoping.md`](docs/specs/00_scoping.md)
-- Ingestion rules (owned by the tool lead): [`docs/rules/ingestion_rules.md`](docs/rules/ingestion_rules.md)
-- Rules for the AI writing code: [`CLAUDE.md`](CLAUDE.md)
-- **Moving to the corporate environment** (clean export, Windows install, checklist): [`docs/guide/transfer_to_corporate.md`](docs/guide/transfer_to_corporate.md)
-- **How the tool works** (dashboard, YAML, constraints → equations, Pyomo, determinism): [`docs/guide/how_the_tool_works.md`](docs/guide/how_the_tool_works.md)
-- **Starting a new client project** (client copy, data folder on OneDrive, folder map, what to adapt, run order, checklist): [`docs/guide/new_project_playbook.md`](docs/guide/new_project_playbook.md)
-- **AI assistant** (optional, off by default — rule in plain words → proposed constraint): [`docs/guide/ai_assistant.md`](docs/guide/ai_assistant.md)
-
-## Progress
-- [x] P0 — Scoping
-- [x] P1 — Fictional data + ingestion
-- [x] P2 — Data quality + validation log
-- [x] P3 — Constraints, assumptions, cost model
-- [x] P4 — Optimisation
-- [x] P5 — API + dashboard
-- [ ] P6 — Chatbot
+| I want to… | Read |
+|---|---|
+| Start the tool on my computer | [Start](#start-one-command) below |
+| Run a new client project from scratch (copy, data folder / OneDrive, folder map, what to adapt, run order, checklist) | [`docs/guide/new_project_playbook.md`](docs/guide/new_project_playbook.md) |
+| Understand how the tool works (pages, YAML, constraints → equations, solver, determinism, Center of Gravity) | [`docs/guide/how_the_tool_works.md`](docs/guide/how_the_tool_works.md) |
+| Switch on the AI assistant (constraints, ingestion, imports) | [`docs/guide/ai_assistant.md`](docs/guide/ai_assistant.md) |
+| Move the tool to the corporate environment | [`docs/guide/transfer_to_corporate.md`](docs/guide/transfer_to_corporate.md) |
+| Know what the engine may and may not do with client data (rules A01–A2x, owned by the tool lead) | [`docs/rules/ingestion_rules.md`](docs/rules/ingestion_rules.md) |
+| Read the full functional spec | [`docs/specs/00_scoping.md`](docs/specs/00_scoping.md) |
+| Know what each config file decides | [`config/README.md`](config/README.md) |
+| Put the firm's logo and slide template in | [`config/brand/README.md`](config/brand/README.md) |
+| Rules for an AI that edits the code (Claude Code, Copilot) | [`CLAUDE.md`](CLAUDE.md) |
 
 ## Start (one command)
 macOS / Linux, in the VS Code terminal at the project root (or double-click `start.command` in Finder):
@@ -27,32 +25,26 @@ macOS / Linux, in the VS Code terminal at the project root (or double-click `sta
 ./start.sh
 ```
 It activates (or creates) the conda environment `footprint` (Python 3.12) — or a local `.venv` when conda is not
-installed —, checks that the port is free, installs the packages, generates the fictional demo data if there is
-none, and opens the dashboard at http://127.0.0.1:8000. Keep the window open; Ctrl+C stops it.
+installed —, checks that the port is free, installs the packages, generates the fictional demo data if the data
+folder is empty, and opens the dashboard at http://127.0.0.1:8000. Keep the window open; Ctrl+C stops it.
 Options: `--update` (fetch the latest code first, `git pull --ff-only`), `--port 8001`.
-The script never stops other programs: if the port is busy, it says so and exits.
 Windows: `start.bat` (same steps and options — not yet tested on Windows).
 
-**Data and results are never synchronised with Git** (`data/` is ignored, see `data/README.md`): syncing the code
-never conflicts with your results, and real client files can never be pushed.
-The data folder can live outside the repo (e.g. a OneDrive folder shared by the team): set `FOOTPRINT_DATA_DIR`
-or `data_dir:` in `config/project.yaml` (`python -m backend.paths` shows the folder used). Paths `data/...` in this
-README then mean that folder. See [`docs/guide/new_project_playbook.md`](docs/guide/new_project_playbook.md).
+**Client data never goes to Git.** The data folder is `data/` by default (ignored by Git) or any folder you choose,
+e.g. a OneDrive folder shared by the team: set `FOOTPRINT_DATA_DIR` or `data_dir:` in `config/project.yaml`
+(`python -m backend.paths` shows the folder used). New or changed files are ingested automatically.
 
-## Dashboard
-Pages: **Overview** (readiness; buttons to run the pipeline, the optimisation, the sensitivity analysis, the
-reproducibility check and the PowerPoint pack), **Scenarios & map** (now / opti / bold, near-optimal footprints,
-map, savings bridge, sensitivity, sites, transfers), **Constraints** (change a status or a value, propose a rule),
-**Project & Data** (download the data-collection template, drag-and-drop client files into `data/raw/`, see which
-mapping source each file feeds, include / exclude a delivery), **Data quality** (validation log and decisions),
-**Baseline** (today's cost, map and Sankey of the flows; approve a named baseline snapshot into `data/baselines/`),
-**Data** (tables, lineage, correct one value with author and reason — applied at the next pipeline run as
-`consultant_correction`), **Assumptions**, **Center of Gravity**
-(ideal footprint from demand + a generic benchmark database: benchmark status, template, run, map of the sites).
-**Run optimisation** (preset, objective — net of one-offs or recurring only —, site-closure rules, optional DC layer;
-launches a run that lands in the Scenario library). Constraints page: client workshop template (plain-words rules
-imported as *not supported*, never applied).
-API documentation: http://127.0.0.1:8000/docs. No LLM key needed. To change the dashboard's code (Node.js 20+):
+## Dashboard — the menu follows the engagement
+1. **Project & Data** — Import (templates, drag and drop client files), Data quality (validation log), Data
+2. **Center of Gravity** — ideal footprint from demand and the benchmark database
+3. **Baseline** — today's network, costs, map and flows; approve a baseline snapshot
+4. **Constraints & assumptions** — the rules the optimisation must respect, and the cost assumptions
+5. **Optimisation** — preset, objective, closure rules, optional DC / greenfield layers; run time shown
+6. **Scenarios & results** — savings (cash view), map, projects, utilisation, flows, sensitivity, library, PowerPoint pack
+
+Option: **Greenfield focus** — where exactly in a region, on non-financial criteria.
+Every table and chart exports to Excel (⤓ Excel). The bell lists new files, data updates and finished runs.
+API documentation: http://127.0.0.1:8000/docs. To change the dashboard's code (Node.js 20+):
 `python -m backend.api.run` in one terminal, `cd frontend && npm run dev` in another (http://localhost:5173).
 
 ## Commands (what the buttons run)
@@ -111,8 +103,9 @@ Your decisions are kept in `config/validation_decisions.csv` and re-applied at e
 | `backend/quality/` | Quality checks, validation log and decisions |
 | `backend/model/constraints.py`, `costs.py` | Constraint register compiler; cost model (fixed-cost absorption) |
 | `backend/optimization/` | The MILP (Pyomo + HiGHS), baseline check, scenarios, near-optimal alternatives, sensitivity, reproducibility check |
-| `backend/location/` | Generic benchmark database (template, import, checks), Center of Gravity model, greenfield candidates |
-| `backend/reporting/` | PowerPoint pack of the results (native charts, network map) |
+| `backend/location/` | Benchmark database (template, import, checks), Center of Gravity, greenfield candidates, Greenfield focus scoring |
+| `backend/reporting/` | PowerPoint pack (firm template when present), Excel look, scenario comparison |
+| `backend/chatbot/` | Optional AI assistant (constraints, ingestion suggestions) — proposes only, never applies |
 | `backend/api/` | FastAPI for the dashboard (reads the pipeline outputs; writes decisions and the register; launches runs) |
 | `frontend/` | React + Vite + TypeScript dashboard (map: react-leaflet, charts: recharts) |
 | `demo_data_generator/` | Fictional data generation ("truth", a "messy" round 1, then the client's round-2 answers) |
@@ -120,4 +113,5 @@ Your decisions are kept in `config/validation_decisions.csv` and re-applied at e
 | `start.sh`, `start.command`, `start.bat` | One-command start (macOS / Linux, Finder double-click, Windows) |
 | `notebooks/` | Step-by-step walkthroughs (the code stays in `backend/`) |
 | `tests/` | Automated tests |
-| `docs/` | Spec and ingestion rules |
+| `docs/` | `guide/` (how to use), `rules/` (ingestion rules), `specs/` (functional spec) — see "Start here" |
+| `tools/` | `export_clean_copy.sh` — clean zip of the code for a new client / the corporate repo |

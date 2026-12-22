@@ -1,5 +1,6 @@
 import { useEffect, useState, type ComponentType } from "react";
 import { useApi } from "./hooks";
+import { api } from "./api";
 import ErrorBoundary from "./components/ErrorBoundary";
 import Overview from "./pages/Overview";
 import Data from "./pages/Data";
@@ -60,6 +61,35 @@ function BrandLogo() {
         onError={() => setOk((o) => ({ ...o, black: false }))} />}
       {ok.white && <img className="brand-logo dark-only" src="/api/brand/logo?variant=white" alt="Logo"
         onError={() => setOk((o) => ({ ...o, white: false }))} />}
+    </>
+  );
+}
+
+/** Is the consolidated data in step with the raw files and ingestion config? Polls, offers "Update data". */
+function DataFreshness() {
+  const [st, setSt] = useState<any>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    const load = () => api.get<any>("/data/freshness").then(setSt).catch(() => undefined);
+    load();
+    const t = setInterval(load, 15000);
+    return () => clearInterval(t);
+  }, []);
+  if (!st) return null;
+  const update = () => { setBusy(true); api.post("/data/refresh", {}).catch((e) => alert(e.message)).finally(() => setBusy(false)); };
+  const names = (st.changed ?? []).map((c: any) => c.name).join(", ");
+  return (
+    <>
+      {!st.up_to_date && (
+        <span className="pill" style={{ color: "var(--warning)" }} title={`Changed since the last update (${st.consolidated_at ?? "never"}): ${names}`}>
+          ● {st.changed?.length ?? 0} file(s) changed{st.auto_refresh ? (st.settled ? " · updating…" : ` · auto update in ${st.settles_in_s}s`) : ""}
+          {!st.auto_refresh || st.settled ? <button className="link-btn" disabled={busy} onClick={update}>Update data</button> : null}
+        </span>
+      )}
+      {st.unmapped?.length > 0 && (
+        <a className="pill" style={{ color: "var(--critical)", textDecoration: "none" }} href="#project"
+          title={`Not read by any mapping entry: ${st.unmapped.join(", ")}`}>⚠ {st.unmapped.length} file(s) not mapped</a>
+      )}
     </>
   );
 }
@@ -151,6 +181,7 @@ export default function App() {
                 ⏳ {ov.data.data_lock.job ?? "job"} running · {ov.data.data_lock.user ?? ""}
               </span>
             )}
+            <DataFreshness />
             <ThemeToggle theme={theme} setTheme={setTheme} />
           </div>
         </header>

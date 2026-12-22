@@ -127,9 +127,16 @@ flag it in the validation log and decide with the tool lead.
 3. **One wrong value**: correct it on the **Data** page (author + reason) → `config/manual_corrections.csv`, applied
    at the next pipeline run as `consultant_correction` and listed in the validation log. Do not edit the
    consolidated Excel by hand: it is regenerated.
-4. **Re-run the data pipeline** (Overview button, or `python -m backend.ingestion.run && python -m backend.quality.run
-   && python -m backend.model.run`). Validation decisions are kept (`config/validation_decisions.csv`).
-5. Earlier optimisation runs computed on other data are flagged **stale** in the Scenario library (data fingerprint
+4. **The data updates itself** (`auto_refresh: true` in `config/project.yaml`, the default): when a raw file, the
+   template or an ingestion config file is newer than the consolidated data, the top bar shows "n file(s) changed"
+   and the dashboard re-runs the data pipeline once the files have been quiet for one minute (time for OneDrive to
+   finish syncing) — whether the file came through the Import page or was copied into the folder. Files that no
+   mapping entry reads show "not mapped" (red, links to Import). With `auto_refresh: false`, use **Update data** in
+   the top bar. From a terminal: `python -m backend.ingestion.run && python -m backend.quality.run &&
+   python -m backend.model.run`. Validation decisions are kept (`config/validation_decisions.csv`).
+   Only the dashboard that is open runs the automatic update; with two consultants on one OneDrive folder the lock
+   makes sure only one runs it.
+5. Optimisation runs are **never** re-run automatically (minutes, and a decision): earlier runs computed on other data are flagged **stale** in the Scenario library (data fingerprint
    changed); the Baseline page says if the data changed since the last approval. Re-approve, then re-run.
 
 ---
